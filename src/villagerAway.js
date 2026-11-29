@@ -535,9 +535,9 @@ export function createAwaySim({ town, contextAt }) {
   }
 
   function trainingPlan(member, clock) {
-    if (!member.trainingWanted(contextAt(clock))) return null;
-    const seat = examSeats.find((bookings) => seatFree(bookings, clock, clock + AWAY.walk + TRAINING.minutes));
-    return seat ? { seat } : null;
+    if (clock < memoOf(member).studyAt || !member.trainingWanted(contextAt(clock))) return null;
+    const free = examSeats.filter((bookings) => seatFree(bookings, clock, clock + AWAY.walk + TRAINING.minutes));
+    return free.length ? { seat: free[0], room: free.length / examSeats.length } : null;
   }
 
   function train(member, clock, { seat }) {
@@ -545,6 +545,7 @@ export function createAwaySim({ town, contextAt }) {
     const gained = trainingIntellect(trainingAnswers(() => member.answerPool()));
     if (gained > 0) member.purse.addIntellect(gained);
     seat.push([clock, clock + AWAY.walk + TRAINING.minutes]);
+    memoOf(member).studyAt = clock + AWAY.walk + TRAINING.minutes + COOLDOWN;
     return AWAY.walk + TRAINING.minutes;
   }
 
@@ -612,7 +613,7 @@ export function createAwaySim({ town, contextAt }) {
     const internal = internalDeck(member, clock);
     if (internal) options.push({ kind: 'study', quest: 'internal', as: 'study', rate: (MIND.internalValue * member.diligence - certify.fee(internal, CERTIFY.internalFee) * need) / INTERNAL_TRIP, run: () => takeInternal(member, internal, clock) });
     const training = trainingPlan(member, clock);
-    if (training) options.push({ kind: 'study', as: 'study', rate: member.trainingGain(need) / (AWAY.walk + TRAINING.minutes), run: () => train(member, clock, training) });
+    if (training) options.push({ kind: 'study', questless: true, as: 'study', rate: member.trainingGain(need, training.room) / (AWAY.walk + TRAINING.minutes), run: () => train(member, clock, training) });
     const deck = studyDeck(member, ctx, slots);
     if (deck) options.push({ kind: 'study', quest: 'learn', as: 'study', rate: member.studyGain(need, SIT, deck) / (AWAY.walk + SIT), run: () => study(member, ctx, deck, slots) });
     const reviewing = reviewDeck(member, ctx, slots);
@@ -627,7 +628,8 @@ export function createAwaySim({ town, contextAt }) {
     let best = null;
     for (const option of options) {
       if (!(option.rate > 0)) continue;
-      option.score = option.rate * member.tasteFor(option.kind) * quests.pull(member.id, option.kind, ctx.day, option.quest) * between(...MIND.noise);
+      const pull = option.questless ? 1 : quests.pull(member.id, option.kind, ctx.day, option.quest);
+      option.score = option.rate * member.tasteFor(option.kind) * pull * between(...MIND.noise);
       if (option.score > floor && (!best || option.score > best.score)) best = option;
     }
     return best;

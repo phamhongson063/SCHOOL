@@ -131,16 +131,16 @@ export class MindBehavior {
     return (coins - BLESSING.fee) * need + intellect * MIND.intellectValue * this.diligence;
   }
 
-  trainingGain(need) {
-    return trainingGain({ odds: this.answerOdds(), diligence: this.diligence, need, short: this.examShortfall() });
+  trainingGain(need, room = 1) {
+    return trainingGain({ odds: this.answerOdds(), diligence: this.diligence, need, short: this.examShortfall(), room });
   }
 
   trainingOption(ctx, need) {
-    if (!this.trainingWanted(ctx)) return null;
+    if (this.now < this.studyRestAt || !this.trainingWanted(ctx)) return null;
     const seat = this.town.seats.nearestFree(this.position, this);
     if (!seat) return null;
     const minutes = this.walkMinutes(seat.spot) + TRAINING.minutes;
-    return { kind: 'study', minutes, rate: this.trainingGain(need) / minutes, go: () => this.goTraining() };
+    return { kind: 'study', questless: true, minutes, rate: this.trainingGain(need, this.examRoom()) / minutes, go: () => this.goTraining() };
   }
 
   blessingOption(ctx, need) {
@@ -258,7 +258,8 @@ export class MindBehavior {
     for (const option of options) {
       if (!option || !(option.rate > 0)) continue;
       const stick = option.kind === this.lastPlan && this.now - this.lastPlanAt < MIND.stickSeconds ? MIND.stick : 1;
-      option.score = option.rate * this.tasteFor(option.kind) * quests.pull(this.id, option.kind, ctx.day, option.quest) * stick * between(...MIND.noise);
+      const pull = option.questless ? 1 : quests.pull(this.id, option.kind, ctx.day, option.quest);
+      option.score = option.rate * this.tasteFor(option.kind) * pull * stick * between(...MIND.noise);
       if (option.score > floor && (!best || option.score > best.score)) best = option;
     }
     return best;

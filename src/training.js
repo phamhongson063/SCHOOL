@@ -18,11 +18,12 @@ export function payTraining(purse, payer = null) {
   return true;
 }
 
-export function trainingGain({ odds, diligence, need, short = 0 }) {
+export function trainingGain({ odds, diligence, need, short = 0, room = 1 }) {
   const asks = (TRAINING.minutes * 60) / ASK_SECONDS;
   const gained = (odds * asks) / TRAINING.intellectPer;
   const urgent = Math.min(gained, Math.max(0, short));
-  return (urgent * TRAINING.shortValue + (gained - urgent) * MIND.intellectValue) * diligence - TRAINING.fee * need;
+  const crowd = 1 - MIND.crowdCut * (1 - room);
+  return ((urgent * TRAINING.shortValue + (gained - urgent) * MIND.intellectValue) * diligence - TRAINING.fee * need) * crowd;
 }
 
 export function trainingAnswers(answer, seconds = TRAINING.minutes * 60) {

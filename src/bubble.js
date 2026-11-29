@@ -110,10 +110,17 @@ export function setBubbleOcclusion(test) {
   blocked = test;
 }
 
+const onScreen = [];
+const fartherFirst = (a, b) => b.distance - a.distance;
+
 export function updateBubbles(camera, now) {
   dims ??= [...document.querySelectorAll('.study-dim')];
   still = reducedMotion.matches || dims.some((dim) => dim.classList.contains('on'));
-  for (const bubble of active) bubble.place(camera, now);
+  onScreen.length = 0;
+  for (const bubble of active) if (bubble.prepare(camera, now)) onScreen.push(bubble);
+  for (const bubble of onScreen) bubble.measure();
+  onScreen.sort(fartherFirst);
+  onScreen.forEach((bubble, rank) => bubble.place(now, rank + 1));
 }
 
 const SIX = 'M6.8 0.6C6 0.2 5.1 0 4.2 0 1.6 0 0 2.8 0 7.5 0 11.8 1.6 14 4 14 6.4 14 8 12.2 8 9.6 8 7.1 6.4 5.4 4.1 5.4 2.2 5.4 0.7 6.6 0.1 8.3';
@@ -188,15 +195,18 @@ export function createBubble() {
   let hiddenBehind = false;
   let concealed = false;
 
+  const spot = { x: 0, y: 0, lowX: 0, top: 0, named: false };
+
   const record = {
-    place(camera, now) {
+    distance: 0,
+    prepare(camera, now) {
       if (!inScene(anchor)) {
-        if (concealed) return;
+        if (concealed) return false;
         setHidden(element, true);
         setHidden(nameTag, true);
         for (const badge of badges) setHidden(badge.el, true);
         concealed = true;
-        return;
+        return false;
       }
       concealed = false;
       anchor.updateWorldMatrix(true, false);
@@ -220,23 +230,30 @@ export function createBubble() {
         if (lit && badge.el.hidden) badge.since = now;
         setHidden(badge.el, !lit);
       }
-      if (!visible) return;
-      const x = Math.round(((screen.x + 1) / 2) * window.innerWidth);
-      const depth = 1000 - Math.round(distance * 10);
+      if (!visible) return false;
+      record.distance = distance;
+      spot.named = named;
+      spot.x = Math.round(((screen.x + 1) / 2) * window.innerWidth);
+      spot.y = Math.round(((1 - screen.y) / 2) * window.innerHeight - TAIL);
       low.set(head.x, head.y - MOOD_DROP, head.z).project(camera);
-      const lowX = Math.round(((low.x + 1) / 2) * window.innerWidth);
-      let top = Math.round(((1 - low.y) / 2) * window.innerHeight);
+      spot.lowX = Math.round(((low.x + 1) / 2) * window.innerWidth);
+      spot.top = Math.round(((1 - low.y) / 2) * window.innerHeight);
+      return true;
+    },
+    measure() {
+      if (spot.named) nameHeight ||= nameTag.offsetHeight;
+      if (shown) bubbleHeight ||= element.offsetHeight;
+    },
+    place(now, depth) {
+      const { x, lowX, named } = spot;
+      let top = spot.top;
       if (named) {
         moveTo(nameTag, lowX, top, depth);
-        nameHeight ||= nameTag.offsetHeight;
         top -= nameHeight + NAME_GAP;
       }
-      let y = Math.round(((1 - screen.y) / 2) * window.innerHeight - TAIL);
+      let y = spot.y;
       if (named) y = Math.min(y, top - TAIL);
-      if (shown) {
-        moveTo(element, x, y, depth);
-        bubbleHeight ||= element.offsetHeight;
-      }
+      if (shown) moveTo(element, x, y, depth);
       let litCount = 0;
       for (const badge of badges) if (badge.on) litCount++;
       if (!litCount) return;

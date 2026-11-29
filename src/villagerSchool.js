@@ -53,6 +53,12 @@ export class SchoolBehavior {
     return certify.internalReady(this.id, deck) && this.purse.money >= certify.fee(deck, CERTIFY.internalFee);
   }
 
+  examRoom() {
+    const seats = this.town.seats.list;
+    const free = seats.filter((seat) => this.town.seats.isFreeFor(seat, this)).length;
+    return seats.length ? free / seats.length : 0;
+  }
+
   hallRoom(deck) {
     const seats = this.town.studySeats.list.filter((seat) => seat.deck === deck);
     const free = seats.filter((seat) => this.town.studySeats.isFreeFor(seat, this)).length;
@@ -519,6 +525,7 @@ export class SchoolBehavior {
     if (!run) return;
     if (t >= run.until) {
       this.training = null;
+      this.studyRestAt = t + SELF_STUDY.cooldown;
       this.rise(() => {
         this.task = null;
         this.think();
