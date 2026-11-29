@@ -54,6 +54,13 @@ const C = {
   choyLeafLight: 0x4f9a3e,
 };
 
+function leafShape(radius) {
+  const geometry = shapes.ico(radius, 0);
+  geometry.setAttribute('normal', geometry.attributes.position.clone());
+  geometry.normalizeNormals();
+  return geometry;
+}
+
 export function mound(b, rand, seeds = 0) {
   b.add(shapes.sphere(0.17, 12, 6), C.mound, { p: [0, -0.02, 0], s: [1, 0.4, 1] });
   for (let i = 0; i < seeds; i++) {
@@ -83,11 +90,10 @@ function bush(b, rand, { height, leaves, size, flowers = 0, fruits = 0, fruitCol
     const t = (i + 0.6) / leaves;
     const a = i * 2.4 + rand() * 0.6;
     const r = size * (1.1 - t * 0.35);
-    b.add(shapes.ico(size * (1.05 - t * 0.3), 0), leafColors[i % leafColors.length], {
+    b.add(leafShape(size * (1.05 - t * 0.3)), leafColors[i % leafColors.length], {
       p: [Math.cos(a) * r, height * (0.18 + t * 0.82), Math.sin(a) * r],
       s: [1.25, 0.5, 1.25],
       r: [0, rand() * Math.PI, 0],
-      flat: true,
     });
   }
   for (let i = 0; i < fruits; i++) {
@@ -266,11 +272,10 @@ function runner(b, { angle, length, wiggle }, grow, colors, density, id) {
     const jitter = hash(id, k);
     const x = at[0] + Math.cos(angle) * side * 0.06;
     const z = at[2] - Math.sin(angle) * side * 0.06;
-    b.add(shapes.ico(0.075 + jitter * 0.035, 0), colors.leaves[k % colors.leaves.length], {
+    b.add(leafShape(0.075 + jitter * 0.035), colors.leaves[k % colors.leaves.length], {
       p: [x, surface(x) + 0.05 + jitter * 0.04, z],
       s: [1.3, 0.33, 1.1],
       r: [0, angle + jitter * 2, 0],
-      flat: true,
     });
   }
   return points;
@@ -288,11 +293,10 @@ function watermelonPlant(b, stage, variety) {
   const mains = variety.runners.map((spec, i) => runner(b, spec, grow, colors, 6, variety.seed + i));
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + hash(variety.seed, i);
-    b.add(shapes.ico(0.1, 0), colors.leaves[i % colors.leaves.length], {
+    b.add(leafShape(0.1), colors.leaves[i % colors.leaves.length], {
       p: [Math.cos(a) * 0.08, height * (0.55 + hash(i, variety.seed) * 0.4), Math.sin(a) * 0.08],
       s: [1.3, 0.4, 1.2],
       r: [0, a, 0],
-      flat: true,
     });
   }
   if (stage === 4 || stage === 5) {
@@ -333,11 +337,10 @@ function sweetPotatoPlant(b, stage, variety) {
     const r = 0.2 * Math.sqrt(hash(variety.seed, i));
     const a = hash(i, variety.seed) * Math.PI * 2;
     const y = 0.04 + (1 - r / 0.2) * height * (spent ? 0.4 : 0.85);
-    b.add(shapes.ico(0.08 + hash(i, i) * 0.03, 0), palette[i % palette.length], {
+    b.add(leafShape(0.08 + hash(i, i) * 0.03), palette[i % palette.length], {
       p: [Math.cos(a) * r, y, Math.sin(a) * r],
       s: [1.25, 0.3, 1.1],
       r: [(hash(a, i) - 0.5) * 0.6, a, 0],
-      flat: true,
     });
   }
   if (stage === 4 || stage === 5) {
@@ -388,10 +391,10 @@ function waterSpinachPlant(b, stage, variety) {
       const dir = new THREE.Vector3(Math.cos(side) * 0.75, 0.6 + rand() * 0.3, Math.sin(side) * 0.75);
       const length = 0.09 + grow * 0.07;
       const center = at.clone().addScaledVector(dir.clone().normalize(), length * 0.5);
-      b.add(shapes.ico(length * 0.5, 0), leaves[(i + k) % leaves.length], { p: center.toArray(), q: towards(dir), s: [0.42, 1, 0.16], flat: true });
+      b.add(leafShape(length * 0.5), leaves[(i + k) % leaves.length], { p: center.toArray(), q: towards(dir), s: [0.42, 1, 0.16] });
     }
     const crown = tip.clone();
-    b.add(shapes.ico(0.035 + grow * 0.02, 0), C.spinachLeafLight, { p: crown.toArray(), s: [0.6, 1.2, 0.4], r: [0, a, 0], flat: true });
+    b.add(leafShape(0.035 + grow * 0.02), C.spinachLeafLight, { p: crown.toArray(), s: [0.6, 1.2, 0.4], r: [0, a, 0] });
   }
 }
 
@@ -414,7 +417,7 @@ function bokChoyPlant(b, stage, variety) {
     b.limb([0, 0.02, 0], neck.toArray(), 0.022 + grow * 0.008, i % 2 ? stalk : spent ? C.dry : C.choyStalkShade, { capsule: false, seg: 6, radiusEnd: 0.016 });
     const width = 0.05 + grow * 0.05;
     const blade = dir.clone().multiplyScalar(length * 0.78).add(new THREE.Vector3(0, 0.02, 0));
-    b.add(shapes.ico(width, 1), blades[i % blades.length], { p: blade.toArray(), q: towards(dir), s: [0.85, length / (width * 1.6), 0.3], flat: true });
+    b.add(shapes.ico(width, 1), blades[i % blades.length], { p: blade.toArray(), q: towards(dir), s: [0.85, length / (width * 1.6), 0.3] });
   }
 }
 

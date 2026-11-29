@@ -229,7 +229,6 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     current.answered = true;
     current.correct = correct;
     clearInterval(current.tick);
-    ui.icon.classList.remove('hooked');
     if (correct) ui.icon.classList.add('caught');
     for (const button of ui.options.children) {
       button.disabled = true;
@@ -385,7 +384,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
         ui.dialog.classList.toggle('brief', brief);
         ui.dialog.classList.toggle('exam', exam);
         paintIcon(ui.icon, icon ? { icon } : { icon: FISH[fish]?.icon ?? '', art: fish });
-        ui.icon.className = exam ? 'quiz-icon' : 'quiz-icon hooked';
+        ui.icon.className = 'quiz-icon';
         pending.blanks = showPrompt(ui, entry, asked);
         ui.level.textContent = [level ?? levelOf(entry), note].filter(Boolean).join(' · ');
         ui.clock.textContent = clock ?? '';

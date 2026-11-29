@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Batch, shapes, vertexMaterial, UP } from './toon.js';
+import { Batch, cropMaterial, shapes, vertexMaterial, UP } from './toon.js';
 import { makeRandom } from './random.js';
 import { earthMaterial, groundDecal, GROUND_LAYER, roundedRectGeometry, roundTree } from './scenery.js';
 import { bedsGeometry, raggedPatch, soilMaterial } from './soil.js';
@@ -626,7 +626,7 @@ class FarmView {
   }
 
   cropBatch(shadow) {
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), vertexMaterial());
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), cropMaterial());
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
     mesh.visible = false;

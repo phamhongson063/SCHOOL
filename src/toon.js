@@ -5,18 +5,23 @@ import { keepCanvas } from './canvasRestore.js';
 
 let gradient = null;
 let celGradient = null;
+let cropGradient = null;
 let sharedVertex = null;
 let sharedCharacter = null;
+let sharedCrop = null;
 let sharedOutline = null;
 
+function lightBands(levels) {
+  const texture = new THREE.DataTexture(new Uint8Array(levels), levels.length, 1, THREE.RedFormat);
+  texture.minFilter = THREE.NearestFilter;
+  texture.magFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 export function characterGradient() {
-  if (!celGradient) {
-    celGradient = new THREE.DataTexture(new Uint8Array([212, 255]), 2, 1, THREE.RedFormat);
-    celGradient.minFilter = THREE.NearestFilter;
-    celGradient.magFilter = THREE.NearestFilter;
-    celGradient.generateMipmaps = false;
-    celGradient.needsUpdate = true;
-  }
+  celGradient ??= lightBands([212, 255]);
   return celGradient;
 }
 
@@ -26,13 +31,7 @@ export function characterMaterial() {
 }
 
 export function gradientMap() {
-  if (!gradient) {
-    gradient = new THREE.DataTexture(new Uint8Array([120, 180, 228, 255]), 4, 1, THREE.RedFormat);
-    gradient.minFilter = THREE.NearestFilter;
-    gradient.magFilter = THREE.NearestFilter;
-    gradient.generateMipmaps = false;
-    gradient.needsUpdate = true;
-  }
+  gradient ??= lightBands([120, 180, 228, 255]);
   return gradient;
 }
 
@@ -63,6 +62,12 @@ export function toonMaterial({ muted = false, ...options } = {}) {
 export function vertexMaterial() {
   sharedVertex ??= toonMaterial({ vertexColors: true, muted: true });
   return sharedVertex;
+}
+
+export function cropMaterial() {
+  cropGradient ??= lightBands([172, 218, 255]);
+  sharedCrop ??= toonMaterial({ vertexColors: true, muted: true, gradientMap: cropGradient });
+  return sharedCrop;
 }
 
 export function outlineMaterial() {
