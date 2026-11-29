@@ -407,10 +407,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function restartTimer(paint = paintLearnCount) {
     timer.hidden = false;
-    timerFill.style.transition = 'none';
     paint();
-    void timerFill.offsetWidth;
-    timerFill.style.transition = '';
   }
 
   function paintLearnOrder() {

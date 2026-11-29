@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { itemImage } from './itemArt.js';
 import { goldNodes } from './goldArt.js';
+import { wave } from './math.js';
 
 const FAR = 40;
 const OCCLUSION_EVERY = 0.25;
@@ -9,6 +10,8 @@ const MOOD_DROP = 0.3;
 const MOOD_GAP = 4;
 const BADGE_STEP = 34;
 const NAME_GAP = 3;
+const BOB = { period: 1.6, height: 4 };
+const BLINK = { period: 1, low: 0.55 };
 const TRIP = '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14.5" fill="#fffaf0" stroke="#5f9e3a" stroke-width="2.2"/><text x="16" y="21.5" text-anchor="middle" font-size="16">📍</text></svg>';
 const goldBadge = (emoji) =>
   `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14.5" fill="#fff6d8" stroke="#c9962f" stroke-width="2.2"/><text x="16" y="21.5" text-anchor="middle" font-size="16">${emoji}</text></svg>`;
@@ -41,8 +44,11 @@ const active = new Set();
 const head = new THREE.Vector3();
 const screen = new THREE.Vector3();
 const low = new THREE.Vector3();
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let layer = null;
 let blocked = () => false;
+let dims = null;
+let still = false;
 
 function speechLayer() {
   if (layer) return layer;
@@ -81,6 +87,11 @@ function setHidden(el, hidden) {
   if (el.hidden !== hidden) el.hidden = hidden;
 }
 
+function setOpacity(el, value) {
+  const text = value >= 1 ? '' : value.toFixed(2);
+  if (el.style.opacity !== text) el.style.opacity = text;
+}
+
 function moveTo(el, x, y, depth) {
   let at = placed.get(el);
   if (!at) placed.set(el, (at = { x: NaN, y: NaN, depth: NaN }));
@@ -100,6 +111,8 @@ export function setBubbleOcclusion(test) {
 }
 
 export function updateBubbles(camera, now) {
+  dims ??= [...document.querySelectorAll('.study-dim')];
+  still = reducedMotion.matches || dims.some((dim) => dim.classList.contains('on'));
   for (const bubble of active) bubble.place(camera, now);
 }
 
@@ -142,7 +155,7 @@ function makeBadge(html = '', kind = '') {
   const el = document.createElement('div');
   el.className = kind ? `mood ${kind}` : 'mood';
   el.innerHTML = html;
-  return { el, on: false };
+  return { el, on: false, since: 0, blink: kind === 'study' };
 }
 
 export function createBubble() {
@@ -202,7 +215,11 @@ export function createBubble() {
       const named = visible && !!name;
       setHidden(element, !visible || !shown);
       setHidden(nameTag, !named);
-      for (const badge of badges) setHidden(badge.el, !visible || !badge.on);
+      for (const badge of badges) {
+        const lit = visible && badge.on;
+        if (lit && badge.el.hidden) badge.since = now;
+        setHidden(badge.el, !lit);
+      }
       if (!visible) return;
       const x = Math.round(((screen.x + 1) / 2) * window.innerWidth);
       const depth = 1000 - Math.round(distance * 10);
@@ -228,7 +245,10 @@ export function createBubble() {
       let slot = 0;
       for (const badge of badges) {
         if (!badge.on) continue;
-        moveTo(badge.el, badgeX + (slot - (litCount - 1) / 2) * BADGE_STEP, badgeY, depth);
+        const age = now - badge.since;
+        const bob = still ? 0 : Math.round(wave(age, BOB.period) * BOB.height * 100) / 100;
+        moveTo(badge.el, badgeX + (slot - (litCount - 1) / 2) * BADGE_STEP, badgeY - bob, depth);
+        if (badge.blink) setOpacity(badge.el, still ? 1 : BLINK.low + (1 - BLINK.low) * wave(age, BLINK.period));
         slot++;
       }
     },

@@ -38,6 +38,7 @@ import { createLampBurner } from './fireflyRules.js';
 import { createRoad, SPAWN } from './road.js';
 import { createStreetLamps } from './streetLamps.js';
 import { createBubble, updateBubbles, setBubbleOcclusion } from './bubble.js';
+import { createHudMotion } from './hudMotion.js';
 import { ITEMS, Ledger, PLAYER } from './inventory.js';
 import { createBag } from './bag.js';
 import { createMailbox, RECORD_DAYS } from './mailbox.js';
@@ -162,7 +163,7 @@ const NAV_BOUNDS = { x0: WORLD.x0, x1: Math.max(WORLD.x1, ISLAND_BOUNDS.x1), z0:
 const MAP_BOUNDS = { x0: WORLD.x0, x1: WORLD.x1, z0: NAV_BOUNDS.z0, z1: NAV_BOUNDS.z1 };
 const MAP_HOUR = 14;
 const MAP_TILES_PER_FRAME = 1;
-const WAKE_LEAD = 6;
+const WAKE_LEAD = 2;
 
 let loopRunning = false;
 let loopFrame = 0;
@@ -2065,6 +2066,17 @@ for (const button of [ui.modeBtn, restBtn, runBtn]) {
   button.addEventListener('pointerup', () => button.blur());
 }
 
+const vitalsHud = document.getElementById('vitals');
+const lanternBtn = document.getElementById('lanternBtn');
+const fireworksBtn = document.getElementById('fireworksBtn');
+const hudMotion = createHudMotion([
+  { el: vitalsHud, active: () => vitalsHud.classList.contains('low'), waves: { '--energy-pulse': 0.9 } },
+  { el: vitalsHud, active: () => vitalsHud.classList.contains('regen'), waves: { '--regen-halo': 1.6 } },
+  { el: restBtn, active: () => !actionBar.hidden && !restBtn.hidden && restBtn.getAttribute('aria-pressed') === 'true', waves: { '--rest-z': 2.4 } },
+  { el: lanternBtn, active: () => !lanternBtn.hidden, waves: { '--lantern-float': 2.4, '--lantern-fade': 1.1 } },
+  { el: fireworksBtn, active: () => !fireworksBtn.hidden, waves: { '--fireworks-pulse': 1.3 } },
+]);
+
 const scheduleBoard = createScheduleBoard({
   sky,
   context: () => context,
@@ -2982,6 +2994,7 @@ function stepFrame(time) {
   hoverTip.update(t);
   tuning.updateOutlines(t);
   playerBubble.update(t);
+  hudMotion.update(t);
   showCoords();
   playerBubble.setMood(moodOf(purse.energy));
   avatar.face.update(t, player.restAmount > 0.6 ? 'blink' : 'open');
