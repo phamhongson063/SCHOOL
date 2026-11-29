@@ -1,5 +1,5 @@
 import { amount, coins } from './format.js';
-import { dateText, durationText, DAY_MINUTES } from './clock.js';
+import { dateText, fullCountdownText, DAY_MINUTES } from './clock.js';
 import { closable, el } from './dialog.js';
 import { setRich } from './goldArt.js';
 import { certify } from './certify.js';
@@ -183,9 +183,15 @@ export function createProfile({ ledger, bank, estate, arena, people, portraitOf,
     node.type = 'button';
     node.disabled = !item.point;
     const text = el('span', 'profile-asset-text');
-    const detail = el('small', 'profile-asset-detail');
-    setRich(detail, item.detail ?? '');
-    text.append(el('span', 'profile-asset-title', item.title), detail);
+    const head = el('span', 'profile-asset-head');
+    head.append(el('span', 'profile-asset-title', item.title));
+    if (item.aside) head.append(el('span', 'profile-asset-aside', item.aside));
+    text.append(head);
+    if (item.detail) {
+      const detail = el('small', 'profile-asset-detail');
+      setRich(detail, item.detail);
+      text.append(detail);
+    }
     const badges = el('span', 'profile-asset-badges');
     badges.append(...(item.badges ?? []).map((badge) => el('span', 'profile-asset-badge', badge)));
     node.append(el('span', 'profile-asset-icon', item.icon), text, badges, el('span', 'profile-asset-go', '➜'));
@@ -204,7 +210,7 @@ export function createProfile({ ledger, bank, estate, arena, people, portraitOf,
   }
 
   function renderAssets() {
-    const items = assetsOf(current.id).map((item) => (item.left === undefined ? item : { ...item, detail: `Còn ${durationText(item.left)}` }));
+    const items = assetsOf(current.id).map((item) => (item.left === undefined ? item : { ...item, aside: fullCountdownText(item.left) }));
     assets.replaceChildren(...[...walletRows(current.id), ...items].map(assetRow));
   }
 

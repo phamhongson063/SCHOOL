@@ -1804,6 +1804,51 @@ dialog.paper.bracket {
   color: #2e6e46;
 }
 
+.sched-list li:has(> .sched-go) {
+  padding: 0;
+  background: transparent;
+}
+
+.sched-list .sched-go {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 252, 240, 0.7);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.sched-go {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sched-go:disabled {
+  cursor: default;
+}
+
+button.sched-status {
+  display: block;
+  width: 100%;
+  border: 0;
+  font-family: inherit;
+}
+
+@media (hover: hover) {
+  .sched-go:not(:disabled):hover {
+    filter: brightness(0.94);
+  }
+}
+
+.sched-go:not(:disabled):active {
+  filter: brightness(0.9);
+}
+
 .sched-list li.lunch {
   justify-content: center;
   background: transparent;
@@ -5757,6 +5802,20 @@ dialog.profile::backdrop {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.profile-asset-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.profile-asset-aside {
+  flex: none;
+  margin-left: auto;
+  color: #cbbf9f;
+  font: 700 14px/1.25 var(--font-ui);
 }
 
 .profile-asset-title,

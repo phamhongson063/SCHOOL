@@ -30,7 +30,7 @@ function deckStatus(deck) {
   return 'Đủ điều kiện khảo thí';
 }
 
-export function createScheduleBoard({ sky, context }) {
+export function createScheduleBoard({ sky, context, placeOf = () => null, onTravel = () => {} }) {
   const ui = {
     pill: document.getElementById('phasePill'),
     clock: document.getElementById('phaseClock'),
@@ -59,15 +59,31 @@ export function createScheduleBoard({ sky, context }) {
     ui.list.replaceChildren(
       ...DECK_IDS.map((deck) => {
         const li = document.createElement('li');
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'sched-go';
         const label = document.createElement('span');
         label.textContent = `🎓 ${DECKS[deck].label} · ${certify.certifiedCount(PLAYER, deck)}/${certify.deckSize(deck)}`;
         const state = document.createElement('span');
         state.textContent = deckStatus(deck);
-        li.append(label, state);
+        row.append(label, state);
+        goesTo(row, placeOf(deck));
+        li.append(row);
         return li;
       }),
     );
     ui.hint.textContent = `Trường khảo thí mở ${hoursText(EXAM_HOURS)}`;
+    goesTo(ui.hint, placeOf(null));
+  }
+
+  function goesTo(node, point) {
+    node.disabled = !point;
+    node.onclick = point
+      ? () => {
+          ui.dialog.close();
+          onTravel(point);
+        }
+      : null;
   }
 
   function open() {

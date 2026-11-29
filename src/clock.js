@@ -59,4 +59,10 @@ function spanText(minutes, [day, hour, minute], gap) {
 }
 
 export const countdownText = (minutes) => spanText(minutes, ['d', 'h', 'm'], '');
+
+export function fullCountdownText(minutes) {
+  const total = Math.max(1, Math.ceil(minutes));
+  const parts = [[Math.floor(total / DAY_MINUTES), 'd'], [Math.floor((total % DAY_MINUTES) / 60), 'h'], [total % 60, 'm']];
+  return parts.filter(([value]) => value > 0).map(([value, unit]) => `${value}${unit}`).join('');
+}
 export const durationText = (minutes) => spanText(minutes, [' ngày', ' giờ', ' phút'], ' ');

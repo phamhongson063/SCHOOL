@@ -1016,7 +1016,7 @@ const BED_NEED_ICONS = { ripe: '🧺', water: '💧', clear: '🍂', empty: '�
 function assetsOf(id) {
   const house = estate.houseOf(id);
   const homes = house ? [{ icon: '🏡', title: `Nhà số ${house.id}`, detail: estate.sizeName(house), point: town.places.homes.get(house.id) ?? null }] : [];
-  return [...homes, ...farm.leasesOf(id).map((lease) => ({ icon: '🌾', title: lease.place, left: lease.left, point: lease.point, badges: lease.needs.map((need) => BED_NEED_ICONS[need]) }))];
+  return [...homes, ...farm.leasesOf(id).map((lease) => ({ icon: '🌾', title: `X: ${Math.round(lease.point.x)} - Y: ${Math.round(lease.point.z)}`, left: lease.left, point: lease.point, badges: lease.needs.map((need) => BED_NEED_ICONS[need]) }))];
 }
 const traitHolders = new Set([PLAYER, ...town.members.map((member) => member.id)]);
 const profileDialog = createProfile({
@@ -2065,7 +2065,12 @@ for (const button of [ui.modeBtn, restBtn, runBtn]) {
   button.addEventListener('pointerup', () => button.blur());
 }
 
-const scheduleBoard = createScheduleBoard({ sky, context: () => context });
+const scheduleBoard = createScheduleBoard({
+  sky,
+  context: () => context,
+  placeOf: (deck) => (deck ? HALL_PLACES.get(deck) : EXAM_PLACE)?.point ?? null,
+  onTravel: (point) => travelTo(point),
+});
 
 const BASE_FOV = 55;
 function frameCamera() {
