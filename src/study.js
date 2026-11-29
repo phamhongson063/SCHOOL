@@ -11,7 +11,7 @@ import { EXAM_SPAN, INTERNAL_SPAN } from './examRules.js';
 import { unitLabel } from './examHall.js';
 import { classTeacherOf } from './npcIds.js';
 import { dayOf, gameNow } from './clock.js';
-import { joinPieces, rewardSpeech, scoreSpeech, speechKeys, speechLines, speechSegments } from './speaking.js';
+import { joinPieces, rewardSpeech, scoreSpeech, scoreWordlessSpeech, speechKeys, speechLines, speechSegments } from './speaking.js';
 import { playVoice, stopVoice } from './voiceClips.js';
 import { shuffle } from './random.js';
 import { el } from './dialog.js';
@@ -767,7 +767,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   }
 
   function judge(heards) {
-    const result = scoreSpeech(speakLines[speakLine].text, heards);
+    grade(scoreSpeech(speakLines[speakLine].text, heards));
+  }
+
+  function grade(result) {
     speakMarks[speakLine] = result.misses;
     scoreText.textContent = `${Math.round(result.score * 100)}%`;
     renderSpeech();
@@ -791,11 +794,14 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     if (micState !== 'ready') return;
     const token = speakRun;
     const line = speakLines[speakLine].text;
+    const wordless = scoreWordlessSpeech(line);
     let said = [];
     let heards = null;
     let failure = null;
     let quiet = null;
     let done = false;
+    let micOpened = false;
+    let spoke = false;
     let recognition = null;
     const session = {
       stop() {
@@ -822,7 +828,11 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
         judge(heards);
         return;
       }
-      if (MIC_BLOCKED.has(failure)) scoreText.textContent = '🎤✗';
+      if (spoke && wordless) {
+        grade(wordless);
+        return;
+      }
+      if (!micOpened || MIC_BLOCKED.has(failure)) scoreText.textContent = '🎤✗';
       setMic('ready');
     };
     const open = () => {
@@ -831,6 +841,15 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       recognition.interimResults = true;
       recognition.maxAlternatives = 5;
       recognition.continuous = true;
+      recognition.onaudiostart = () => {
+        micOpened = true;
+      };
+      recognition.onspeechstart = () => {
+        spoke = true;
+      };
+      recognition.onspeechend = () => {
+        if (wordless && !heards) wait(SPEAK_SILENCE);
+      };
       recognition.onresult = (event) => {
         const pieces = [...event.results].map((result) => [...result].map((alternative) => alternative.transcript));
         heards = joinPieces([...said, ...pieces]);

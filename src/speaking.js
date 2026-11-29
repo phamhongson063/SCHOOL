@@ -87,6 +87,21 @@ function fillerRuns(segments) {
   return runs;
 }
 
+const SENTENCE_END = /[。．.！!？?]/u;
+
+function sentenceEndStretches(segments) {
+  const runs = [];
+  segments.forEach((segment, at) => {
+    const stretch = segment.sounds.length === 1 && segments[at - 1]?.sounds.some((sound) => VOWEL.get(sound.at(-1)) === segment.sounds[0]);
+    if (!stretch) return;
+    for (let next = at + 1; next < segments.length && !SENTENCE_END.test(segments[next].text); next++) {
+      if (segments[next].sounds.length) return;
+    }
+    runs.push([at, at]);
+  });
+  return runs;
+}
+
 const HAN = /\p{Script=Han}/u;
 const sayable = (text) => [...text.normalize('NFKC').toLowerCase()].map(hiragana).filter((ch) => SOUND.test(ch));
 let readingBook = null;
@@ -107,6 +122,7 @@ function readings() {
       for (const example of card.examples) for (const [, text] of example.lines) for (const match of text.matchAll(RUBY)) add(match[1], match[2]);
     }
   }
+  for (const [word, reading] of Object.entries(SPEAK.kanjiReadings)) add(word, reading);
   readingBook = { words, longest: Math.max(1, ...[...words.keys()].map((key) => [...key].length)) };
   return readingBook;
 }
@@ -187,7 +203,7 @@ function heardGraph(pieces) {
 }
 
 function align(segments, pieces) {
-  const want = graphOf(segments, fillerRuns(segments));
+  const want = graphOf(segments, [...fillerRuns(segments), ...sentenceEndStretches(segments)]);
   const said = heardGraph(pieces);
   const cost = want.map(() => new Array(said.length).fill(Infinity));
   const back = want.map(() => new Array(said.length).fill(null));
@@ -230,9 +246,13 @@ function passMark(length) {
   return SPEAK.pass[0] + (SPEAK.pass[1] - SPEAK.pass[0]) * t;
 }
 
+const lineLength = (segments) => segments.reduce((sum, segment) => sum + Math.max(0, ...segment.sounds.map((sound) => [...sound].length)), 0);
+
+export const scoreWordlessSpeech = (text) => (lineLength(speechSegments(text)) <= SPEAK.tinySounds ? { score: 1, misses: new Set(), passed: true, ended: true } : null);
+
 export function scoreSpeech(text, pieces) {
   const segments = speechSegments(text);
-  const length = segments.reduce((sum, segment) => sum + Math.max(0, ...segment.sounds.map((sound) => [...sound].length)), 0);
+  const length = lineLength(segments);
   const { distance, misses } = align(segments, pieces);
   const score = Math.max(0, 1 - distance / Math.max(length, SPEAK.minLength));
   const last = segments.findLastIndex((segment) => segment.sounds.length);
