@@ -5,27 +5,39 @@ import { fireworksSlots } from './fireworksSchedule.js';
 
 const span = (day, from, to) => (to > from ? [day * DAY_MINUTES + from - KEEPER_SHIFT.arrive, day * DAY_MINUTES + to + KEEPER_SHIFT.linger] : null);
 
-function onShift(now, shiftOf) {
-  const day = dayOf(now);
-  return [day - 1, day].some((d) => {
-    const shift = shiftOf(d);
-    return !!shift && now >= shift[0] && now < shift[1];
-  });
+const KEPT_DAYS = 4;
+
+function daily(shiftOf) {
+  const shifts = new Map();
+  return (day) => {
+    if (!shifts.has(day)) {
+      if (shifts.size >= KEPT_DAYS) shifts.clear();
+      shifts.set(day, shiftOf(day));
+    }
+    return shifts.get(day);
+  };
 }
 
-function blessingShift(day) {
+const within = (now, shift) => !!shift && now >= shift[0] && now < shift[1];
+
+function onShift(now, shiftOf) {
+  const day = dayOf(now);
+  return within(now, shiftOf(day - 1)) || within(now, shiftOf(day));
+}
+
+const blessingShift = daily((day) => {
   const starts = BLESSING.windows.map(([start]) => start);
   const ends = BLESSING.windows.map(([, end]) => end);
   return span(day, Math.min(...starts), Math.max(...ends));
-}
+});
 
-const lotoShift = (day) => span(day, LOTO.signOpen, lotoEnd(day) - day * DAY_MINUTES);
+const lotoShift = daily((day) => span(day, LOTO.signOpen, lotoEnd(day) - day * DAY_MINUTES));
 
-function fireworksShift(day) {
+const fireworksShift = daily((day) => {
   const slots = fireworksSlots(day);
   if (!slots.length) return null;
   return span(day, Math.min(...slots.map((slot) => slot.signOpen)), Math.max(...slots.map((slot) => slot.start + FIREWORKS.minutes)));
-}
+});
 
 export const blessingOnDuty = (now) => onShift(now, blessingShift);
 export const lotoOnDuty = (now) => onShift(now, lotoShift);

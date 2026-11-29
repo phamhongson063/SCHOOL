@@ -21,7 +21,9 @@ export function atGameTime(minutes, run) {
 
 export const dayOf = (minutes) => Math.floor(minutes / DAY_MINUTES);
 
-export const weekdayOf = (day) => new Date(day * DAY_MINUTES * 60000).getUTCDay();
+const EPOCH_WEEKDAY = 4;
+
+export const weekdayOf = (day) => (((Math.floor(day) + EPOCH_WEEKDAY) % 7) + 7) % 7;
 
 export const minuteOfDay = (minutes) => ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
 

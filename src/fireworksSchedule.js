@@ -1,7 +1,9 @@
 import { FIREWORKS } from './config.js';
 import { DAY_MINUTES, dayOf, weekdayOf } from './clock.js';
 
-export const fireworksSlots = (day) => FIREWORKS.slots.filter((slot) => !slot.weekdays || slot.weekdays.includes(weekdayOf(day)));
+const SLOTS_BY_WEEKDAY = Array.from({ length: 7 }, (_, weekday) => FIREWORKS.slots.filter((slot) => !slot.weekdays || slot.weekdays.includes(weekday)));
+
+export const fireworksSlots = (day) => SLOTS_BY_WEEKDAY[weekdayOf(day)];
 export const slotStarts = (day) => fireworksSlots(day).map((slot) => slot.start);
 export const fireworksPerDay = (day) => fireworksSlots(day).length;
 export const validSlot = (start) => FIREWORKS.slots.some((slot) => slot.start === start);

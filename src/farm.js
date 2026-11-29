@@ -466,8 +466,8 @@ class FarmView {
       build(b);
       const mesh = new THREE.InstancedMesh(b.geometry(), vertexMaterial(), this.beds.length);
       mesh.count = 0;
+      mesh.visible = false;
       mesh.castShadow = true;
-      mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.group.add(mesh);
       this.clickables.push(mesh);
@@ -510,6 +510,7 @@ class FarmView {
     });
     for (const [mesh, beds] of [[this.stakes, this.stakeBeds], [this.flags, this.flagBeds], [this.takenFlags, this.takenBeds]]) {
       mesh.count = beds.length;
+      mesh.visible = beds.length > 0;
       mesh.instanceMatrix.needsUpdate = true;
       mesh.boundingSphere = null;
     }
