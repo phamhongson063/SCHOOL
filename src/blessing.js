@@ -340,7 +340,40 @@ function burstSprite(rays, seed) {
 
 const lerp = (a, b, k) => a + (b - a) * k;
 
-const ZONE = { border: 1.6, wall: 1.7, motes: 90, rise: 0.55, px: 24 };
+const ZONE = { border: 1.6, wall: 1.7, motes: 90, rise: 0.55, px: 24, blank: 0.3 };
+const ROUND_SEGMENTS = 64;
+
+function frameGeometry(width, depth, inset) {
+  const x0 = -width / 2;
+  const x1 = width / 2;
+  const y0 = -depth / 2;
+  const y1 = depth / 2;
+  const strips = [
+    [x0, y0, x1, y0 + inset],
+    [x0, y1 - inset, x1, y1],
+    [x0, y0 + inset, x0 + inset, y1 - inset],
+    [x1 - inset, y0 + inset, x1, y1 - inset],
+  ];
+  const positions = [];
+  const uvs = [];
+  const normals = [];
+  const index = [];
+  strips.forEach(([a, b, c, d], i) => {
+    for (const [x, y] of [[a, b], [c, b], [c, d], [a, d]]) {
+      positions.push(x, y, 0);
+      uvs.push((x - x0) / width, (y - y0) / depth);
+      normals.push(0, 0, 1);
+    }
+    const k = i * 4;
+    index.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(index);
+  return geometry;
+}
 
 function paintZoneFloor(ctx, w, h) {
   ctx.clearRect(0, 0, w, h);
@@ -431,7 +464,7 @@ function createZoneGlow() {
   group.visible = false;
 
   const floorMaterial = glowMaterial(paintedTexture(Math.round(width * ZONE.px), Math.round(depth * ZONE.px), paintZoneFloor), { opacity: 0, color: AURA_GOLD });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), floorMaterial);
+  const floor = new THREE.Mesh(frameGeometry(width, depth, ZONE.border + ZONE.blank), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.06;
   floor.renderOrder = 2;
@@ -533,7 +566,7 @@ function createAura(statueMaterial) {
   const tint = (color, k, shift) => color.copy(gold).lerp(hue.setHSL((((shift % 1) + 1) % 1), 0.9, 0.62), k);
 
   const ringMaterial = glowMaterial(paintedTexture(1024, 1024, (ctx, w) => paintGroundRing(ctx, w)));
-  const ring = new THREE.Mesh(new THREE.PlaneGeometry(GROUND_RING * 2, GROUND_RING * 2), ringMaterial);
+  const ring = new THREE.Mesh(new THREE.CircleGeometry(GROUND_RING, ROUND_SEGMENTS), ringMaterial);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.08;
   ring.renderOrder = 2;
@@ -543,7 +576,7 @@ function createAura(statueMaterial) {
   const floorMap = paintedTexture(1024, 1024, (ctx, w) => paintFloorRays(ctx, w));
   floorMap.center.set(0.5, 0.5);
   const floorMaterial = glowMaterial(floorMap);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR_RAYS.x * 2, FLOOR_RAYS.z * 2), floorMaterial);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1, ROUND_SEGMENTS).scale(FLOOR_RAYS.x, FLOOR_RAYS.z, 1), floorMaterial);
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.07;
   floor.renderOrder = 2;
@@ -561,6 +594,9 @@ function createAura(statueMaterial) {
   halo.position.set(0, HEAD_Y, 0.4);
   halo.scale.setScalar(2.2);
   halo.renderOrder = 4;
+
+  const disc = new THREE.CircleGeometry(0.5, ROUND_SEGMENTS);
+  for (const sprite of [glow, ...bursts, halo]) sprite.geometry = disc;
 
   const crown = glyphOrbit(CROWN, 0);
   const sky = glyphOrbit(SKY, CROWN.count);

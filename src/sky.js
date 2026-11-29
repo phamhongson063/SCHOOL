@@ -10,6 +10,9 @@ const MOON_OFFSET = 10;
 const DOME = 450;
 const LIGHT_DISTANCE = 60;
 const MIN_SHADOW_ELEVATION = 0.2;
+const AFTER_OPAQUE = 1e6;
+const SHADOW_OFF_BELOW = 0.005;
+const SHADOW_ON_ABOVE = 0.01;
 const LIGHT_STEP = (0.75 * Math.PI) / 180;
 
 const DAY = {
@@ -78,6 +81,7 @@ function domeMaterial() {
       void main() {
         vDir = normalize(position);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w;
       }
     `,
     fragmentShader: `
@@ -100,7 +104,6 @@ function domeMaterial() {
     `,
     side: THREE.BackSide,
     depthWrite: false,
-    depthTest: false,
     fog: false,
   });
 }
@@ -219,7 +222,7 @@ export function createSky(scene, { renderer }) {
   const sky = new THREE.Group();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME, 32, 16), domeMaterial());
   dome.frustumCulled = false;
-  dome.renderOrder = -10;
+  dome.renderOrder = AFTER_OPAQUE;
   sky.add(dome);
   const stars = createStars();
   sky.add(stars);
@@ -345,6 +348,7 @@ export function createSky(scene, { renderer }) {
         light.intensity = moonPower;
       }
       light.color.copy(sunTint);
+      if (light.castShadow ? light.intensity < SHADOW_OFF_BELOW : light.intensity > SHADOW_ON_ABOVE) light.castShadow = !light.castShadow;
       if (lightDir.y < MIN_SHADOW_ELEVATION) {
         lightDir.y = MIN_SHADOW_ELEVATION;
         lightDir.normalize();

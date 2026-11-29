@@ -58,7 +58,7 @@ export function createRenderTuning({ renderer, scene, camera, sun, frameRate }) 
 
   function refreshShadows(t) {
     const p = sun.position;
-    const key = `${p.x},${p.y},${p.z},${sun.intensity > 0}`;
+    const key = `${p.x},${p.y},${p.z},${sun.intensity > 0},${sun.castShadow}`;
     if (key === shadowKey && t < shadowAt) return;
     shadowKey = key;
     shadowAt = t + SHADOW_REFRESH;

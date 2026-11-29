@@ -388,6 +388,53 @@ const rotation = new THREE.Quaternion();
 const scale = new THREE.Vector3();
 const matrix = new THREE.Matrix4();
 const euler = new THREE.Euler();
+const cropMatrix = new THREE.Matrix4();
+const cropNormal = new THREE.Matrix3();
+const cropTint = new THREE.Color();
+const cropPoint = new THREE.Vector3();
+let hiddenMaterial = null;
+
+const instanceKey = (mesh, k) => `${mesh.id}:${mesh.instanceMatrix.array.subarray(k * 16, k * 16 + 16).join(',')}:${mesh.instanceColor ? mesh.instanceColor.array.subarray(k * 3, k * 3 + 3).join(',') : ''}`;
+
+function instanceBlock(mesh, k) {
+  const { position: points, normal, color } = mesh.geometry.attributes;
+  const positions = new Float32Array(points.count * 3);
+  const normals = new Float32Array(points.count * 3);
+  const colors = new Float32Array(points.count * 3);
+  mesh.getMatrixAt(k, cropMatrix);
+  cropNormal.getNormalMatrix(cropMatrix);
+  if (mesh.instanceColor) mesh.getColorAt(k, cropTint);
+  else cropTint.setRGB(1, 1, 1);
+  for (let i = 0, at = 0; i < points.count; i++, at += 3) {
+    cropPoint.fromBufferAttribute(points, i).applyMatrix4(cropMatrix).toArray(positions, at);
+    cropPoint.fromBufferAttribute(normal, i).applyMatrix3(cropNormal).normalize().toArray(normals, at);
+    colors[at] = color.getX(i) * cropTint.r;
+    colors[at + 1] = color.getY(i) * cropTint.g;
+    colors[at + 2] = color.getZ(i) * cropTint.b;
+  }
+  return { positions, normals, colors };
+}
+
+function mergeBlocks(blocks) {
+  const geometry = new THREE.BufferGeometry();
+  const total = blocks.reduce((sum, block) => sum + block.positions.length, 0);
+  if (!total) return geometry;
+  const positions = new Float32Array(total);
+  const normals = new Float32Array(total);
+  const colors = new Float32Array(total);
+  let at = 0;
+  for (const block of blocks) {
+    positions.set(block.positions, at);
+    normals.set(block.normals, at);
+    colors.set(block.colors, at);
+    at += block.positions.length;
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geometry.computeBoundingSphere();
+  return geometry;
+}
 const RIPE_ICON = { scale: 0.42, lift: 0.4 };
 const CURE_ICON = '💊';
 let ripeMaterial = null;
@@ -415,6 +462,9 @@ class FarmView {
         }
       });
     }
+    hiddenMaterial ??= new THREE.MeshBasicMaterial({ visible: false });
+    for (const mesh of this.models.values()) mesh.material = hiddenMaterial;
+    this.crops = [true, false].map((shadow) => this.cropBatch(shadow));
     this.wet = this.instanced((b) => b.add(shapes.cylinder(0.22, 0.22, 0.012, 16), C.wet, { p: [0, 0.006, 0] }), { shadow: false, click: false });
     this.drops = this.instanced(
       (b) => {
@@ -575,6 +625,42 @@ class FarmView {
     b.add(shapes.cylinder(0.29, 0.29, 0.02, 14), C.water, { p: [x, 0.7, z] });
   }
 
+  cropBatch(shadow) {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), vertexMaterial());
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    mesh.raycast = () => {};
+    mesh.userData.key = '';
+    mesh.userData.blocks = new Map();
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  mergeCrops() {
+    for (const batch of this.crops) {
+      const keys = [];
+      const owners = [];
+      for (const mesh of this.models.values()) {
+        if (mesh.castShadow !== batch.castShadow) continue;
+        for (let k = 0; k < mesh.count; k++) {
+          keys.push(instanceKey(mesh, k));
+          owners.push([mesh, k]);
+        }
+      }
+      const key = keys.join('|');
+      if (key === batch.userData.key) continue;
+      const cached = batch.userData.blocks;
+      const blocks = new Map();
+      keys.forEach((blockKey, i) => blocks.set(blockKey, cached.get(blockKey) ?? blocks.get(blockKey) ?? instanceBlock(...owners[i])));
+      batch.userData.key = key;
+      batch.userData.blocks = blocks;
+      batch.geometry.dispose();
+      batch.geometry = mergeBlocks(keys.map((blockKey) => blocks.get(blockKey)));
+      batch.visible = keys.length > 0;
+    }
+  }
+
   instanced(build, { shadow = true, click = true, tinted = false } = {}) {
     const b = new Batch();
     build(b);
@@ -640,6 +726,7 @@ class FarmView {
       rotation.identity();
       scale.setScalar(1);
     });
+    this.mergeCrops();
   }
 
   plantTransform(spot, plant) {
@@ -680,6 +767,7 @@ class FarmView {
       this.refreshStakes();
     }
     for (const [index, anim] of this.anims) this.wither(index, anim);
+    if (this.anims.size) this.mergeCrops();
     this.drops.position.y = Math.sin(t * 3) * 0.05;
     if (ripeMaterial) ripeMaterial.opacity = 0.35 + 0.65 * Math.abs(Math.sin(t * 3.2));
     if (this.ring.visible) this.ring.scale.setScalar(1 + Math.sin(t * 5) * 0.06);
