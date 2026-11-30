@@ -28,7 +28,7 @@ const LEASE_KEY = worldKey('fieldLeases');
 const LEGACY_KEY = worldKey('farm');
 const LEGACY_LEASE_KEY = worldKey('farmLeases');
 const GROWTH_STEPS = RIPE - 1;
-const CLEAR_SECONDS = 1.4;
+const CLEAR_SECONDS = 0.5;
 const BUSY_HOLE = 'Có người đang làm hốc này rồi!';
 const BUSY_BED = 'Có người đang thuê luống này rồi!';
 const SHAPED_FROM = 3;
@@ -283,11 +283,11 @@ class FarmState {
     }
     if (spot.stage === RIPE) {
       const pick = { kind: 'harvest', applyAt: 'start', count: yieldOf(spot), item: spot.crop };
-      return { id: 'harvest', hint: 'hand', effect: cropOf(spot).harvest === 'dig' ? { kind: 'clear', duration: 1, then: pick } : pick };
+      return { id: 'harvest', hint: 'hand', effect: cropOf(spot).harvest === 'dig' ? { kind: 'clear', duration: 0.5, then: pick } : pick };
     }
     if (spot.stage === SPENT) return { id: 'clear', hint: 'hoe', effect: { kind: 'clear', duration: CLEAR_SECONDS } };
-    if (this.thirsty(spot)) return { id: 'water', hint: 'water', effect: { kind: 'water', duration: 2 } };
-    if (needsCure(spot) && purse.count('fertilizer') > 0) return { id: 'fertilize', hint: 'hoe', effect: { kind: 'clear', duration: 1 } };
+    if (this.thirsty(spot)) return { id: 'water', hint: 'water', effect: { kind: 'water', duration: 0.5 } };
+    if (needsCure(spot) && purse.count('fertilizer') > 0) return { id: 'fertilize', hint: 'hoe', effect: { kind: 'clear', duration: 0.5 } };
     return { id: 'look', hint: null };
   }
 
