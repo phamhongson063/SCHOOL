@@ -6,6 +6,7 @@ import { createPlayer, createSeatedPlayer, createWalker } from './characters.js'
 import { loadCharacterModels, hasModel, createModel, setCharacterShadows } from './characterModels.js';
 import { createRooms, inStudyRoom } from './rooms.js';
 import { uploadPrivate } from './vaultUpload.js';
+import { upload as syncCloud } from './cloud.js';
 import { Seats } from './seats.js';
 import { SeatWaitlist } from './seatWait.js';
 import { PlayerController, WALK_SPEED, RUN_SPEED } from './walk.js';
@@ -2042,7 +2043,7 @@ restBtn.addEventListener('click', () => {
   else if (!town.restBlocked(player.position) && !blessing.blessed(PLAYER, player.position, context.minutes)) {
     leaveLine();
     stopWork();
-    player.lieDown();
+    if (player.lieDown()) syncCloud().catch(() => {});
   }
   refreshRest();
 });

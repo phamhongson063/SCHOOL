@@ -237,7 +237,7 @@ function stopSync() {
   sync = null;
 }
 
-function upload() {
+export function upload() {
   if (!sync) return Promise.resolve();
   const state = sync;
   state.busy ??= push(state).finally(() => (state.busy = null));
