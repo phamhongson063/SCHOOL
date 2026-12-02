@@ -49,7 +49,10 @@ export function stairHeight(x, z) {
   return (count - Math.floor((z - top) / tread)) * rise;
 }
 
-const ROWS = [-4.8, -2.3, 0.2, 2.7].map((z) => z + SHIFT);
+const ROWS = [
+  { z: -4.8 + SHIFT, use: 'exam' },
+  { z: -2.3 + SHIFT, use: 'training' },
+];
 const COLUMNS = [-8.4, -5.2, -2, 2, 5.2, 8.4];
 const WALL_Z = HOUSE.back + 0.6;
 export const TEACHER_Z = WALL_Z + 0.33 + 1.125;
@@ -232,7 +235,7 @@ export function populate(scene) {
 
   const seats = [];
   let seed = 1000;
-  ROWS.forEach((sz) => {
+  ROWS.forEach(({ z: sz, use }) => {
     for (const dx of COLUMNS) {
       seed += 17;
       const x = CX + dx;
@@ -244,6 +247,7 @@ export function populate(scene) {
       block(x - 0.5, sz - 0.8, x + 0.5, sz + 0.42, FLOOR, DESK_VIEW_HEIGHT);
       seats.push({
         index: seats.length,
+        use,
         x,
         z: sz,
         sit: new THREE.Vector3(x, FLOOR, sz),

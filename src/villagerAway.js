@@ -80,8 +80,9 @@ export function createAwaySim({ town, contextAt }) {
   const { farm, market, river, bank, estate } = town;
   const seatsOf = Object.fromEntries([...DECK_IDS, ...READING_IDS].map((deck) => [deck, town.studySeats.list.filter((seat) => seat.deck === deck).length]));
   const examSeats = town.seats.list.map(() => []);
+  const trainingSeats = town.trainingSeats.list.map(() => []);
   const internalSeats = Object.fromEntries(DECK_IDS.map((deck) => [deck, town.internalSeats.list.filter((seat) => seat.deck === deck).map(() => [])]));
-  const allSeats = () => [examSeats, ...Object.values(internalSeats)].flat();
+  const allSeats = () => [examSeats, trainingSeats, ...Object.values(internalSeats)].flat();
   const memos = new Map();
   let quizCarry = 0;
 
@@ -536,8 +537,8 @@ export function createAwaySim({ town, contextAt }) {
 
   function trainingPlan(member, clock) {
     if (clock < memoOf(member).studyAt || !member.trainingWanted(contextAt(clock))) return null;
-    const free = examSeats.filter((bookings) => seatFree(bookings, clock, clock + AWAY.walk + TRAINING.minutes));
-    return free.length ? { seat: free[0], room: free.length / examSeats.length } : null;
+    const free = trainingSeats.filter((bookings) => seatFree(bookings, clock, clock + AWAY.walk + TRAINING.minutes));
+    return free.length ? { seat: free[0], room: free.length / trainingSeats.length } : null;
   }
 
   function train(member, clock, { seat }) {

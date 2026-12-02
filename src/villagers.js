@@ -22,10 +22,11 @@ const bodyBox = new THREE.Box3();
 const placeOf = (point, facing) => [point.x, point.z, facing].map((value) => Math.round(value * 100) / 100);
 
 export class Town {
-  constructor({ root, nav, seats, studySeats, internalSeats, seatWait = null, school, farm, ledger, market, estate, places, lodges = [], river, bank = null, bankDesk = null, atms = [], classrooms = [], dust = null, stepSound = null }) {
+  constructor({ root, nav, seats, trainingSeats, studySeats, internalSeats, seatWait = null, school, farm, ledger, market, estate, places, lodges = [], river, bank = null, bankDesk = null, atms = [], classrooms = [], dust = null, stepSound = null }) {
     this.root = root;
     this.nav = nav;
     this.seats = seats;
+    this.trainingSeats = trainingSeats;
     this.studySeats = studySeats;
     this.internalSeats = internalSeats;
     this.seatWait = seatWait;

@@ -137,10 +137,10 @@ export class MindBehavior {
 
   trainingOption(ctx, need) {
     if (this.now < this.studyRestAt || !this.trainingWanted(ctx)) return null;
-    const seat = this.town.seats.nearestFree(this.position, this);
+    const seat = this.town.trainingSeats.nearestFree(this.position, this);
     if (!seat) return null;
     const minutes = this.walkMinutes(seat.spot) + TRAINING.minutes;
-    return { kind: 'study', questless: true, minutes, rate: this.trainingGain(need, this.examRoom()) / minutes, go: () => this.goTraining() };
+    return { kind: 'study', questless: true, minutes, rate: this.trainingGain(need, this.trainingRoom()) / minutes, go: () => this.goTraining() };
   }
 
   blessingOption(ctx, need) {

@@ -53,9 +53,9 @@ export class SchoolBehavior {
     return certify.internalReady(this.id, deck) && this.purse.money >= certify.fee(deck, CERTIFY.internalFee);
   }
 
-  examRoom() {
-    const seats = this.town.seats.list;
-    const free = seats.filter((seat) => this.town.seats.isFreeFor(seat, this)).length;
+  trainingRoom() {
+    const seats = this.town.trainingSeats.list;
+    const free = seats.filter((seat) => this.town.trainingSeats.isFreeFor(seat, this)).length;
     return seats.length ? free / seats.length : 0;
   }
 
@@ -488,7 +488,7 @@ export class SchoolBehavior {
   }
 
   goTraining() {
-    const seat = this.trainingWanted(this.town.context) ? this.town.seats.nearestFree(this.position, this) : null;
+    const seat = this.trainingWanted(this.town.context) ? this.town.trainingSeats.nearestFree(this.position, this) : null;
     this.cancel();
     if (!seat) {
       this.task = null;
@@ -496,10 +496,10 @@ export class SchoolBehavior {
       return;
     }
     this.task = 'training';
-    this.town.seats.reserve(seat, this);
+    this.town.trainingSeats.reserve(seat, this);
     this.targetSeat = seat;
     this.travel(seat.spot, {
-      then: () => this.claimSeat(this.town.seats, () => this.goTraining()),
+      then: () => this.claimSeat(this.town.trainingSeats, () => this.goTraining()),
       fail: () => {
         this.cancel();
         this.task = null;

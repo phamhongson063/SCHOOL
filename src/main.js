@@ -828,7 +828,8 @@ await loadingStep(0.82, 'Gọi dân làng');
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const normal = new THREE.Vector3();
-const seats = new Seats(school.seats);
+const seats = new Seats(school.seats.filter((seat) => seat.use === 'exam'));
+const trainingSeats = new Seats(school.seats.filter((seat) => seat.use === 'training'));
 const playerSeats = new Seats([...school.seats, ...studyHallSeats, ...internalHallSeats]);
 const studySeats = new Seats(studyHallSeats);
 const internalSeats = new Seats(internalHallSeats);
@@ -854,6 +855,7 @@ town = new Town({
   stepSound,
   nav: player.nav,
   seats,
+  trainingSeats,
   studySeats,
   internalSeats,
   seatWait,
@@ -1392,7 +1394,7 @@ let examTrip = null;
 function goExamSeat(deck, kind = 'exam') {
   if (examTrip && !examTrip.started) seats.unreserve(examTrip.seat, 'player');
   examTrip = null;
-  const seat = seats.nearestFree(player.position, 'player');
+  const seat = (kind === 'training' ? trainingSeats : seats).nearestFree(player.position, 'player');
   if (!seat) {
     sayPlayer('Hết ghế trống rồi, đợi chút nhé.', 2.4);
     return;
