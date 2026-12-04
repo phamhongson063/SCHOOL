@@ -102,7 +102,7 @@ import { createExamHall, qualifyTag } from './examHall.js';
 import { examOpen } from './examRules.js';
 import { createInternalDialog } from './internalDialog.js';
 import { certify } from './certify.js';
-import { DECKS, READINGS, unitOf } from './studyDecks.js';
+import { DECKS, READINGS, unitOf, RELEARN } from './studyDecks.js';
 import { activityOf, homeActivity, moodOf } from './stamina.js';
 import { createFoodUI, eateryOpen, eateryHours } from './eatery.js';
 import { createBank, bankOpen, bankHours } from './bank.js';
@@ -1225,7 +1225,7 @@ const study = createStudy({
     if (mode === 'review') playerQuest('review', deck);
   },
   onQualified(deck) {
-    sendQualifyMail(deck, `Bạn đã đậu thi nội bộ lớp ${DECKS[deck].label}, đủ điều kiện dự khảo thí hôm nay.`);
+    sendQualifyMail(deck, `Bạn đã đậu thi nội bộ lớp ${(DECKS[deck] ?? RELEARN).label}, đủ điều kiện dự khảo thí hôm nay.`);
   },
   onLearn: (deck) => playerQuest('learn', deck),
   onSitMinute: (deck) => playerQuest('sit', deck),
@@ -1771,7 +1771,7 @@ function sceneClick(clientX, clientY, run) {
     const { teacher } = studyHalls[classroom];
     const reading = READINGS[deck];
     const options = reading ? TEACHER_MENU.filter((option) => option.id === 'book') : TEACHER_MENU;
-    picker.open({ title: `Lớp ${(reading ?? DECKS[deck]).label}`, options, x: clientX, y: clientY, menu: true }, (option) => {
+    picker.open({ title: `Lớp ${(reading ?? DECKS[deck] ?? RELEARN).label}`, options, x: clientX, y: clientY, menu: true }, (option) => {
       if (option.id === 'book') {
         bookSeat(deck, teacher);
         return;

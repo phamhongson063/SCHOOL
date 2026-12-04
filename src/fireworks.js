@@ -1,5 +1,6 @@
 import { FIREWORKS, ODDS_MINUTES } from './config.js';
 import { createStore, readSaved } from './persist.js';
+import { gameMinutesOf } from './clock.js';
 import { worldKey } from './saveKeys.js';
 import { certify } from './certify.js';
 import { unitOf } from './studyDecks.js';
@@ -23,10 +24,11 @@ import { fireworksLeft, fireworksWindow, showEnd, showStart, validSlot } from '.
 
 const KEY = worldKey('fireworks');
 const PHASES = ['open', 'live', 'done'];
+const PRESENCE = gameMinutesOf(FIREWORKS.presenceSeconds);
 
 const ids = (list) => (Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []);
 const freshPlay = () => ({ index: 0, filled: [], since: null, missed: false, score: 0, words: 0, lastAt: null, glyphs: 0, spent: 0 });
-const blankShow = (day, start) => ({ day, start, phase: 'open', entrants: [], joinedAt: {}, keys: {}, runs: {}, cursor: {}, play: {}, pot: 0, places: [] });
+const blankShow = (day, start) => ({ day, start, phase: 'open', entrants: [], joinedAt: {}, here: {}, keys: {}, runs: {}, cursor: {}, play: {}, pot: 0, places: [] });
 const isCursor = (raw) => raw && Number.isInteger(raw.index) && raw.index >= 0 && Number.isFinite(raw.end) && (raw.ok === 0 || raw.ok === 1);
 
 function cleanPlay(raw) {
@@ -64,8 +66,9 @@ function cleanShow(raw) {
   const play = {};
   for (const [id, value] of Object.entries(raw.play ?? {})) if (entrants.includes(id)) play[id] = cleanPlay(value);
   const joinedAt = Object.fromEntries(entrants.filter((id) => Number.isFinite(raw.joinedAt?.[id])).map((id) => [id, raw.joinedAt[id]]));
+  const here = Object.fromEntries(entrants.filter((id) => Number.isFinite(raw.here?.[id])).map((id) => [id, raw.here[id]]));
   const cursor = Object.fromEntries(entrants.filter((id) => isCursor(raw.cursor?.[id])).map((id) => [id, { ...raw.cursor[id] }]));
-  return { day: raw.day, start: raw.start, phase: raw.phase, entrants, joinedAt, keys, runs, cursor, play, pot: Number.isFinite(raw.pot) ? raw.pot : 0, places: cleanPlaces(raw.places) };
+  return { day: raw.day, start: raw.start, phase: raw.phase, entrants, joinedAt, here, keys, runs, cursor, play, pot: Number.isFinite(raw.pot) ? raw.pot : 0, places: cleanPlaces(raw.places) };
 }
 
 function cleanLast(raw) {
@@ -112,6 +115,10 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
     show.cursor[id] = { index, end: from + word.seconds, ok: word.correct ? 1 : 0 };
   }
 
+  const hereUntil = (show, id) => secondsOf(show, show.here[id] ?? -Infinity);
+  const nextIndex = (show, id) => (show.runs[id]?.at(-1)?.[1] ?? -1) + 1;
+  const tenths = (seconds) => Math.round(seconds * 10) / 10;
+
   function enter(show, id, from) {
     show.keys[id] = showKeys(show.day, id);
     if (human(id)) {
@@ -119,18 +126,25 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
       return;
     }
     show.runs[id] = [];
-    startWord(show, id, 0, from);
+    if (hereUntil(show, id) > from) startWord(show, id, 0, from);
   }
 
   function stepNpcs(show, seconds) {
     let changed = false;
     for (const [id, cursor] of Object.entries(show.cursor)) {
+      const stop = Math.min(seconds, hereUntil(show, id));
       let at = cursor;
-      while (at && at.end <= seconds && at.end <= SHOW_SECONDS) {
+      while (at && at.end <= stop && at.end <= SHOW_SECONDS) {
         show.runs[id] ??= [];
-        show.runs[id].push([Math.round(at.end * 10) / 10, at.index, at.ok]);
+        show.runs[id].push([tenths(at.end), at.index, at.ok]);
         startWord(show, id, at.index + 1, at.end);
         at = show.cursor[id];
+        changed = true;
+      }
+      if (at && seconds > stop) {
+        show.runs[id] ??= [];
+        show.runs[id].push([tenths(Math.max(stop, show.runs[id].at(-1)?.[0] ?? 0)), at.index, 0]);
+        delete show.cursor[id];
         changed = true;
       }
     }
@@ -261,6 +275,29 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
       oddsCache.clear();
       store.save();
       return 'ok';
+    },
+    attend(who, now, until = now + PRESENCE) {
+      advance(now);
+      const show = showAt(now);
+      if (!show?.entrants.includes(who) || show.phase === 'done' || human(who)) return;
+      const fresh = !Number.isFinite(show.here[who]);
+      show.here[who] = Math.max(show.here[who] ?? -Infinity, until);
+      const seconds = secondsOf(show, now);
+      const started = show.phase === 'live' && !show.cursor[who] && seconds < SHOW_SECONDS && hereUntil(show, who) > seconds;
+      if (started) startWord(show, who, nextIndex(show, who), seconds);
+      if (fresh || started) store.save();
+    },
+    leave(who, now) {
+      const show = showAt(now);
+      if (!show?.entrants.includes(who) || !Number.isFinite(show.here[who])) return;
+      advance(now);
+      show.here[who] = Math.min(show.here[who], now);
+      if (show.phase === 'live' && stepNpcs(show, secondsOf(show, now))) store.save();
+    },
+    clash(who, now, span) {
+      const show = showAt(now);
+      if (!show?.entrants.includes(who) || show.phase === 'done') return false;
+      return now + span > fireworksWindow(now).gather;
     },
     joined: (who, now) => !!showAt(now)?.entrants.includes(who),
     entrants: (now) => [...(showAt(now)?.entrants ?? [])],

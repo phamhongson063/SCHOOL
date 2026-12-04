@@ -1,5 +1,5 @@
 import { CERTIFY } from './config.js';
-import { DECKS } from './studyDecks.js';
+import { DECKS, RELEARN } from './studyDecks.js';
 import { certify } from './certify.js';
 import { closable } from './dialog.js';
 import { coins } from './format.js';
@@ -35,7 +35,7 @@ export function createInternalDialog() {
     ask(deck, { onAccept, onCancel }) {
       accept = onAccept;
       cancel = onCancel;
-      setRich(text, `Lớp ${DECKS[deck].label} · Lệ phí ${coins(certify.fee(deck, CERTIFY.internalFee))}`);
+      setRich(text, `Lớp ${(DECKS[deck] ?? RELEARN).label} · Lệ phí ${coins(certify.fee(deck, CERTIFY.internalFee))}`);
       dialog.showModal();
       yes.focus({ preventScroll: true });
     },

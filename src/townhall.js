@@ -8,7 +8,6 @@ export function planDay({ fund, wages, starts }) {
   const budget = Math.max(0, fund - reserve) * TOWNHALL.spend;
   const blessingPool = Math.max(0, Math.min(fund, Math.floor(budget * TOWNHALL.blessingShare)));
   const lanternBudget = Math.floor(budget * TOWNHALL.lanternShare);
-  const arenaBudget = Math.floor(budget * TOWNHALL.arenaShare);
   const questBudget = Math.floor(budget * TOWNHALL.questShare);
   const lotoBudget = Math.floor(budget * TOWNHALL.lotoShare);
   const fireworksPrize = Math.floor(budget * TOWNHALL.fireworksShare);
@@ -18,7 +17,7 @@ export function planDay({ fund, wages, starts }) {
     questBudget,
     lotoBudget,
     fireworksPrize,
-    arenaPrize: starts > 0 ? Math.floor(arenaBudget / starts) : 0,
+    arenaPrize: starts > 0 ? TOWNHALL.arenaPrize : 0,
     reserve,
     budget,
   };

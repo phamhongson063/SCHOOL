@@ -205,7 +205,7 @@ export class MindBehavior {
       const gain = MIND.internalValue * this.diligence - certify.fee(deck, CERTIFY.internalFee) * need;
       return { kind: 'study', quest: 'internal', minutes, rate: gain / minutes, go: () => this.goInternal(deck) };
     }
-    if (!certify.learnLeft(this.id, deck).length) return null;
+    if (!this.learnLeftOf(deck).length) return null;
     const seat = this.studySeatFor(deck);
     const waiting = !seat && this.canWaitForSeat(deck);
     if (!seat && !waiting) return null;
@@ -256,7 +256,7 @@ export class MindBehavior {
     const floor = ctx.night ? 0 : MIND.leisureValue;
     let best = null;
     for (const option of options) {
-      if (!option || !(option.rate > 0)) continue;
+      if (!option || !(option.rate > 0) || this.fireworksBusy(ctx, option.minutes)) continue;
       const stick = option.kind === this.lastPlan && this.now - this.lastPlanAt < MIND.stickSeconds ? MIND.stick : 1;
       const pull = option.questless ? 1 : quests.pull(this.id, option.kind, ctx.day, option.quest);
       option.score = option.rate * this.tasteFor(option.kind) * pull * stick * between(...MIND.noise);

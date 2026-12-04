@@ -7,7 +7,7 @@ import { worldKey } from './saveKeys.js';
 import { foldArenaSurplus, planDay, pruneBook, record, sumBook } from './townhall.js';
 import { blessingReward, parseSession, sessionShare } from './blessingRules.js';
 import { NPC, classTeacherOf } from './npcIds.js';
-import { DECKS, DECK_IDS, READINGS, READING_IDS } from './studyDecks.js';
+import { DECKS, DECK_IDS, READINGS, READING_IDS, RELEARN } from './studyDecks.js';
 import { trade } from './trade.js';
 import { certify } from './certify.js';
 import { traits } from './traits.js';
@@ -140,6 +140,7 @@ function charge(purse, value, kind) {
 export const CLASS_TEACHERS = [
   ...DECK_IDS.map((deck) => ({ id: classTeacherOf(deck), name: DECKS[deck].teacher })),
   ...READING_IDS.map((room) => ({ id: classTeacherOf(room), name: READINGS[room].teacher })),
+  { id: classTeacherOf(RELEARN.id), name: RELEARN.teacher },
 ];
 
 function workers() {
@@ -205,6 +206,19 @@ function collectTaxes() {
     charge(purse, ECONOMY.pollTax, 'poll');
     const house = ctx.estate.houseOf(id);
     if (house) charge(purse, Math.round(house.price * ECONOMY.houseTax), 'house');
+  }
+}
+
+function payGuards() {
+  const fee = ECONOMY.guardFee;
+  const guards = workers().filter((worker) => worker.role === 'guard').map((worker) => worker.id);
+  for (const id of ctx.people()) {
+    const purse = ctx.ledger.purse(id);
+    for (const guard of guards) {
+      if (guard === id || !purse.spend(fee)) continue;
+      pay(guard, fee);
+      trackSpend(id, fee, { [guard]: fee });
+    }
   }
 }
 
@@ -378,6 +392,7 @@ function settleDay(day) {
   payTuitionWages();
   payStipends();
   collectTaxes();
+  payGuards();
   strikeShocks(day);
   trade.meals([...SHOPKEEPERS.map((keeper) => keeper.id), ...CLASS_TEACHERS.map((teacher) => teacher.id)]);
   trade.daily();

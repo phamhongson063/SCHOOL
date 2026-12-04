@@ -9,7 +9,7 @@ import { plasterMaterial } from './architecture.js';
 import { createLanternGlow } from './lanternGlow.js';
 import { brickMaterial, idleKeeper, keeperNPC } from './village.js';
 import { createAttention } from './attention.js';
-import { DECKS, READINGS } from './studyDecks.js';
+import { DECKS, READINGS, RELEARN } from './studyDecks.js';
 import { STONE, STONE_DARK } from './palette.js';
 
 export const HALL_SIZE = { width: 10, depth: 12, door: 3.2, doorHeight: 3.2, height: 4.2 };
@@ -20,9 +20,10 @@ export const STUDY_HALLS = [
   { deck: 'kanjiN3', name: 'Kanji N3', x: -45, front: -2, turn: Math.PI, sign: ['漢字 N3'], plain: ['漢字', 'N3'] },
   { deck: 'grammarN2', name: '文法 N2', x: 96, front: -2, turn: Math.PI, sign: ['文法 N2'], plain: ['文法', 'N2'], garden: true },
   { deck: 'dokkaiN2', name: '読解', x: 114, front: -2, turn: Math.PI, sign: ['読解'], plain: ['読解'] },
-].filter((hall) => DECKS[hall.deck] || READINGS[hall.deck]);
+  { deck: RELEARN.id, name: 'Phòng học lại', x: 132, front: -2, turn: Math.PI, sign: ['復習'], plain: ['復習'] },
+].filter((hall) => DECKS[hall.deck] || READINGS[hall.deck] || hall.deck === RELEARN.id);
 
-const classOf = (hall) => DECKS[hall.deck] ?? READINGS[hall.deck];
+const classOf = (hall) => DECKS[hall.deck] ?? READINGS[hall.deck] ?? RELEARN;
 
 const WALL = 0xd9b46a;
 const WOOD = 0x5e3a24;
@@ -347,7 +348,7 @@ export function createStudyHall(scene, hall) {
   const internalSeats = [];
   for (const s of [-1, 1]) {
     for (const [i, sz] of DESK_ROWS.entries()) seats.push({ ...desk(s, sz, 900 + i * 7 + (s < 0 ? 0 : 50)), index: seats.length, study: true });
-    if (DECKS[hall.deck]) internalSeats.push({ ...desk(s, INTERNAL_ROW, 960 + (s < 0 ? 0 : 50)), internal: true });
+    if (!READINGS[hall.deck]) internalSeats.push({ ...desk(s, INTERNAL_ROW, 960 + (s < 0 ? 0 : 50)), internal: true });
   }
 
   const waitSpots = WAIT_SPOTS.map(([lx, lz]) => {

@@ -41,6 +41,10 @@ export class FireworksBehavior {
     return !!window && ctx.minutes >= window.gather && !this.needsSleep(ctx);
   }
 
+  fireworksBusy(ctx, minutes) {
+    return this.fireworksGaveUp !== ctx.day && !!this.town.fireworks?.clash(this.id, ctx.minutes, minutes);
+  }
+
   goFireworksSeat() {
     const field = this.town.fireworksField;
     this.task = 'fireworks';
@@ -72,10 +76,12 @@ export class FireworksBehavior {
     }
     this.task = 'fireworks';
     this.lookAt = field.sky;
+    this.town.fireworks.attend(this.id, ctx.minutes);
     this.wait(WATCH_POLL, () => this.stayFireworks());
   }
 
   endFireworks() {
+    this.town.fireworks?.leave(this.id, this.town.context.minutes);
     this.town.fireworksField?.leaveSpot(this.id);
     this.lookAt = null;
     this.task = null;

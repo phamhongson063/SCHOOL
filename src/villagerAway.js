@@ -6,8 +6,8 @@ import { energyRate, homeActivity } from './stamina.js';
 import { between } from './random.js';
 import { AVERAGE_CASTS, BLESSING_STAY, blessingStayMinutes } from './villagerMind.js';
 import { blessingSlots, economy } from './economy.js';
-import { simulateExam, simulateInternal } from './villagerSchool.js';
-import { DECK_IDS, READING_IDS } from './studyDecks.js';
+import { answerSpeed, paperSeconds, simulateExam, simulateInternal } from './villagerSchool.js';
+import { DECK_IDS, READING_IDS, RELEARN } from './studyDecks.js';
 import { NPC } from './npcIds.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
@@ -30,7 +30,8 @@ const SWAT = FIREFLY.villagerSwat / 60;
 const COOLDOWN = SELF_STUDY.cooldown / 60;
 const QUIZ_MINUTES = QUIZ.seconds / 60;
 const INTERNAL_TRIP = AWAY.walk + MIND.queueSeconds / 60;
-const examPace = (deck) => CERTIFY.seconds[deck] * between(0.4, 0.8);
+const EXAM_LONGEST = CERTIFY.examMinutes + Math.max(...Object.values(CERTIFY.seconds)) / 60;
+const INTERNAL_DECKS = [...DECK_IDS, RELEARN.id];
 const PREY = Object.entries(WILDLIFE).filter(([, animal]) => animal.gentle);
 const PREY_TOTAL = PREY.reduce((sum, [, animal]) => sum + animal.count, 0);
 
@@ -78,10 +79,10 @@ function blessingAnswers(member, minutes) {
 
 export function createAwaySim({ town, contextAt }) {
   const { farm, market, river, bank, estate } = town;
-  const seatsOf = Object.fromEntries([...DECK_IDS, ...READING_IDS].map((deck) => [deck, town.studySeats.list.filter((seat) => seat.deck === deck).length]));
+  const seatsOf = Object.fromEntries([...DECK_IDS, ...READING_IDS, RELEARN.id].map((deck) => [deck, town.studySeats.list.filter((seat) => seat.deck === deck).length]));
   const examSeats = town.seats.list.map(() => []);
   const trainingSeats = town.trainingSeats.list.map(() => []);
-  const internalSeats = Object.fromEntries(DECK_IDS.map((deck) => [deck, town.internalSeats.list.filter((seat) => seat.deck === deck).map(() => [])]));
+  const internalSeats = Object.fromEntries(INTERNAL_DECKS.map((deck) => [deck, town.internalSeats.list.filter((seat) => seat.deck === deck).map(() => [])]));
   const allSeats = () => [examSeats, trainingSeats, ...Object.values(internalSeats)].flat();
   const memos = new Map();
   let quizCarry = 0;
@@ -171,7 +172,7 @@ export function createAwaySim({ town, contextAt }) {
 
   function memoOf(member) {
     if (!memos.has(member.id)) {
-      const memo = { night: null, room: null, stay: null, studyAt: -Infinity, busyUntil: -Infinity, busy: [], lantern: savedLanternJob(member) };
+      const memo = { night: null, room: null, stay: null, studyAt: -Infinity, busyUntil: -Infinity, fireworks: -Infinity, busy: [], lantern: savedLanternJob(member) };
       if (memo.lantern) {
         occupy(memo, -Infinity, memo.lantern.at, 'walk');
         town.lanterns?.claim(member.id, memo.lantern.id);
@@ -275,17 +276,16 @@ export function createAwaySim({ town, contextAt }) {
     const ctx = contextAt(at);
     const deck = member.examDeckWanted(ctx);
     if (!deck) return false;
-    const pace = examPace(deck);
+    const speed = answerSpeed();
     const arrive = at + AWAY.walk;
-    const longest = (Math.ceil((CERTIFY.examMinutes * 60) / pace) * pace) / 60;
-    const seat = examSeats.find((bookings) => seatFree(bookings, at, arrive + longest));
+    const seat = examSeats.find((bookings) => seatFree(bookings, at, arrive + EXAM_LONGEST));
     if (!seat) return false;
-    const keys = member.beginExam(deck, pace);
+    const keys = member.beginExam(deck, speed);
     if (!keys) return false;
     const results = simulateExam(member, deck, keys);
-    const done = arrive + (results.length * pace) / 60;
+    const done = arrive + paperSeconds(results, speed) / 60;
     seat.push([at, done]);
-    traits.note(member.id, certify.gradeExam(member.id, deck, results).passed ? 'pass' : 'fail', ctx.day);
+    traits.note(member.id, member.gradeExamPaper(deck, results).passed ? 'pass' : 'fail', ctx.day);
     occupy(memoOf(member), at, done, 'study');
     return true;
   }
@@ -298,18 +298,18 @@ export function createAwaySim({ town, contextAt }) {
 
   function internalDeck(member, clock) {
     if (!member.seated || contextAt(clock).night) return null;
-    return DECK_IDS.find((deck) => internalSeats[deck].length && member.wantsInternal(deck)) ?? null;
+    return INTERNAL_DECKS.find((deck) => internalSeats[deck].length && member.wantsInternal(deck)) ?? null;
   }
 
   function takeInternal(member, deck, clock) {
-    const pace = examPace(deck);
-    const keys = member.beginInternal(deck, pace);
+    const speed = answerSpeed();
+    const keys = member.beginInternal(deck, speed);
     if (!keys) return AWAY.walk;
     const results = simulateInternal(member, deck, keys);
-    const length = (results.length * pace) / 60;
+    const length = paperSeconds(results, speed) / 60;
     const { seat, at } = earliestSeat(internalSeats[deck], clock + INTERNAL_TRIP, length);
     seat.push([at, at + length]);
-    certify.gradeInternal(member.id, deck, results);
+    member.gradeInternalPaper(deck, results);
     return at + length - clock;
   }
 
@@ -433,7 +433,7 @@ export function createAwaySim({ town, contextAt }) {
   function studyDeck(member, ctx, slots) {
     if (!member.seated || ctx.minutes < memoOf(member).studyAt || member.purse.money < CERTIFY.learnFee) return null;
     const deck = member.studyDeckWanted(ctx);
-    if (!deck || !certify.learnLeft(member.id, deck).length) return null;
+    if (!deck || !member.learnLeftOf(deck).length) return null;
     return slots.study.get(member) === deck || slots.seats[deck] > 0 ? deck : null;
   }
 
@@ -510,7 +510,7 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, deck, slots);
     if (!member.payStudy(deck)) return AWAY.walk;
     let words = 0;
-    for (let at = VIEW; at <= SIT && words < CERTIFY.sitWords && certify.learnLeft(member.id, deck).length; at += VIEW) {
+    for (let at = VIEW; at <= SIT && words < CERTIFY.sitWords && member.learnLeftOf(deck).length; at += VIEW) {
       if (member.learnWord(deck)) words += 1;
     }
     quests.note(member.id, 'sit', ctx.day, SIT, deck);
@@ -584,11 +584,14 @@ export function createAwaySim({ town, contextAt }) {
     return AWAY.walk;
   }
 
-  function fireworksAt(member, clock) {
+  function fireworksAt(member, clock, end) {
     const fireworks = town.fireworks;
     const window = fireworksWindow(clock);
     if (!fireworks || !window || !fireworks.joined(member.id, clock) || fireworks.result(clock) || clock < window.gather) return false;
-    occupy(memoOf(member), clock, window.end, 'idle');
+    const memo = memoOf(member);
+    occupy(memo, clock, window.end, 'idle');
+    memo.fireworks = window.end;
+    fireworks.attend(member.id, clock, Math.min(window.end, end));
     return true;
   }
 
@@ -596,39 +599,40 @@ export function createAwaySim({ town, contextAt }) {
     const need = member.moneyNeed();
     const options = [];
     const blessing = blessingPlan(member, clock, end);
-    if (blessing) options.push({ kind: 'blessing', as: 'idle', rate: member.blessingGain(need, blessing.stay, blessing.window.session) / (blessing.from - clock + blessing.stay), run: () => bless(member, clock, blessing) });
+    if (blessing) options.push({ kind: 'blessing', as: 'idle', minutes: blessing.from - clock + blessing.stay, rate: member.blessingGain(need, blessing.stay, blessing.window.session) / (blessing.from - clock + blessing.stay), run: () => bless(member, clock, blessing) });
     const loto = lotoPlan(member, clock);
-    if (loto) options.push({ kind: 'loto', as: 'idle', rate: (loto.worth * need) / loto.minutes, run: () => playLoto(member, clock) });
+    if (loto) options.push({ kind: 'loto', as: 'idle', minutes: loto.minutes, rate: (loto.worth * need) / loto.minutes, run: () => playLoto(member, clock) });
     const fireworks = fireworksPlan(member, clock, need);
-    if (fireworks) options.push({ kind: 'fireworks', as: 'idle', rate: fireworks.worth / fireworks.minutes, run: () => playFireworks(member, clock) });
+    if (fireworks) options.push({ kind: 'fireworks', as: 'idle', minutes: fireworks.minutes, rate: fireworks.worth / fireworks.minutes, run: () => playFireworks(member, clock) });
     const lantern = lanternPlan(member, clock);
     if (lantern) options.push({ kind: 'lantern', as: 'walk', rate: lanternWorth(member.id, lantern.lantern.key, need, member.diligence, town.lanterns.energyAt(clock)) / (lantern.ready + lantern.solve), run: () => solveLantern(member, clock, end, lantern) });
     const trip = member.farmTrip(need);
-    if (trip.jobs.length) options.push({ kind: 'farm', as: 'walk', rate: trip.gain / (AWAY.walk + trip.jobs.length * FARM), run: () => tend(member, trip.jobs) });
+    if (trip.jobs.length) options.push({ kind: 'farm', as: 'walk', minutes: AWAY.walk + trip.jobs.length * FARM, rate: trip.gain / (AWAY.walk + trip.jobs.length * FARM), run: () => tend(member, trip.jobs) });
     if (canFish(member, slots)) {
       const casts = Math.min(AVERAGE_CASTS, member.purse.count('bait'));
-      options.push({ kind: 'fish', as: 'walk', rate: member.fishGain(need, casts) / (AWAY.walk + casts * CAST), run: () => fish(member, ctx, slots) });
+      options.push({ kind: 'fish', as: 'walk', minutes: AWAY.walk + casts * CAST, rate: member.fishGain(need, casts) / (AWAY.walk + casts * CAST), run: () => fish(member, ctx, slots) });
     }
-    if (canHunt(member, slots)) options.push({ kind: 'hunt', as: 'walk', rate: member.huntGain(need) / (AWAY.walk + HUNT), run: () => hunt(member, slots) });
-    if (ctx.night && flyDensity() > 0) options.push({ kind: 'firefly', as: 'walk', rate: member.fireflyGain() / swatMinutes(), run: () => swat(member) });
+    if (canHunt(member, slots)) options.push({ kind: 'hunt', as: 'walk', minutes: AWAY.walk + HUNT, rate: member.huntGain(need) / (AWAY.walk + HUNT), run: () => hunt(member, slots) });
+    if (ctx.night && flyDensity() > 0) options.push({ kind: 'firefly', as: 'walk', minutes: swatMinutes(), rate: member.fireflyGain() / swatMinutes(), run: () => swat(member) });
     const internal = internalDeck(member, clock);
-    if (internal) options.push({ kind: 'study', quest: 'internal', as: 'study', rate: (MIND.internalValue * member.diligence - certify.fee(internal, CERTIFY.internalFee) * need) / INTERNAL_TRIP, run: () => takeInternal(member, internal, clock) });
+    if (internal) options.push({ kind: 'study', quest: 'internal', as: 'study', minutes: INTERNAL_TRIP, rate: (MIND.internalValue * member.diligence - certify.fee(internal, CERTIFY.internalFee) * need) / INTERNAL_TRIP, run: () => takeInternal(member, internal, clock) });
     const training = trainingPlan(member, clock);
-    if (training) options.push({ kind: 'study', questless: true, as: 'study', rate: member.trainingGain(need, training.room) / (AWAY.walk + TRAINING.minutes), run: () => train(member, clock, training) });
+    if (training) options.push({ kind: 'study', questless: true, as: 'study', minutes: AWAY.walk + TRAINING.minutes, rate: member.trainingGain(need, training.room) / (AWAY.walk + TRAINING.minutes), run: () => train(member, clock, training) });
     const deck = studyDeck(member, ctx, slots);
-    if (deck) options.push({ kind: 'study', quest: 'learn', as: 'study', rate: member.studyGain(need, SIT, deck) / (AWAY.walk + SIT), run: () => study(member, ctx, deck, slots) });
+    if (deck) options.push({ kind: 'study', quest: 'learn', as: 'study', minutes: AWAY.walk + SIT, rate: member.studyGain(need, SIT, deck) / (AWAY.walk + SIT), run: () => study(member, ctx, deck, slots) });
     const reviewing = reviewDeck(member, ctx, slots);
-    if (reviewing) options.push({ kind: 'study', quest: 'review', as: 'study', rate: member.reviewGain(need, SIT, reviewing) / (AWAY.walk + SIT), run: () => review(member, ctx, reviewing, slots) });
+    if (reviewing) options.push({ kind: 'study', quest: 'review', as: 'study', minutes: AWAY.walk + SIT, rate: member.reviewGain(need, SIT, reviewing) / (AWAY.walk + SIT), run: () => review(member, ctx, reviewing, slots) });
     const speaking = speakDeck(member, ctx, slots);
-    if (speaking) options.push({ kind: 'study', quest: 'speak', as: 'study', rate: member.speakGain(need, SIT, speaking, ctx.day) / (AWAY.walk + SIT), run: () => speak(member, ctx, speaking, slots) });
+    if (speaking) options.push({ kind: 'study', quest: 'speak', as: 'study', minutes: AWAY.walk + SIT, rate: member.speakGain(need, SIT, speaking, ctx.day) / (AWAY.walk + SIT), run: () => speak(member, ctx, speaking, slots) });
     const room = readingRoom(member, ctx, slots);
-    if (room) options.push({ kind: 'study', quest: 'read', as: 'study', rate: member.readingGain(need, SIT) / (AWAY.walk + SIT), run: () => read(member, ctx, room, slots) });
+    if (room) options.push({ kind: 'study', quest: 'read', as: 'study', minutes: AWAY.walk + SIT, rate: member.readingGain(need, SIT) / (AWAY.walk + SIT), run: () => read(member, ctx, room, slots) });
     const prepping = prepDeck(member, ctx, slots);
-    if (prepping) options.push({ kind: 'study', quest: 'review', as: 'study', rate: member.prepGain(need, SIT, prepping, ctx.day) / (AWAY.walk + SIT), run: () => prep(member, ctx, prepping, slots) });
+    if (prepping) options.push({ kind: 'study', quest: 'review', as: 'study', minutes: AWAY.walk + SIT, rate: member.prepGain(need, SIT, prepping, ctx.day) / (AWAY.walk + SIT), run: () => prep(member, ctx, prepping, slots) });
     const floor = ctx.night ? 0 : MIND.leisureValue;
+    const now = contextAt(clock);
     let best = null;
     for (const option of options) {
-      if (!(option.rate > 0)) continue;
+      if (!(option.rate > 0) || member.fireworksBusy(now, option.minutes)) continue;
       const pull = option.questless ? 1 : quests.pull(member.id, option.kind, ctx.day, option.quest);
       option.score = option.rate * member.tasteFor(option.kind) * pull * between(...MIND.noise);
       if (option.score > floor && (!best || option.score > best.score)) best = option;
@@ -641,7 +645,7 @@ export function createAwaySim({ town, contextAt }) {
     const end = ctx.minutes + minutes;
     let clock = Math.max(ctx.minutes, memo.busyUntil);
     while (clock < end && member.purse.energy >= ENERGY.workMin) {
-      if (examAt(member, clock) || lotoAt(member, clock) || fireworksAt(member, clock)) {
+      if (examAt(member, clock) || lotoAt(member, clock) || fireworksAt(member, clock, end)) {
         clock = memo.busyUntil;
         continue;
       }
@@ -691,6 +695,7 @@ export function createAwaySim({ town, contextAt }) {
     const end = ctx.minutes + minutes;
     const memo = memoOf(member);
     memo.busy = memo.busy.filter((part) => part.to > ctx.minutes);
+    if (memo.fireworks > ctx.minutes) town.fireworks?.attend(member.id, ctx.minutes, Math.min(memo.fireworks, end));
     if (!ctx.night && !memo.stay) leaveRoom(member);
     const hold = town.arena?.holdOf(member.id, ctx.minutes, end);
     if (hold) {

@@ -305,6 +305,8 @@ export const READINGS = Object.fromEntries(
 
 export const READING_IDS = Object.keys(READINGS);
 
+export const RELEARN = { id: 'relearn', title: '復習', label: 'Học lại', teacher: 'Mai', unit: 'từ' };
+
 export const sentenceDeck = (deck) => DECKS[deck].quiz === 'phrase' || DECKS[deck].quiz === 'grammar';
 
 const UNITS = new Map(DECK_IDS.flatMap((id) => DECKS[id].cards.map((card) => [card.key, card])));

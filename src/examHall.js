@@ -1,5 +1,5 @@
 import { CERTIFY, TRAINING } from './config.js';
-import { DECKS, DECK_IDS, unitOf, plainText, sentenceDeck } from './studyDecks.js';
+import { DECKS, DECK_IDS, RELEARN, unitOf, plainText, sentenceDeck } from './studyDecks.js';
 import { certify } from './certify.js';
 import { closable } from './dialog.js';
 import { coins } from './format.js';
@@ -25,8 +25,7 @@ export function unitLabel(key) {
 
 export const qualifyTag = (deck) => `qualify:${deck}`;
 
-function examLines(deck, result) {
-  const info = DECKS[deck];
+function examLines(info, result) {
   const pct = Math.round(result.score * 100);
   const lines = [`Kết quả khảo thí ${info.label}: ${result.right}/${result.total} câu đúng (${pct}%) — ${result.passed ? 'ĐẬU' : 'RỚT'}.`];
   const list = (keys) => keys.map(unitLabel).join(', ');
@@ -43,7 +42,17 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
   const list = document.getElementById('examList');
   closable(dialog);
 
+  function relearnBlocker(now) {
+    if (!examOpen(now)) return `Trường khảo thí chỉ mở cửa ${hoursText(EXAM_HOURS)}.`;
+    const clash = arenaClash(now, EXAM_SPAN);
+    if (clash) return CLASH_REASONS[clash];
+    if (!certify.relearnQualified(PLAYER)) return 'Bạn chưa đủ điều kiện: cần đậu thi nội bộ ở phòng học lại trước.';
+    if (purse.intellect < CERTIFY.examIntellect) return `Bạn không đủ điều kiện: cần ${CERTIFY.examIntellect} 💡 trí lực (đang có ${purse.intellect}).`;
+    return feeShort(RELEARN.id);
+  }
+
   function blocker(deck, now) {
+    if (deck === RELEARN.id) return relearnBlocker(now);
     if (!examOpen(now)) return `Trường khảo thí chỉ mở cửa ${hoursText(EXAM_HOURS)}.`;
     const clash = arenaClash(now, EXAM_SPAN);
     if (clash) return CLASH_REASONS[clash];
@@ -89,8 +98,30 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
     return row;
   }
 
+  const examFee = (deck) => (deck === RELEARN.id ? certify.relearnExamFee(PLAYER) : certify.examFee(PLAYER, deck));
+
+  function relearnRow(now) {
+    const row = document.createElement('div');
+    row.className = 'exam-row';
+    const name = document.createElement('strong');
+    name.textContent = RELEARN.label;
+    const info = document.createElement('span');
+    info.className = 'exam-info';
+    const reason = relearnBlocker(now);
+    setRich(info, reason ?? `${certify.relearnReady(PLAYER).length} ${RELEARN.unit} học lại`);
+    info.classList.toggle('short', !!reason && reason === feeShort(RELEARN.id));
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'sched-primary';
+    button.textContent = 'Đăng ký thi';
+    button.disabled = !!reason || exams.running;
+    button.addEventListener('click', () => register(RELEARN.id));
+    row.append(name, info, button);
+    return row;
+  }
+
   function feeShort(deck) {
-    const fee = certify.examFee(PLAYER, deck);
+    const fee = examFee(deck);
     return purse.money < fee ? `Bạn không đủ tiền lệ phí ${coins(fee)}.` : null;
   }
 
@@ -120,6 +151,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
         row.append(name, info, button);
         return row;
       }),
+      ...(certify.relearnCount(PLAYER) ? [relearnRow(now)] : []),
       trainingRow(now),
     );
   }
@@ -140,7 +172,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
       say?.(reason);
       return;
     }
-    const fee = certify.examFee(PLAYER, deck);
+    const fee = examFee(deck);
     if (!purse.take('intellect', CERTIFY.examIntellect)) return;
     if (!purse.spend(fee)) {
       purse.add('intellect', CERTIFY.examIntellect);
@@ -148,6 +180,10 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
     }
     economy.tuition(NPC.teacher, fee);
     mailbox.removeTag(qualifyTag(deck));
+    if (deck === RELEARN.id) {
+      await sitRelearn();
+      return;
+    }
     const results = await exams.run({
       title: `Khảo thí ${DECKS[deck].title}`,
       deck,
@@ -160,8 +196,25 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
     });
     const result = certify.gradeExam(PLAYER, deck, results);
     traits.note(PLAYER, result.passed ? 'pass' : 'fail', dayOf(minutes()));
-    mailbox.notify({ icon: result.passed ? '🎓' : '📄', lines: examLines(deck, result), tab: 'cert', keep: true, days: RECORD_DAYS });
+    mailbox.notify({ icon: result.passed ? '🎓' : '📄', lines: examLines(DECKS[deck], result), tab: 'cert', keep: true, days: RECORD_DAYS });
     if (!result.passed && !certify.examTaken(PLAYER, deck) && certify.qualified(PLAYER, deck)) onRetakeReady?.(deck);
+    say?.(result.passed ? '🎓 Đậu khảo thí! Xem kết quả trong hộp thư nhé.' : '📄 Đã có kết quả khảo thí, xem hộp thư nhé.');
+  }
+
+  async function sitRelearn() {
+    const results = await exams.run({
+      title: `Khảo thí ${RELEARN.label.toLowerCase()}`,
+      deck: null,
+      keys: certify.relearnExamQuestions(PLAYER),
+      icon: '🎓',
+      minSeconds: CERTIFY.examMinutes * 60,
+      more: (last) => certify.relearnExamExtra(PLAYER, last),
+      stops: (result) => certify.relearnExamStops(PLAYER, result),
+      cardOnly: true,
+    });
+    const result = certify.gradeRelearnExam(PLAYER, results);
+    traits.note(PLAYER, result.passed ? 'pass' : 'fail', dayOf(minutes()));
+    mailbox.notify({ icon: result.passed ? '🎓' : '📄', lines: examLines(RELEARN, result), tab: 'cert', keep: true, days: RECORD_DAYS });
     say?.(result.passed ? '🎓 Đậu khảo thí! Xem kết quả trong hộp thư nhé.' : '📄 Đã có kết quả khảo thí, xem hộp thư nhé.');
   }
 

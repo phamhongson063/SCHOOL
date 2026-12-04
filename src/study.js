@@ -1,4 +1,4 @@
-import { DECKS, DECK_IDS, READINGS, MARKS, plainText, unitOf } from './studyDecks.js';
+import { DECKS, DECK_IDS, READINGS, RELEARN, MARKS, deckOf, plainText, unitOf } from './studyDecks.js';
 import { blankChoices, openPassages, pickPassage, readingFee } from './reading.js';
 import { certify } from './certify.js';
 import { japanese, spokenOf } from './ruby.js';
@@ -131,6 +131,32 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     notice.hidden = !text;
   }
 
+  const relearning = () => deckId === RELEARN.id;
+  const learnLeftNow = () => (relearning() ? certify.relearnLeft(PLAYER) : certify.learnLeft(PLAYER, deckId));
+
+  function relearnStatus() {
+    const left = certify.relearnLeft(PLAYER).length;
+    if (!certify.relearnCount(PLAYER)) return 'Bạn không có chứng chỉ nào bị quên.';
+    if (left) return `Còn ${left} ${RELEARN.unit} cần học lại.`;
+    if (certify.relearnLearned(PLAYER).length) {
+      if (!certify.relearnTriesLeft(PLAYER)) return `Hôm nay bạn đã thi nội bộ đủ ${CERTIFY.relearnTries} lần. Mai quay lại thi tiếp nhé.`;
+      return 'Đã học xong. Hãy gặp cô giáo cuối phòng để thi nội bộ.';
+    }
+    return 'Bạn đã đủ điều kiện khảo thí. Hãy tới Trường khảo thí đăng ký nhé.';
+  }
+
+  function paintRelearnStart() {
+    status.hidden = false;
+    status.textContent = relearnStatus();
+    for (const pick of [reviewPick, practicePick, speakPick, readPick]) pick.hidden = true;
+    learnPick.hidden = false;
+    const total = certify.relearnCount(PLAYER);
+    const left = certify.relearnLeft(PLAYER).length;
+    learnName.textContent = RELEARN.label;
+    learnInfo.textContent = total ? `${total - left}/${total}` : '—';
+    learnPick.disabled = left === 0;
+  }
+
   function statusText() {
     const left = certify.learnLeft(PLAYER, deckId).length;
     if (certify.finished(PLAYER, deckId)) return 'Bạn đã học hết bộ này.';
@@ -157,6 +183,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   function paintStart() {
     if (room) {
       paintReadStart();
+      return;
+    }
+    if (relearning()) {
+      paintRelearnStart();
       return;
     }
     status.hidden = false;
@@ -411,12 +441,17 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   }
 
   function paintLearnOrder() {
+    if (relearning()) {
+      const left = certify.relearnLeft(PLAYER);
+      modeChip.textContent = `${left.indexOf(current) + 1}/${left.length}`;
+      return;
+    }
     const learning = certify.batch(PLAYER, deckId).filter((item) => !item.ready);
     modeChip.textContent = `${learning.findIndex((item) => item.key === current) + 1}/${learning.length}`;
   }
 
   function nextLearn() {
-    const left = certify.learnLeft(PLAYER, deckId);
+    const left = learnLeftNow();
     if (!left.length) {
       showStart();
       return;
@@ -438,8 +473,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       .map((item) => item.key);
 
   function beginLearn() {
-    if (certify.examTaken(PLAYER, deckId)) return;
-    if (!certify.learnLeft(PLAYER, deckId).length) {
+    if (relearning()) {
+      if (!certify.relearnLeft(PLAYER).length) return;
+    } else if (certify.examTaken(PLAYER, deckId)) return;
+    else if (!certify.learnLeft(PLAYER, deckId).length) {
       browse(learnedToday(), 'today');
       return;
     }
@@ -636,8 +673,11 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function answer() {
     if (mode !== 'learn' || !current || waitLeft() > 0) return;
-    certify.remember(PLAYER, deckId, current);
-    onLearn?.(deckId);
+    if (relearning()) certify.relearnRemember(PLAYER, current);
+    else {
+      certify.remember(PLAYER, deckId, current);
+      onLearn?.(deckId);
+    }
     sitWords += 1;
     if (sitWords >= CERTIFY.sitWords) {
       endSit();
@@ -907,7 +947,18 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     openDialog();
   }
 
+  function relearnRefusal() {
+    if (!certify.relearnCount(PLAYER)) return 'Con không có chứng chỉ nào bị quên cả.';
+    if (!certify.relearnLearned(PLAYER).length) {
+      if (certify.relearnQualified(PLAYER)) return 'Con đủ điều kiện khảo thí rồi.';
+      return 'Con học lại ít nhất một từ rồi hẵng đến thi nhé.';
+    }
+    if (!certify.relearnTriesLeft(PLAYER)) return `Hôm nay con thi nội bộ đủ ${CERTIFY.relearnTries} lần rồi, mai quay lại nhé.`;
+    return null;
+  }
+
   function internalRefusal(id) {
+    if (id === RELEARN.id) return relearnRefusal();
     const unit = DECKS[id].unit;
     if (certify.finished(PLAYER, id)) return 'Con học hết bộ này rồi, giỏi lắm!';
     if (certify.examTaken(PLAYER, id)) return 'Hôm nay con khảo thí rồi, mai quay lại nhé.';
@@ -935,6 +986,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     const fee = certify.fee(id, CERTIFY.internalFee);
     if (!purse.spend(fee)) return `Lệ phí thi là ${coins(fee)}, con chưa đủ tiền.`;
     economy.tuition(classTeacherOf(id), fee);
+    if (id === RELEARN.id) return relearnInternal();
     const results = await exams.run({
       title: 'Thi nội bộ',
       deck: id,
@@ -955,6 +1007,30 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     const parts = [`Chưa đậu (${right}/${results.length}).`];
     if (graded.failed.length) parts.push(`${graded.failed.length} ${DECKS[id].unit} mới cần học lại.`);
     if (graded.revoked.length) parts.push(`${graded.revoked.length} ${DECKS[id].unit} bị thu hồi chứng chỉ.`);
+    return parts.join(' ');
+  }
+
+  async function relearnInternal() {
+    const results = await exams.run({
+      title: 'Thi nội bộ',
+      deck: null,
+      keys: certify.beginRelearnInternal(PLAYER) ?? [],
+      icon: '📝',
+      minSeconds: CERTIFY.internalMinutes * 60,
+      more: (last) => certify.relearnInternalExtra(PLAYER, last),
+      stops: (result) => !result.correct,
+      cardOnly: true,
+    });
+    const graded = certify.gradeRelearnInternal(PLAYER, results);
+    const right = results.filter((result) => result.correct).length;
+    if (relearning() && !start.hidden) paintStart();
+    if (graded.passed) {
+      if (certify.relearnQualified(PLAYER)) onQualified?.(RELEARN.id);
+      return `Đậu rồi (${right}/${results.length})! Con đủ điều kiện khảo thí.`;
+    }
+    const parts = [`Chưa đậu (${right}/${results.length}).`];
+    if (graded.failed.length) parts.push(`${graded.failed.length} ${RELEARN.unit} cần học lại.`);
+    if (graded.revoked.length) parts.push(`${graded.revoked.length} ${RELEARN.unit} bị thu hồi chứng chỉ.`);
     return parts.join(' ');
   }
 
@@ -983,7 +1059,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function useDeck(id) {
     deckId = id;
-    deck = DECKS[id] ?? READINGS[id];
+    deck = DECKS[id] ?? READINGS[id] ?? RELEARN;
     room = READINGS[id] ? id : null;
     title.textContent = deck.title;
     panel.setAttribute('aria-label', deck.label);
@@ -993,7 +1069,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   setInterval(() => {
     if (!seated || document.visibilityState !== 'visible') return;
     sitSeconds += 1;
-    if (paid.size && !room && sitSeconds % 60 === 0) onSitMinute?.(deckId);
+    if (paid.size && !room && !relearning() && sitSeconds % 60 === 0) onSitMinute?.(deckId);
     if (sitSeconds >= CERTIFY.sitSeconds && !practicing && mode !== 'read') endSit();
   }, 1000);
 
@@ -1008,7 +1084,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     if (mode !== 'learn' || !current || !panel.classList.contains('show') || document.visibilityState !== 'visible') return;
     if (waitLeft() <= 0) return;
     shown += 1;
-    if (waitLeft() <= 0) certify.viewed(PLAYER, deckId, current);
+    if (waitLeft() <= 0) certify.viewed(PLAYER, deckOf(current) ?? deckId, current);
     paintLearnCount();
   }, 1000);
 
