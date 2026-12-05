@@ -6,7 +6,7 @@ import { clockText, dayOf, minuteOfDay } from './clock.js';
 import { BLESSING } from './config.js';
 import { PLAZA } from './school.js';
 import { plazaFloor, PLAZA_ZONE } from './quarter.js';
-import { idleKeeper, keeperNPC } from './village.js';
+import { idleKeeper, keeperNPC, showKeeper } from './village.js';
 import { createAttention } from './attention.js';
 import { blessingSlots } from './economy.js';
 import { blessingOnDuty } from './keeperShift.js';
@@ -481,7 +481,7 @@ function createZoneGlow() {
     const map = paintedTexture(256, 128, paintZoneWall);
     map.wrapS = THREE.RepeatWrapping;
     map.repeat.set(length / 6, 1);
-    const material = glowMaterial(map, { opacity: 0, color: AURA_GOLD, side: THREE.DoubleSide });
+    const material = glowMaterial(map, { opacity: 0, color: AURA_GOLD, side: THREE.DoubleSide, forceSinglePass: true });
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(length, ZONE.wall), material);
     wall.position.set(x, ZONE.wall / 2, z);
     wall.rotation.y = turn;
@@ -783,7 +783,7 @@ function createOfficial(scene) {
       present = onDuty;
       attention.update(t);
       const near = onDuty && camera.position.distanceTo(at) < OFFICIAL_DISTANCE;
-      npc.walker.group.visible = near;
+      showKeeper(npc, near);
       if (!near) return;
       idleKeeper(npc, t);
     },

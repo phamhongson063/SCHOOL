@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Batch, shapes, shade, toonMaterial, vertexMaterial, canvasTexture, indexedGeometry, texturedBox } from './toon.js';
 import { between, makeRandom } from './random.js';
 import { keepCanvas } from './canvasRestore.js';
+import { VIEW_SHELL } from './config.js';
 
 const PAL = {
   wood: 0x6a3f24,
@@ -248,7 +249,26 @@ function assemble(kit) {
   add(kit.panes, glassMaterial(), false);
   add(kit.interior, interiorMaterial(), false);
   group.userData.lights = kit.lights;
+  markViewShells(kit, group);
   return group;
+}
+
+function markViewShells(kit, group) {
+  const { side, height, reach } = VIEW_SHELL;
+  const walls = kit.obstacles.filter((b) => b.maxY >= height && Math.max(b.maxX - b.minX, b.maxZ - b.minZ) >= side);
+  if (!walls.length) return;
+  const { min, max } = new THREE.Box3().setFromObject(group);
+  for (const box of walls) {
+    const grow = Math.min(box.maxX - box.minX, box.maxZ - box.minZ) >= side ? reach : 0;
+    box.view = {
+      minX: Math.max(min.x, box.minX - grow),
+      maxX: Math.min(max.x, box.maxX + grow),
+      minZ: Math.max(min.z, box.minZ - grow),
+      maxZ: Math.min(max.z, box.maxZ + grow),
+      minY: 0,
+      maxY: max.y,
+    };
+  }
 }
 
 function block(kit, minX, minZ, maxX, maxZ, maxY = 3) {

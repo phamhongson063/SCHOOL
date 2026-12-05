@@ -4,7 +4,7 @@ import { makeRandom } from './random.js';
 import { earthMaterial, groundDecal, GROUND_LAYER, roundedRectGeometry, roundTree } from './scenery.js';
 import { ROAD } from './road.js';
 import { CROSSING, ISLE, deckHeight, isleNorth, northBank, onIsle } from './riverShape.js';
-import { idleKeeper, keeperNPC } from './village.js';
+import { idleKeeper, keeperNPC, showKeeper } from './village.js';
 import { SHOPKEEPERS } from './economy.js';
 import { NPC } from './npcIds.js';
 import { createAttention } from './attention.js';
@@ -223,7 +223,7 @@ function createHost() {
     update(t, onDuty) {
       clock = t;
       attention.update(t);
-      npc.walker.group.visible = onDuty;
+      showKeeper(npc, onDuty);
       if (onDuty) idleKeeper(npc, t);
     },
   };

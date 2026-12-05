@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Gait } from './gait.js';
-import { ENERGY, MOVE, MAX_STEP } from './config.js';
+import { ENERGY, MOVE, MAX_STEP, VIEW_SHELL } from './config.js';
 import { ObstacleGrid } from './obstacleGrid.js';
 import { SQUEEZE, squeezeTurn } from './squeeze.js';
 
@@ -28,6 +28,7 @@ const SCREEN_MARGIN = 0.8;
 const BODY_HEIGHT = 1.7;
 const BODY_RADIUS = 0.7;
 const TERRAIN_CLEARANCE = 0.35;
+const inView = (v, x, y, z) => y < v.maxY && x > v.minX && x < v.maxX && z > v.minZ && z < v.maxZ;
 const KNOCK_LIFT = 3.5;
 const DOUBLE_CLICK_MS = 320;
 const DOUBLE_CLICK_PX = 24;
@@ -661,8 +662,19 @@ export class PlayerController {
       if (this.world.blocksView(Math.floor(px), Math.floor(py), Math.floor(pz), this.hiddenLayers)) return Math.max(0.3, d - 0.35);
       if (this.terrainAt && py < this.terrainAt(px, pz) + TERRAIN_CLEARANCE) return Math.max(0.3, d - 0.35);
       if (this.viewBlocked?.(px, py, pz)) return Math.max(0.3, d - 0.35);
+      if (this.insideShell(px, py, pz, origin)) return Math.max(0.3, d - 0.35);
     }
     return maxDistance;
+  }
+
+  insideShell(x, y, z, origin) {
+    const { reach } = VIEW_SHELL;
+    return this.obstacleGrid.some(x - reach, z - reach, x + reach, z + reach, (b) => {
+      const v = b.view;
+      if (!v || y >= v.maxY) return false;
+      const shell = inView(v, origin.x, origin.y, origin.z) ? b : v;
+      return x > shell.minX && x < shell.maxX && z > shell.minZ && z < shell.maxZ;
+    });
   }
 
   knockBack(dx, dz, power) {

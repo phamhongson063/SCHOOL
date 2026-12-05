@@ -5,7 +5,7 @@ import { makeRandom } from './random.js';
 import { groundDecal, roundedRectGeometry } from './scenery.js';
 import { createShophouse, createBank, createArenaCompound, createLanternPavilion, createTownHall, shophousePots } from './architecture.js';
 import { createLanternGlow } from './lanternGlow.js';
-import { ABOVE_PAVING, PAVING_LAYER, idleKeeper, paving, plaqueBoard, keeperNPC } from './village.js';
+import { ABOVE_PAVING, PAVING_LAYER, idleKeeper, paving, plaqueBoard, keeperNPC, showKeeper } from './village.js';
 import { bankOpen, bankHours } from './bank.js';
 import { LODGE_ROOMS } from './config.js';
 import { roomTier } from './lodging.js';
@@ -60,8 +60,8 @@ function footprint(f, width) {
 
 function place(f, box) {
   return f.north
-    ? { minX: f.x + box.minX, maxX: f.x + box.maxX, minZ: f.front + box.minZ, maxZ: f.front + box.maxZ, minY: box.minY ?? 0, maxY: box.maxY ?? 3 }
-    : { minX: f.x - box.maxX, maxX: f.x - box.minX, minZ: f.front - box.maxZ, maxZ: f.front - box.minZ, minY: box.minY ?? 0, maxY: box.maxY ?? 3 };
+    ? { minX: f.x + box.minX, maxX: f.x + box.maxX, minZ: f.front + box.minZ, maxZ: f.front + box.maxZ, minY: box.minY ?? 0, maxY: box.maxY ?? 3, view: box.view && place(f, box.view) }
+    : { minX: f.x - box.maxX, maxX: f.x - box.minX, minZ: f.front - box.maxZ, maxZ: f.front - box.minZ, minY: box.minY ?? 0, maxY: box.maxY ?? 3, view: box.view && place(f, box.view) };
 }
 
 function spread(x0, x1, count) {
@@ -172,7 +172,7 @@ function streetMesh(plaza) {
 }
 
 function animateKeeper(npc, t, near) {
-  npc.walker.group.visible = near;
+  showKeeper(npc, near);
   if (!near) return;
   idleKeeper(npc, t);
 }

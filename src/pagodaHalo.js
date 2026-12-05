@@ -121,7 +121,7 @@ export function createPagodaHalo({ x, z, ground }) {
   const ringSpin = new THREE.Group();
   ringSpin.add(ring);
 
-  const auraMaterial = glowMaterial(paintedTexture(512, 128, paintAura), { side: THREE.DoubleSide });
+  const auraMaterial = glowMaterial(paintedTexture(512, 128, paintAura), { side: THREE.DoubleSide, forceSinglePass: true });
   const aura = new THREE.Mesh(new THREE.CylinderGeometry(AURA.radius, AURA.radius, AURA.height, 48, 1, true), auraMaterial);
   aura.position.y = AURA.height / 2;
   aura.renderOrder = 2;

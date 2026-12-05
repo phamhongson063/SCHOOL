@@ -7,7 +7,7 @@ import { makeRandom } from './random.js';
 import { tileRoofMeshes, roundedRectShape } from './scenery.js';
 import { plasterMaterial } from './architecture.js';
 import { createLanternGlow } from './lanternGlow.js';
-import { brickMaterial, idleKeeper, keeperNPC } from './village.js';
+import { brickMaterial, idleKeeper, keeperNPC, showKeeper } from './village.js';
 import { createAttention } from './attention.js';
 import { DECKS, READINGS, RELEARN } from './studyDecks.js';
 import { STONE, STONE_DARK } from './palette.js';
@@ -101,7 +101,7 @@ function createTeacher(scene, hall, frame) {
     update(t, camera) {
       attention.update(t);
       const near = camera.position.distanceTo(at) < TEACHER.distance;
-      npc.walker.group.visible = near;
+      showKeeper(npc, near);
       if (!near) return;
       idleKeeper(npc, t);
     },

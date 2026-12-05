@@ -66,17 +66,18 @@ export function lotFrame(side, x, front) {
   const toWorld = (p) => (north ? { x: x + p.x, z: front + p.z } : { x: x - p.x, z: front - p.z });
   const box = (b) =>
     north
-      ? { minX: x + b.minX, maxX: x + b.maxX, minZ: front + b.minZ, maxZ: front + b.maxZ, minY: b.minY ?? 0, maxY: b.maxY ?? 3 }
-      : { minX: x - b.maxX, maxX: x - b.minX, minZ: front - b.maxZ, maxZ: front - b.minZ, minY: b.minY ?? 0, maxY: b.maxY ?? 3 };
+      ? { minX: x + b.minX, maxX: x + b.maxX, minZ: front + b.minZ, maxZ: front + b.maxZ, minY: b.minY ?? 0, maxY: b.maxY ?? 3, view: b.view && box(b.view) }
+      : { minX: x - b.maxX, maxX: x - b.minX, minZ: front - b.maxZ, maxZ: front - b.minZ, minY: b.minY ?? 0, maxY: b.maxY ?? 3, view: b.view && box(b.view) };
   const facing = (f) => (north ? f : f + Math.PI);
   return { front, turn, toWorld, box, facing };
 }
 
 function westFrame(x, z) {
+  const box = (b) => ({ minX: x - b.maxZ, maxX: x - b.minZ, minZ: z + b.minX, maxZ: z + b.maxX, minY: b.minY ?? 0, maxY: b.maxY ?? 3, view: b.view && box(b.view) });
   return {
     turn: -Math.PI / 2,
     toWorld: (p) => ({ x: x - p.z, z: z + p.x }),
-    box: (b) => ({ minX: x - b.maxZ, maxX: x - b.minZ, minZ: z + b.minX, maxZ: z + b.maxX, minY: b.minY ?? 0, maxY: b.maxY ?? 3 }),
+    box,
     facing: (f) => f - Math.PI / 2,
   };
 }
@@ -284,6 +285,11 @@ export function keeperNPC(look, model, name = '') {
   bubble.setName(name, null, homelandOf(null, name)?.flag);
   walker.group.add(bubble.sprite);
   return { walker, bubble, phase: Math.random() * Math.PI * 2 };
+}
+
+export function showKeeper(npc, shown) {
+  npc.walker.group.visible = shown;
+  npc.walker.group.matrixWorldAutoUpdate = shown;
 }
 
 export function idleKeeper(npc, t) {
@@ -582,7 +588,7 @@ export function createVillage() {
         [fishmonger, fishOn],
       ]) {
         const near = on && camera.position.distanceTo(npc.walker.group.position) < KEEPER_DISTANCE;
-        npc.walker.group.visible = near;
+        showKeeper(npc, near);
         if (!near) continue;
         idleKeeper(npc, t);
       }

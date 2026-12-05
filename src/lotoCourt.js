@@ -5,7 +5,7 @@ import { createLotoStage } from './architecture.js';
 import { createLanternGlow } from './lanternGlow.js';
 import { createCourtLight, createLotoAura } from './lotoAura.js';
 import { COURT, courtBase, courtPoint, courtTop } from './terrain.js';
-import { idleKeeper, keeperNPC } from './village.js';
+import { idleKeeper, keeperNPC, showKeeper } from './village.js';
 import { createAttention } from './attention.js';
 import { keepCanvas } from './canvasRestore.js';
 import { claimHold, createSlotClaims, lineSlots } from './blessingSpots.js';
@@ -228,7 +228,7 @@ export function createLotoCourt(scene) {
       aura.group.visible = distance < AURA_DISTANCE;
       if (aura.group.visible) aura.update(t, night);
       const near = distance < VIEW_DISTANCE;
-      npc.walker.group.visible = near && present;
+      showKeeper(npc, near && present);
       boardGroup.visible = near;
       if (!near || !present) return;
       idleKeeper(npc, t);

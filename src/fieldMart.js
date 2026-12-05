@@ -18,7 +18,8 @@ export function createFieldMart(options) {
   freeze(group);
 
   const stand = { x: SPOT.x + house.door.x, z: SPOT.front + house.door.z + 0.4 };
-  const obstacles = house.obstacles.map((b) => ({ minX: SPOT.x + b.minX, maxX: SPOT.x + b.maxX, minZ: SPOT.front + b.minZ, maxZ: SPOT.front + b.maxZ, minY: b.minY ?? 0, maxY: b.maxY ?? 3 }));
+  const place = (b) => ({ minX: SPOT.x + b.minX, maxX: SPOT.x + b.maxX, minZ: SPOT.front + b.minZ, maxZ: SPOT.front + b.maxZ, minY: b.minY ?? 0, maxY: b.maxY ?? 3, view: b.view && place(b.view) });
+  const obstacles = house.obstacles.map(place);
   const owns = (object) => {
     for (let node = object; node; node = node.parent) if (node === house.group) return true;
     return false;

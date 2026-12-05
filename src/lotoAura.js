@@ -119,7 +119,7 @@ export function createLotoAura({ pearl }) {
   pool.renderOrder = 2;
   group.add(pool);
 
-  const rayMaterial = new THREE.MeshBasicMaterial(additive(texture(64, 256, paintRay), { side: THREE.DoubleSide }));
+  const rayMaterial = new THREE.MeshBasicMaterial(additive(texture(64, 256, paintRay), { side: THREE.DoubleSide, forceSinglePass: true }));
   const rays = new THREE.Group();
   rays.position.y = pearl;
   for (let i = 0; i < RAYS.count; i++) {
@@ -213,7 +213,7 @@ export function createCourtLight({ spots, surfaces, bounds }) {
   const width = Math.round((bounds.x1 - bounds.x0) * COURT_LIGHT.pixels);
   const height = Math.round((bounds.z1 - bounds.z0) * COURT_LIGHT.pixels);
   const map = texture(width, height, (ctx, w, h) => paintCourtLight(ctx, w, h, spots, bounds));
-  const material = new THREE.MeshBasicMaterial(additive(map, { opacity: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const material = new THREE.MeshBasicMaterial(additive(map, { opacity: 0, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   const group = new THREE.Group();
   for (const surface of surfaces) {
     const mesh = new THREE.Mesh(surfaceGeometry({ ...surface, y: surface.y + (surface.y1 === undefined ? COURT_LIGHT.lift : 0) }, bounds), material);

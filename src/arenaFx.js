@@ -143,7 +143,7 @@ function material(Kind, map, color, opacity, extra = {}) {
 const sprite = (map, color, opacity = 1) => new THREE.Sprite(material(THREE.SpriteMaterial, map, color, opacity));
 
 function decal(map, color, opacity = 1) {
-  const mesh = new THREE.Mesh(decalGeometry, material(THREE.MeshBasicMaterial, map, color, opacity, { side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(decalGeometry, material(THREE.MeshBasicMaterial, map, color, opacity, { side: THREE.DoubleSide, forceSinglePass: true }));
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
 }

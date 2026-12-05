@@ -85,6 +85,7 @@ function glowMaterial(map, color) {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     fog: false,
   });
 }

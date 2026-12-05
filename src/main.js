@@ -207,7 +207,29 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = LOW_POWER ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 document.getElementById('app').appendChild(renderer.domElement);
+const CONTEXT_WAIT = 4000;
+const CONTEXT_RELOAD_GAP = 60000;
+const CONTEXT_RELOAD_KEY = 'contextReloadAt';
+let contextTimer = 0;
+function armContextReload() {
+  clearTimeout(contextTimer);
+  contextTimer = setTimeout(reloadLostContext, CONTEXT_WAIT);
+}
+function reloadLostContext() {
+  contextTimer = 0;
+  if (!renderer.getContext().isContextLost()) return;
+  if (document.hidden) {
+    document.addEventListener('visibilitychange', armContextReload, { once: true });
+    return;
+  }
+  const last = Number(sessionStorage.getItem(CONTEXT_RELOAD_KEY)) || 0;
+  if (Date.now() - last < CONTEXT_RELOAD_GAP) return;
+  sessionStorage.setItem(CONTEXT_RELOAD_KEY, String(Date.now()));
+  location.reload();
+}
+renderer.domElement.addEventListener('webglcontextlost', armContextReload);
 renderer.domElement.addEventListener('webglcontextrestored', () => {
+  clearTimeout(contextTimer);
   redrawCanvases();
   tuning.invalidateShadows();
 });

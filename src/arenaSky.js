@@ -271,7 +271,7 @@ export function createArenaSky(island) {
 
   const shaftMap = shaftTexture();
   const shafts = Array.from({ length: 5 }, (_, i) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5 + rand() * 4, 46), new THREE.MeshBasicMaterial({ map: shaftMap, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5 + rand() * 4, 46), new THREE.MeshBasicMaterial({ map: shaftMap, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }));
     const angle = (i / 5) * Math.PI * 2 + rand();
     mesh.position.set(center.x + Math.cos(angle) * (10 + rand() * 20), center.y + 14, center.z + Math.sin(angle) * (10 + rand() * 20));
     mesh.rotation.z = (rand() - 0.5) * 0.5;
@@ -284,7 +284,7 @@ export function createArenaSky(island) {
     const radius = island.radius + 0.45;
     const width = 2.6;
     const height = 30;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: waterMap.clone(), transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.9 }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: waterMap.clone(), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, opacity: 0.9 }));
     mesh.material.map.repeat.set(1, 4);
     mesh.material.map.needsUpdate = true;
     mesh.position.set(center.x + Math.cos(angle) * radius, center.y - 0.3 - height / 2, center.z + Math.sin(angle) * radius);
@@ -325,7 +325,7 @@ export function createArenaSky(island) {
     holder.position.set(x, center.y, z);
     holder.rotation.y = angle;
     holder.add(pole.mesh(toonMaterial({ vertexColors: true, emissive: 0x2a1a10 }), { shadow: false }));
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.3), new THREE.MeshBasicMaterial({ map: bannerTexture(BANNER_GLYPHS[i % BANNER_GLYPHS.length]), side: THREE.DoubleSide, transparent: true }));
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.3), new THREE.MeshBasicMaterial({ map: bannerTexture(BANNER_GLYPHS[i % BANNER_GLYPHS.length]), side: THREE.DoubleSide, transparent: true, forceSinglePass: true }));
     const swing = new THREE.Group();
     swing.position.set(0, 5.15, 0);
     cloth.position.set(0, -1.7, 0);

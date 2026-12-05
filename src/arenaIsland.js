@@ -461,7 +461,7 @@ function skyGateTexture() {
   );
 }
 
-export const additive = (options) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, ...options });
+export const additive = (options) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true, ...options });
 
 let moteMap = null;
 
@@ -562,7 +562,7 @@ export function createArenaIsland({ onPortal, onBoard, boardSize, camera, night 
     holder.add(tilt);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.width * 1.7, BOARD.height * 1.9), additive({ map: halo, opacity: 0.55 }));
     glow.position.z = -0.12;
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.width, BOARD.height), new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide }));
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.width, BOARD.height), new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }));
     face.userData.board = true;
     const rods = new Batch();
     for (const side of [-1, 1]) {

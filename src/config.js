@@ -162,6 +162,8 @@ export const MOVE = { walk: 2, run: 3 };
 
 export const MAX_STEP = 0.55;
 
+export const VIEW_SHELL = { side: 2, height: 2.5, reach: 1.5 };
+
 export const ODDS_MINUTES = 10;
 
 export const AWAY = { step: 15, walk: 1.5 };
@@ -238,8 +240,8 @@ export const SPEAK = {
   passLength: [10, 30],
   repeatSounds: 3,
   retry: 3,
-  dialogs: 3,
-  dialogSeconds: 4 * 60,
+  dialogs: 5,
+  dialogSeconds: 3 * 60,
   minLength: 5,
   tinySounds: 2,
   lineSeconds: [4, 8],

@@ -3,7 +3,24 @@ const COLLAPSE = 690;
 const SPEED = 80;
 const GLOW = 22;
 const REDUCED_HOLD = 6000;
-const SMOOTH = 'cubic-bezier(0.45, 0, 0.55, 1)';
+const FRAME_MS = 1000 / 30;
+const WAKE_LEAD = 4;
+
+function cubicBezier(x1, y1, x2, y2) {
+  const curve = (a1, a2, t) => ((1 - 3 * a2 + 3 * a1) * t + (3 * a2 - 6 * a1)) * t * t + 3 * a1 * t;
+  return (x) => {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2;
+      if (curve(x1, x2, mid) < x) lo = mid;
+      else hi = mid;
+    }
+    return curve(y1, y2, (lo + hi) / 2);
+  };
+}
+
+const smooth = cubicBezier(0.45, 0, 0.55, 1);
 
 export function createBroadcast() {
   const root = document.getElementById('broadcast');
@@ -13,6 +30,10 @@ export function createBroadcast() {
   const topLayer = typeof root.showPopover === 'function';
   const queue = [];
   let current = null;
+  let wakeTimer = 0;
+  let frameRequest = 0;
+  let shownClip = '';
+  let shownOpacity = '';
 
   function raise() {
     if (!topLayer || !current) return;
@@ -24,35 +45,65 @@ export function createBroadcast() {
 
   const clip = (edge) => `inset(-${GLOW}px ${edge}px -${GLOW}px ${edge}px round 999px)`;
 
-  function play({ loops }) {
+  function setClip(edge) {
+    const value = clip(edge);
+    if (value === shownClip) return;
+    shownClip = value;
+    frame.style.clipPath = value;
+  }
+
+  function setOpacity(value) {
+    if (value === shownOpacity) return;
+    shownOpacity = value;
+    text.style.opacity = value;
+  }
+
+  function paint(item, elapsed) {
+    const { lane, span, shutEdge, pass, scroll } = item;
+    let edge = -GLOW;
+    if (elapsed < EXPAND) edge = shutEdge + (-GLOW - shutEdge) * smooth(elapsed / EXPAND);
+    else if (elapsed > EXPAND + scroll) edge = -GLOW + (shutEdge + GLOW) * smooth(Math.min(1, (elapsed - EXPAND - scroll) / COLLAPSE));
+    setClip(edge);
+    const rolling = elapsed >= EXPAND && elapsed < EXPAND + scroll;
+    setOpacity(rolling ? '1' : '0');
+    if (rolling) text.style.transform = `translateX(${lane - (lane + span) * (((elapsed - EXPAND) % pass) / pass)}px)`;
+  }
+
+  function wake() {
+    wakeTimer = setTimeout(() => {
+      wakeTimer = 0;
+      frameRequest = requestAnimationFrame(step);
+    }, FRAME_MS - WAKE_LEAD);
+  }
+
+  function step(now) {
+    frameRequest = 0;
+    const item = current;
+    if (!item?.start) return;
+    const elapsed = now - item.start;
+    if (elapsed >= item.total) {
+      finish();
+      return;
+    }
+    paint(item, elapsed);
+    wake();
+  }
+
+  function stopTicker() {
+    clearTimeout(wakeTimer);
+    cancelAnimationFrame(frameRequest);
+    wakeTimer = 0;
+    frameRequest = 0;
+  }
+
+  function play(item) {
     const lane = track.clientWidth;
     const span = text.scrollWidth;
-    const shut = clip(frame.offsetWidth / 2);
-    const open = clip(-GLOW);
     const pass = ((lane + span) / SPEED) * 1000;
-    const scroll = pass * loops;
-    const total = EXPAND + scroll + COLLAPSE;
-    const at = (time) => time / total;
-    frame.style.clipPath = shut;
-    text.style.opacity = 0;
-    return [
-      frame.animate(
-        [
-          { offset: 0, clipPath: shut, easing: SMOOTH },
-          { offset: at(EXPAND), clipPath: open },
-          { offset: at(EXPAND + scroll), clipPath: open, easing: SMOOTH },
-          { offset: 1, clipPath: shut },
-        ],
-        { duration: total },
-      ),
-      text.animate(
-        [
-          { transform: `translateX(${lane}px)`, opacity: 1 },
-          { transform: `translateX(${-span}px)`, opacity: 1 },
-        ],
-        { duration: pass, delay: EXPAND, iterations: loops },
-      ),
-    ];
+    const scroll = pass * item.loops;
+    Object.assign(item, { lane, span, shutEdge: frame.offsetWidth / 2, pass, scroll, total: EXPAND + scroll + COLLAPSE, start: performance.now() });
+    paint(item, 0);
+    wake();
   }
 
   function begin(item) {
@@ -61,21 +112,20 @@ export function createBroadcast() {
     current = item;
     raise();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      frame.style.clipPath = clip(-GLOW);
-      text.style.opacity = 1;
+      setClip(-GLOW);
+      setOpacity('1');
       text.style.transform = `translateX(${Math.max(0, (track.clientWidth - text.scrollWidth) / 2)}px)`;
       setTimeout(finish, REDUCED_HOLD);
       return;
     }
-    item.timeline = play(item);
-    item.timeline[0].finished.then(finish, () => {});
+    play(item);
   }
 
   function finish() {
-    for (const animation of current?.timeline ?? []) animation.cancel();
+    stopTicker();
     current = null;
-    frame.style.clipPath = clip(frame.offsetWidth / 2);
-    text.style.opacity = 0;
+    setClip(frame.offsetWidth / 2);
+    setOpacity('0');
     if (topLayer && root.matches(':popover-open')) root.hidePopover();
     root.hidden = true;
     if (queue.length) begin(queue.shift());
