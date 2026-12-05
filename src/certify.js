@@ -134,10 +134,33 @@ const actors = load();
 const store = createPairStore(WORLD_KEY, () => without(actors, PLAYER), SELF_KEY, () => actors[PLAYER] ?? null);
 const listeners = [];
 const passListeners = [];
+const revisions = new Map();
+const memos = new Map();
+
+const revisionOf = (actor) => revisions.get(actor) ?? 0;
+
+function touched(actor) {
+  revisions.set(actor, revisionOf(actor) + 1);
+}
 
 function changed(actor) {
+  touched(actor);
   store.save();
   for (const listener of listeners) listener(actor);
+}
+
+function memo(actor, tag, compute) {
+  const day = today();
+  const book = memos.get(actor);
+  if (book && book.day === day && book.revision === revisionOf(actor) && book.values.has(tag)) return book.values.get(tag);
+  const value = compute();
+  let fresh = memos.get(actor);
+  if (!fresh || fresh.day !== day || fresh.revision !== revisionOf(actor)) {
+    fresh = { day, revision: revisionOf(actor), values: new Map() };
+    memos.set(actor, fresh);
+  }
+  fresh.values.set(tag, value);
+  return value;
 }
 
 function announcePass(actor, deck, kind, day) {
@@ -204,7 +227,10 @@ function deckState(actor, deck) {
     state.tries = 0;
     fill(actor, state, deck);
     if (lost) changed(actor);
-    else store.save();
+    else {
+      touched(actor);
+      store.save();
+    }
   }
   return state;
 }
@@ -232,20 +258,42 @@ function relearnState(actor) {
   if (state.day !== day) {
     state.day = day;
     state.tries = 0;
+    touched(actor);
     store.save();
   }
   return state;
 }
 
 function lostKeys(actor, stage) {
-  const keys = [];
-  for (const deck of DECK_IDS) {
-    const state = knownDeck(actor, deck);
-    if (!state) continue;
-    for (const [key, at] of Object.entries(state.lost)) if (at === stage) keys.push(key);
-  }
-  return keys;
+  return memo(actor, `lost:${stage}`, () => {
+    const keys = [];
+    for (const deck of DECK_IDS) {
+      const state = knownDeck(actor, deck);
+      if (!state) continue;
+      for (const [key, at] of Object.entries(state.lost)) if (at === stage) keys.push(key);
+    }
+    return keys;
+  });
 }
+
+function poolKeys(actor) {
+  return memo(actor, 'pool', () => {
+    const keys = [];
+    for (const deck of DECK_IDS) {
+      const state = deckState(actor, deck);
+      keys.push(...Object.keys(state.certified), ...state.viewed.filter((key) => !state.certified[key]));
+    }
+    return keys;
+  });
+}
+
+const weakCount = (actor, deck) =>
+  memo(actor, `weak:${deck}`, () => {
+    const state = deckState(actor, deck);
+    let count = 0;
+    for (const key in state.weak) if (state.certified[key] !== undefined) count += 1;
+    return count;
+  });
 
 function setStage(actor, key, stage) {
   const deck = deckOf(key);
@@ -381,7 +429,10 @@ export const certify = {
     return Object.entries(knownDeck(actor, deck)?.certified ?? {});
   },
   certifiedCount(actor, deck) {
-    return Object.keys(deckState(actor, deck).certified).length;
+    return memo(actor, `count:${deck}`, () => Object.keys(deckState(actor, deck).certified).length);
+  },
+  stamp(actor) {
+    return `${today()}:${revisionOf(actor)}`;
   },
   groupsCertified(actor, deck, groups) {
     const certified = knownDeck(actor, deck)?.certified ?? {};
@@ -466,6 +517,9 @@ export const certify = {
     const state = deckState(actor, deck);
     const weak = shuffle(Object.keys(state.weak).filter((key) => state.certified[key] !== undefined));
     return weak.slice(0, Math.floor(seconds / CERTIFY.seconds[deck]));
+  },
+  reviewCount(actor, deck, seconds = CERTIFY.sitSeconds) {
+    return Math.min(weakCount(actor, deck), Math.floor(seconds / CERTIFY.seconds[deck]));
   },
   gradeReview(actor, deck, results) {
     const state = deckState(actor, deck);
@@ -555,13 +609,13 @@ export const certify = {
     return { passed, right, total, score, certified, carried: passed ? [] : passedFresh, failed, revoked };
   },
   relearnLeft(actor) {
-    return lostKeys(actor, STAGE.lost);
+    return lostKeys(actor, STAGE.lost).slice();
   },
   relearnLearned(actor) {
-    return lostKeys(actor, STAGE.learned);
+    return lostKeys(actor, STAGE.learned).slice();
   },
   relearnReady(actor) {
-    return lostKeys(actor, STAGE.ready);
+    return lostKeys(actor, STAGE.ready).slice();
   },
   relearnCount(actor) {
     return STAGES.reduce((sum, stage) => sum + lostKeys(actor, stage).length, 0);
@@ -670,12 +724,14 @@ export const certify = {
     return { passed, right, total, score, certified, carried: [], failed, revoked };
   },
   pool(actor) {
-    const keys = [];
-    for (const deck of DECK_IDS) {
-      const state = deckState(actor, deck);
-      keys.push(...Object.keys(state.certified), ...state.viewed.filter((key) => !state.certified[key]));
-    }
-    return keys;
+    return poolKeys(actor).slice();
+  },
+  poolSize(actor) {
+    return poolKeys(actor).length;
+  },
+  poolPick(actor) {
+    const keys = poolKeys(actor);
+    return keys.length ? keys[Math.floor(Math.random() * keys.length)] : null;
   },
   familiarity(actor, key) {
     const deck = deckOf(key);

@@ -1,13 +1,16 @@
 import { appCheckKey, firebaseConfig } from './firebaseConfig.js';
 import { ACCOUNT_KEY, NEWEST_KEYS, gameKeys, isGameKey, scopeOf } from './saveKeys.js';
 import { haltStores } from './persist.js';
-import { auditSeal, dropTampered, writeGameItem } from './seal.js';
+import { auditSeal, dropTampered, fingerprint, writeGameItem } from './seal.js';
 import { fillVault } from './vault.js';
+import { markLoad } from './loading.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.0.2/';
 const SYNC_EVERY = 60000;
 const DOCS = { self: 'saves', world: 'worlds' };
 const VAULT = 'vaults';
+const LEASES = 'sessions';
+const VAULT_CACHE = 'vault';
 const SOUNDS = 'sounds';
 const SOUND_NAME = /^[\w-]+$/;
 const REV_FIELD = { self: 'rev', world: 'worldRev' };
@@ -115,43 +118,99 @@ function restore(text, scope) {
 
 const wroteRev = (known, scope, rev) => Boolean(known) && (rev === known[REV_FIELD[scope]] || rev === known.pending?.[scope]);
 
-async function claim(store, db, refs, known, id) {
+const unchanged = (known, scope, rev, sum) => Boolean(known) && rev === known[REV_FIELD[scope]] && known.sums?.[scope] === sum;
+
+async function claim(store, db, refs, lease, known, id) {
   const local = Object.fromEntries(SCOPES.map((scope) => [scope, snapshot(scope)]));
-  const packed = await packScopes(local, SCOPES);
-  const result = await store.runTransaction(db, async (tx) => {
+  const sums = Object.fromEntries(SCOPES.map((scope) => [scope, fingerprint(local[scope])]));
+  const packing = {};
+  const packedOf = (scope) => (packing[scope] ??= pack(local[scope]));
+  const { claimed: result, vault } = await store.runTransaction(db, async (tx) => {
+    const held = lease ? await tx.get(lease) : null;
+    const leased = held?.exists() ? { self: held.get('rev'), world: held.get('worldRev') } : null;
+    const trusted = Boolean(leased) && SCOPES.every((scope) => wroteRev(known, scope, leased[scope]));
     const cloud = {};
     for (const scope of SCOPES) {
-      const found = await tx.get(refs[scope]);
-      cloud[scope] = found.exists() ? found.data() : null;
+      if (trusted) cloud[scope] = { rev: leased[scope] };
+      else {
+        const found = await tx.get(refs[scope]);
+        cloud[scope] = found.exists() ? found.data() : null;
+      }
     }
-    const ours = SCOPES.every((scope) => !cloud[scope] || wroteRev(known, scope, cloud[scope].rev));
-    if (SCOPES.some((scope) => (ours || !cloud[scope]) && !fits(packed[scope]))) throw tooLarge();
+    const ours = trusted || SCOPES.every((scope) => !cloud[scope] || wroteRev(known, scope, cloud[scope].rev));
     const claimed = {};
     for (const scope of SCOPES) {
-      if (!ours && cloud[scope]) {
+      const found = cloud[scope];
+      if (!ours && found) {
         tx.update(refs[scope], { session: id });
-        claimed[scope] = { rev: cloud[scope].rev, data: cloud[scope].data };
+        claimed[scope] = { rev: found.rev, data: found.data };
         continue;
       }
+      if (found && unchanged(known, scope, found.rev, sums[scope])) {
+        if (scope === 'self') tx.update(refs[scope], { session: id });
+        claimed[scope] = { rev: found.rev, data: local[scope], sum: sums[scope] };
+        continue;
+      }
+      const packed = await packedOf(scope);
+      if (!fits(packed)) throw tooLarge();
       const next = newId();
-      tx.set(refs[scope], { data: packed[scope], rev: next, session: id, savedAt: store.serverTimestamp() });
-      claimed[scope] = { rev: next, data: local[scope] };
+      tx.set(refs[scope], { data: packed, rev: next, session: id, savedAt: store.serverTimestamp() });
+      claimed[scope] = { rev: next, data: local[scope], sum: sums[scope] };
     }
-    return claimed;
+    const vault = lease ? held?.get('vault') ?? newId() : null;
+    if (lease) tx.set(lease, { session: id, rev: claimed.self.rev, worldRev: claimed.world.rev, vault });
+    return { claimed, vault };
   });
-  for (const scope of SCOPES) result[scope].data = await unpack(result[scope].data);
+  for (const scope of SCOPES) {
+    result[scope].data = await unpack(result[scope].data);
+    result[scope].sum ??= fingerprint(result[scope].data);
+  }
   const stale = SCOPES.filter((scope) => result[scope].data !== local[scope]);
   for (const scope of stale) restore(result[scope].data, scope);
   if (stale.length) {
     const broken = auditSeal();
     if (broken.length) dropTampered(broken);
   }
-  return result;
+  return { claimed: result, vault };
+}
+
+async function claimLease(store, db, refs, lease, known, id) {
+  try {
+    return { ...(await claim(store, db, refs, lease, known, id)), lease };
+  } catch (error) {
+    if (error?.code !== 'permission-denied') throw error;
+    return { ...(await claim(store, db, refs, null, known, id)), lease: refs.self };
+  }
 }
 
 export async function signedIn() {
   const { session } = await loadSdk();
   return Boolean(session.currentUser);
+}
+
+const vaultUrl = (uid) => new URL(`vault/${encodeURIComponent(uid)}`, document.baseURI).href;
+
+async function cachedVault(uid) {
+  try {
+    const found = await (await caches.open(VAULT_CACHE)).match(vaultUrl(uid));
+    const saved = found ? await found.json() : null;
+    return typeof saved?.id === 'string' ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+async function keepVault(uid, id, data) {
+  try {
+    await (await caches.open(VAULT_CACHE)).put(vaultUrl(uid), new Response(JSON.stringify({ id, data })));
+  } catch {}
+}
+
+async function vaultOf(store, db, uid, cached, fetching, id) {
+  if (cached && id && cached.id === id) return cached.data;
+  const data = await (fetching ?? readVault(store, db, uid));
+  if (id) keepVault(uid, id, data);
+  return data;
 }
 
 async function readVault(store, db, uid) {
@@ -176,7 +235,10 @@ export async function uploadVault(source) {
   if (!user) throw new Error('signed out');
   const packed = await pack(JSON.stringify(typeof source === 'string' ? JSON.parse(source) : source));
   if (!fits(packed)) throw tooLarge();
-  await store.setDoc(store.doc(db, VAULT, user.uid), { data: packed, savedAt: store.serverTimestamp() });
+  const batch = store.writeBatch(db);
+  batch.set(store.doc(db, VAULT, user.uid), { data: packed, savedAt: store.serverTimestamp() });
+  if (sync && sync.lease !== sync.refs.self) batch.update(sync.lease, { vault: newId() });
+  await batch.commit();
 }
 
 export async function uploadSound(name, bytes, type) {
@@ -198,17 +260,28 @@ export async function loadSound(name) {
 
 export async function connect() {
   const { store, session, db } = await loadSdk();
+  markLoad('Đồng bộ save');
   const user = session.currentUser;
-  fillVault(await readVault(store, db, user.uid));
   const saved = account();
   const refs = { self: store.doc(db, DOCS.self, user.uid), world: store.doc(db, DOCS.world, user.uid) };
   const id = newId();
   const tampered = auditSeal();
   if (tampered.length) dropTampered(tampered);
   const continuing = !tampered.length && saved?.uid === user.uid;
-  const claimed = await claim(store, db, refs, continuing ? saved : null, id);
-  saveAccount({ uid: user.uid, name: user.displayName ?? '', email: user.email ?? '', rev: claimed.self.rev, worldRev: claimed.world.rev });
-  startSync(store, refs, id, { self: claimed.self.data, world: claimed.world.data });
+  const cached = await cachedVault(user.uid);
+  const fetching = cached ? null : readVault(store, db, user.uid);
+  fetching?.catch(() => {});
+  const { claimed, vault, lease } = await claimLease(store, db, refs, store.doc(db, LEASES, user.uid), continuing ? saved : null, id);
+  fillVault(await vaultOf(store, db, user.uid, cached, fetching, vault));
+  saveAccount({
+    uid: user.uid,
+    name: user.displayName ?? '',
+    email: user.email ?? '',
+    rev: claimed.self.rev,
+    worldRev: claimed.world.rev,
+    sums: { self: claimed.self.sum, world: claimed.world.sum },
+  });
+  startSync(store, refs, lease, id, { self: claimed.self.data, world: claimed.world.data });
   upload();
 }
 
@@ -216,11 +289,11 @@ function onHidden() {
   if (document.visibilityState === 'hidden') setTimeout(upload);
 }
 
-function startSync(store, refs, id, uploaded) {
-  sync = { refs, id, uploaded, busy: null };
+function startSync(store, refs, lease, id, uploaded) {
+  sync = { refs, lease, id, uploaded, busy: null };
   sync.timer = setInterval(upload, SYNC_EVERY);
   sync.unsubscribe = store.onSnapshot(
-    refs.self,
+    lease,
     (found) => {
       if (found.get('session') !== id) takenOver();
     },
@@ -260,9 +333,10 @@ async function push(state) {
   let owned = false;
   try {
     owned = await store.runTransaction(db, async (tx) => {
-      const found = await tx.get(state.refs.self);
+      const found = await tx.get(state.lease);
       if (found.get('session') !== state.id) return false;
       for (const scope of changed) tx.update(state.refs[scope], { data: packed[scope], rev: revs[scope], savedAt: store.serverTimestamp() });
+      if (state.lease !== state.refs.self) tx.update(state.lease, Object.fromEntries(changed.map((scope) => [REV_FIELD[scope], revs[scope]])));
       return true;
     });
   } catch (error) {
@@ -273,8 +347,10 @@ async function push(state) {
   for (const scope of changed) state.uploaded[scope] = data[scope];
   const saved = account();
   if (!saved || sync !== state) return;
+  saved.sums = { ...saved.sums };
   for (const scope of changed) {
     saved[REV_FIELD[scope]] = revs[scope];
+    saved.sums[scope] = fingerprint(data[scope]);
     if (saved.pending?.[scope] === revs[scope]) delete saved.pending[scope];
   }
   if (saved.pending && !Object.keys(saved.pending).length) delete saved.pending;
@@ -315,6 +391,7 @@ export async function signIn() {
 export async function signOut() {
   await upload().catch(() => {});
   stopSync();
+  await globalThis.caches?.delete(VAULT_CACHE).catch(() => {});
   try {
     const { auth, session } = await loadSdk();
     await auth.signOut(session);

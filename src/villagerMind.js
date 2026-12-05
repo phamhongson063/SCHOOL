@@ -89,7 +89,7 @@ export class MindBehavior {
 
   reviewGain(need, sit, deck) {
     const fresh = this.studiedToday() ? 0 : MIND.reviewValue * sit;
-    const weak = certify.reviewQuestions(this.id, deck).length * MIND.weakValue;
+    const weak = certify.reviewCount(this.id, deck) * MIND.weakValue;
     return (fresh + weak) * this.diligence - certify.fee(deck, CERTIFY.reviewFee) * need;
   }
 
@@ -99,8 +99,8 @@ export class MindBehavior {
   }
 
   speakGain(need, sit, deck, day) {
-    const weak = Math.min(certify.reviewQuestions(this.id, deck).length, SPEAK.dialogs) * MIND.weakValue;
-    const dull = 1 - fluency.average(this.id, certify.certified(this.id, deck), day);
+    const weak = Math.min(certify.reviewCount(this.id, deck), SPEAK.dialogs) * MIND.weakValue;
+    const dull = 1 - fluency.deckAverage(this.id, deck, day);
     return (weak + MIND.speakValue * sit * dull) * this.diligence - certify.fee(deck, CERTIFY.speakFee) * need;
   }
 
@@ -114,14 +114,12 @@ export class MindBehavior {
   }
 
   prepGain(need, sit, deck, day) {
-    const dull = 1 - fluency.average(this.id, certify.certified(this.id, deck), day);
+    const dull = 1 - fluency.deckAverage(this.id, deck, day);
     return MIND.prepValue * sit * dull * this.diligence - certify.fee(deck, CERTIFY.reviewFee) * need;
   }
 
   answerOdds() {
-    const keys = certify.pool(this.id);
-    if (!keys.length) return 0;
-    return keys.reduce((sum, key) => sum + absorption.chance(this.id, key), 0) / keys.length;
+    return absorption.poolOdds(this.id);
   }
 
   blessingGain(need, stay, session) {

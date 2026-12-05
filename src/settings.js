@@ -21,8 +21,25 @@ function codeFiles() {
   return [...urls];
 }
 
+const WORKER_WAIT = 5000;
+
+async function nextWorker() {
+  const registration = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  if (!registration) return;
+  await registration.update().catch(() => {});
+  const worker = registration.installing ?? registration.waiting;
+  if (!worker) return;
+  await new Promise((resolve) => {
+    const settled = () => worker.state === 'activated' || worker.state === 'redundant';
+    if (settled()) return resolve();
+    worker.addEventListener('statechange', () => settled() && resolve());
+    setTimeout(resolve, WORKER_WAIT);
+  });
+}
+
 export async function refreshFiles() {
   await Promise.allSettled(codeFiles().map((url) => fetch(url, { cache: 'reload' }).then((response) => response.arrayBuffer())));
+  await nextWorker();
 }
 
 export function createSettings() {

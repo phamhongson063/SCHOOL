@@ -33,7 +33,8 @@ jobs:
           sed -i "s/RELEASE = '[^']*'/RELEASE = '${RELEASE:-dev}'/" src/version.js
       - name: List cached assets
         run: |
-          ASSETS=$(git ls-files -s assets | awk '{ printf "\"%s\":\"%s\",", $4, substr($2, 1, 12) }')
+          FILES=$(git ls-files assets src style.css)
+          ASSETS=$(paste -d ' ' <(printf '%s\n' "$FILES") <(printf '%s\n' "$FILES" | git hash-object --stdin-paths) | awk '{ printf "\"%s\":\"%s\",", $1, substr($2, 1, 12) }')
           sed -i "s|const ASSETS = {};|const ASSETS = {${ASSETS%,}};|" sw.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

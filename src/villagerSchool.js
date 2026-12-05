@@ -200,7 +200,7 @@ export class SchoolBehavior {
     for (const deck of DECK_IDS) {
       if (!certify.certifiedCount(this.id, deck) || certify.learnLeft(this.id, deck).length) continue;
       if (this.purse.money < certify.fee(deck, CERTIFY.reviewFee)) continue;
-      const weak = certify.reviewQuestions(this.id, deck).length;
+      const weak = certify.reviewCount(this.id, deck);
       if (!weak && studied) continue;
       const score = weak + this.hallRoom(deck) + quests.deckPull(this.id, deck, ctx.day) + Math.random() * 0.5;
       if (score > bestScore) {
@@ -509,7 +509,7 @@ export class SchoolBehavior {
   trainingWanted(ctx) {
     if (!this.seated || ctx.night || !examOpen(ctx.minutes)) return false;
     if (this.town.arena?.clash(this.id, ctx.minutes, TRAINING_SPAN) || this.fireworksBusy(ctx, TRAINING_SPAN)) return false;
-    return this.purse.money >= TRAINING.fee && certify.pool(this.id).length > 0;
+    return this.purse.money >= TRAINING.fee && certify.poolSize(this.id) > 0;
   }
 
   examShortfall() {

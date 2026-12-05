@@ -28,6 +28,7 @@ function load() {
 
 const entries = load();
 const store = createStore(KEY, () => entries);
+const odds = new Map();
 
 function entryOf(id) {
   if (!entries[id]) {
@@ -83,6 +84,16 @@ export const absorption = {
   },
   answer(id, key) {
     return Math.random() < this.chance(id, key);
+  },
+  poolOdds(id) {
+    if (!certify.poolSize(id)) return 0;
+    const value = entryOf(id).value;
+    const hit = odds.get(id);
+    if (hit && hit.value === value && hit.stamp === certify.stamp(id)) return hit.odds;
+    const keys = certify.pool(id);
+    const result = keys.reduce((sum, key) => sum + this.chance(id, key), 0) / keys.length;
+    odds.set(id, { value: entryOf(id).value, stamp: certify.stamp(id), odds: result });
+    return result;
   },
   respond(id, key, limit, day = null) {
     const { think } = ABSORB;

@@ -218,7 +218,7 @@ export class RestBehavior {
     }
     const ask = (this.blessingAsk ??= { at: this.now + BLESSING.firstQuiz, answerAt: null });
     if (ask.answerAt === null) {
-      if (this.now < ask.at || !certify.pool(this.id).length) return;
+      if (this.now < ask.at || !certify.poolSize(this.id)) return;
       const thinking = Math.max(BLESSING.answerLock, between(...BLESSING.villagerAnswer));
       ask.answerAt = this.now + thinking;
       this.say('🤔', thinking);

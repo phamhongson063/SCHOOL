@@ -117,7 +117,7 @@ import { createProfile } from './profile.js';
 import { traits } from './traits.js';
 import { economy, SHOPKEEPERS, CLASS_TEACHERS } from './economy.js';
 import { trade } from './trade.js';
-import { loadingStep, loadingDone, hasEntered } from './loading.js';
+import { loadingStep, loadingDone, hasEntered, startGame } from './loading.js';
 import { createRegen } from './regen.js';
 import { loadItemImages } from './itemArt.js';
 import { JOIN_RADIUS } from './queue.js';
@@ -165,6 +165,7 @@ const MAP_BOUNDS = { x0: WORLD.x0, x1: WORLD.x1, z0: NAV_BOUNDS.z0, z1: NAV_BOUN
 const MAP_HOUR = 14;
 const MAP_TILES_PER_FRAME = 1;
 const WAKE_LEAD = 2;
+const WARM_IDLE_WAIT = 1000;
 
 let loopRunning = false;
 let loopFrame = 0;
@@ -198,6 +199,7 @@ function stopLoop() {
   loopFrame = 0;
 }
 
+startGame();
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(MAX_PIXEL_RATIO);
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -2818,12 +2820,11 @@ if (purse.sleeping) showSleep(true);
 await itemImages;
 await loadingStep(0.9, 'Thắp đèn lồng');
 const mapKey = VERSION === 'dev' ? null : [VERSION, dayOf(context.minutes), ...STUDY_HALLS.map((hall) => hall.deck)].join('-');
-const mapRestored = restoreMap(worldMap.ground, mapKey);
-const releaseRegions = regions.hold();
+const mapRestored = await restoreMap(worldMap.ground, mapKey);
+const releaseRegions = mapRestored ? null : regions.hold();
 await arenaFx.warmUp(renderer, () => renderer.compileAsync(scene, camera)).catch(() => {});
 let mapCapture = null;
-if (await mapRestored) releaseRegions();
-else {
+if (!mapRestored) {
   const minutes = dayOf(context.minutes) * DAY_MINUTES + MAP_HOUR * 60;
   mapCapture = createMapCapture({
     renderer,
@@ -2834,6 +2835,12 @@ else {
     light: (view, at) => sky.update(minutes, view, at, SHADOW_SPAN),
     look: (day) => applyNight(day ? 0 : Math.max(0, shownNight)),
   });
+}
+
+const idleTime = () => new Promise((resolve) => (globalThis.requestIdleCallback ? requestIdleCallback(() => resolve(), { timeout: WARM_IDLE_WAIT }) : setTimeout(resolve, WARM_IDLE_WAIT)));
+
+function warmRegions() {
+  regions.warm(() => renderer.compileAsync(scene, camera), idleTime).catch(() => {});
 }
 
 function stepMapCapture(count) {
@@ -3011,7 +3018,10 @@ function stepFrame(time) {
   marker.update(t);
   lightPool.update(dt, camera);
   if (!covered) renderer.render(scene, camera);
-  if (framesShown < 2 && ++framesShown === 2) loadingDone();
+  if (framesShown < 2 && ++framesShown === 2) {
+    loadingDone();
+    if (mapRestored) warmRegions();
+  }
   return lastFrame + interval - performance.now();
 }
 startLoop();

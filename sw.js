@@ -21,7 +21,7 @@ async function fromCache(event, key) {
 }
 
 function assetPath(request) {
-  if (request.method !== 'GET' || request.headers.has('range')) return null;
+  if (request.method !== 'GET' || request.headers.has('range') || request.cache === 'no-store' || request.cache === 'reload') return null;
   const url = new URL(request.url);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return null;
   const path = url.pathname.slice(scope.pathname.length);

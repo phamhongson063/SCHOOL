@@ -67,7 +67,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
     if (!examOpen(now)) return `Trường khảo thí chỉ mở cửa ${hoursText(EXAM_HOURS)}.`;
     const clash = arenaClash(now, TRAINING_SPAN);
     if (clash) return CLASH_REASONS[clash];
-    if (!certify.pool(PLAYER).length) return 'Bạn chưa có từ nào để rèn luyện.';
+    if (!certify.poolSize(PLAYER)) return 'Bạn chưa có từ nào để rèn luyện.';
     return purse.money < TRAINING.fee ? `Bạn không đủ tiền lệ phí ${coins(TRAINING.fee)}.` : null;
   }
 

@@ -173,16 +173,15 @@ export class Villager {
   }
 
   answerPool() {
-    const keys = certify.pool(this.id);
-    if (!keys.length) return false;
-    const key = keys[Math.floor(Math.random() * keys.length)];
+    const key = certify.poolPick(this.id);
+    if (!key) return false;
     const correct = absorption.answer(this.id, key);
     fluency.recall(this.id, key, this.town.context?.day, correct);
     return correct;
   }
 
   luckyIntellect(claim = null) {
-    if (Math.random() >= CERTIFY.dropChance || !certify.pool(this.id).length) return;
+    if (Math.random() >= CERTIFY.dropChance || !certify.poolSize(this.id)) return;
     if (claim && !claim()) return;
     this.purse.addIntellect(1);
     this.say('💡', 1.6);

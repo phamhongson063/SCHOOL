@@ -35,6 +35,24 @@ service cloud.firestore {
         && freshTimestamp();
     }
 
+    function validLease(lease) {
+      return lease.keys().hasOnly(['session', 'rev', 'worldRev', 'vault'])
+        && lease.keys().hasAll(['session', 'rev', 'worldRev', 'vault'])
+        && lease.session is string
+        && lease.session.size() < 64
+        && lease.rev is string
+        && lease.rev.size() < 64
+        && lease.worldRev is string
+        && lease.worldRev.size() < 64
+        && lease.vault is string
+        && lease.vault.size() < 64;
+    }
+
+    match /sessions/{uid} {
+      allow get: if allowedPlayer(uid);
+      allow create, update: if allowedPlayer(uid) && validLease(request.resource.data);
+    }
+
     function validVault(vault) {
       return vault.keys().hasOnly(['data', 'savedAt'])
         && vault.keys().hasAll(['data', 'savedAt'])

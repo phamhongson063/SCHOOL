@@ -8,8 +8,31 @@ const REMOVE_AFTER = 2600;
 
 let progress = 0;
 let entered = !root;
+let gameStarted = false;
+let timing = true;
+const marks = [['Tải trang', 0]];
 
 export const hasEntered = () => entered;
+export const hasGameStarted = () => gameStarted;
+
+export function markLoad(name) {
+  if (!timing || marks.at(-1)[0] === name) return;
+  marks.push([name, performance.now()]);
+}
+
+export function startGame() {
+  gameStarted = true;
+  markLoad('Khởi tạo cảnh');
+}
+
+function reportLoad() {
+  if (!timing) return;
+  timing = false;
+  const end = performance.now();
+  const rows = marks.map(([name, at], i) => ({ bước: name, ms: Math.round((marks[i + 1]?.[1] ?? end) - at) }));
+  console.info(`Loading ${Math.round(end)} ms`);
+  console.table(rows);
+}
 
 const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
@@ -40,6 +63,7 @@ function setLabel(text) {
 }
 
 export function loadingStep(value, text) {
+  markLoad(text ?? `${Math.round(value * 100)}%`);
   if (!root) return Promise.resolve();
   setProgress(value);
   setLabel(text);
@@ -58,6 +82,7 @@ function leave() {
 
 export function loadingDone() {
   if (!root) return;
+  reportLoad();
   setProgress(1);
   setTimeout(leave, HOLD_FULL);
 }

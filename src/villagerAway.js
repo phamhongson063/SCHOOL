@@ -67,7 +67,7 @@ function blessingAnswers(member, minutes) {
   let left = minutes * 60 - BLESSING.firstQuiz;
   let correct = 0;
   let wrong = 0;
-  while (left > 0 && certify.pool(member.id).length) {
+  while (left > 0 && certify.poolSize(member.id)) {
     left -= Math.max(BLESSING.answerLock, between(...BLESSING.villagerAnswer));
     if (left < 0) break;
     if (member.answerPool()) correct += 1;
@@ -510,8 +510,10 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, deck, slots);
     if (!member.payStudy(deck)) return AWAY.walk;
     let words = 0;
-    for (let at = VIEW; at <= SIT && words < CERTIFY.sitWords && member.learnLeftOf(deck).length; at += VIEW) {
-      if (member.learnWord(deck)) words += 1;
+    for (let at = VIEW; at <= SIT && words < CERTIFY.sitWords; at += VIEW) {
+      const left = member.learnLeftOf(deck);
+      if (!left.length) break;
+      if (member.learnWord(deck, left)) words += 1;
     }
     quests.note(member.id, 'sit', ctx.day, SIT, deck);
     if (Math.random() >= member.diligence) memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;

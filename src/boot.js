@@ -1,8 +1,15 @@
 import { cloudEnabled, connect, signedIn, signIn, signOut } from './cloud.js';
 import { RELEASE, VERSION } from './version.js';
 import { migrateSaves } from './saveMigrate.js';
+import { hasGameStarted, markLoad } from './loading.js';
 
-navigator.serviceWorker?.register('sw.js').catch(() => {});
+const worker = navigator.serviceWorker;
+const hadWorker = Boolean(worker?.controller);
+worker?.register('sw.js').catch(() => {});
+worker?.addEventListener('controllerchange', () => {
+  if (hadWorker && !hasGameStarted()) location.reload();
+});
+markLoad('Đăng nhập');
 
 const LOCK = 'langsch.game';
 performance.setResourceTimingBufferSize?.(1000);
@@ -57,7 +64,12 @@ function launch() {
   import('./characterModels.js')
     .then((models) => models.loadCharacterModels())
     .catch(() => {});
-  enter().then(migrateSaves).then(() => import('./main.js'));
+  enter()
+    .then(migrateSaves)
+    .then(() => {
+      markLoad('Tải mã game');
+      return import('./main.js');
+    });
 }
 
 function startGame() {

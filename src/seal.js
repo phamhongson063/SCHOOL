@@ -19,6 +19,8 @@ function digest(key, value) {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
+export const fingerprint = (text) => digest('', text ?? '');
+
 const sealCache = { self: { text: undefined, seal: null }, world: { text: undefined, seal: null } };
 
 function readSeal(scope) {

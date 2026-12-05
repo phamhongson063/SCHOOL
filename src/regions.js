@@ -88,6 +88,34 @@ export class RegionManager {
     };
   }
 
+  async warm(compile, idle) {
+    if (this.holding) return;
+    this.holding = true;
+    const warmed = [];
+    try {
+      for (const region of this.regions) {
+        if (region.handle) continue;
+        await idle();
+        this.load(region);
+        warmed.push(region);
+      }
+      await compile();
+      for (const region of warmed) {
+        await idle();
+        if (!this.nearCenter(region)) this.unload(region);
+      }
+    } finally {
+      this.holding = false;
+      this.centerKey = null;
+    }
+  }
+
+  nearCenter(region) {
+    if (!this.centerKey) return false;
+    const [cx, cz] = this.centerKey.split(',').map(Number);
+    return this.regionsAround(cx, cz, this.radius + 1).has(region);
+  }
+
   regionsAround(cx, cz, radius) {
     const found = new Set();
     for (let dz = -radius; dz <= radius; dz++) {
