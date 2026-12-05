@@ -39,6 +39,15 @@ function loadFurigana() {
   }
 }
 
+function speakerLine(speaker, words, className = 'study-line') {
+  const line = el('span', className);
+  if (speaker) line.append(el('b', 'study-speaker', speaker));
+  line.append(words);
+  return line;
+}
+
+const translationLine = (speaker, text) => el('span', 'study-line', speaker ? `${speaker}: ${text}` : text);
+
 export function createStudy({ purse, music = null, sounds = null, exams, onQualified = null, onSitOver = null, onPaid = null, onLearn = null, onSitMinute = null, onRead = null, arenaClash = () => null }) {
   const panel = document.getElementById('study');
   const reopen = document.getElementById('studyOpen');
@@ -205,7 +214,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     reviewInfo.textContent = `🎓 ${certified}/${total}`;
     learnPick.disabled = learning.length === 0 || examTaken;
     reviewPick.disabled = certified === 0;
-    speakPick.hidden = !canSpeak();
+    speakPick.hidden = !Recognition;
     speakInfo.textContent = `🎓 ${certified}/${total}`;
     speakPick.disabled = certified === 0;
     practiceInfo.textContent = `${CERTIFY.examMinutes} phút`;
@@ -277,14 +286,12 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     ja.append(
       ...(situation ? [el('span', 'study-situation', situation)] : []),
       ...lines.map(([speaker, text]) => {
-        const line = el('span', 'study-line');
         const words = el('span', 'study-words');
         words.append(japanese(text));
-        line.append(el('b', 'study-speaker', speaker), words);
-        return line;
+        return speakerLine(speaker, words);
       }),
     );
-    vi.append(...lines.filter((line) => line[2]).map(([speaker, , text]) => el('span', 'study-line', `${speaker}: ${text}`)));
+    vi.append(...lines.filter((line) => line[2]).map(([speaker, , text]) => translationLine(speaker, text)));
     return [ja, vi];
   }
 
@@ -686,8 +693,6 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     nextLearn();
   }
 
-  const canSpeak = () => Boolean(Recognition && deck.speak);
-
   function later(run, ms) {
     const token = speakRun;
     setTimeout(() => {
@@ -741,15 +746,14 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     const situation = unitOf(current).examples[0].title;
     if (situation) ja.append(el('span', 'study-situation', situation));
     speakLines.forEach((item, i) => {
-      const row = el('span', 'study-line speak-line');
-      row.classList.toggle('now', i === speakLine);
       const words = el('span', 'study-words');
       const misses = speakMarks[i];
       words.append(...speechSegments(item.text).map((segment, at) => segmentNode(segment, misses ? misses.has(at) : undefined)));
-      row.append(el('b', 'study-speaker', item.speaker), words);
+      const row = speakerLine(item.speaker, words, 'study-line speak-line');
+      row.classList.toggle('now', i === speakLine);
       ja.append(row);
     });
-    vi.append(...speakLines.filter((item) => item.vi).map((item) => el('span', 'study-line', `${item.speaker}: ${item.vi}`)));
+    vi.append(...speakLines.filter((item) => item.vi).map((item) => translationLine(item.speaker, item.vi)));
     example.replaceChildren(ja, vi);
   }
 
@@ -926,7 +930,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   }
 
   function beginSpeak() {
-    if (exams.running || !canSpeak()) return;
+    if (exams.running || !Recognition) return;
     const keys = speechKeys(PLAYER, deckId, dayOf(gameNow()));
     if (!keys.length || !pay('speak')) return;
     mode = 'speak';

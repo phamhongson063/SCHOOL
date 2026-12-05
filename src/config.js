@@ -530,7 +530,7 @@ export const QUEST = {
     learn: { icon: '📖', mind: 'study', deck: true, fee: 'learnFee', weight: 3, day: [2, 5], week: [3, 5] },
     sit: { icon: '⏳', mind: 'study', deck: true, fee: 'learnFee', weight: 1, unit: 5, day: [10, 25], week: [15, 30] },
     review: { icon: '🔁', mind: 'study', deck: true, fee: 'reviewFee', weight: 2, day: [1, 2], week: [2, 3] },
-    speak: { icon: '🎤', mind: 'study', deck: true, needs: 'speak', fee: 'speakFee', weight: 1, day: [1, 3], week: [3, 6] },
+    speak: { icon: '🎤', mind: 'study', deck: true, fee: 'speakFee', weight: 1, day: [1, 3], week: [3, 6] },
     internal: { icon: '🏫', mind: 'study', deck: true, fee: 'internalFee', weight: 2, day: [1, 1], week: [1, 2] },
     exam: { icon: '🎓', mind: 'study', deck: true, fee: 'examFee', weight: 1, day: [1, 1], week: [1, 2] },
     read: { icon: '📃', mind: 'study', deck: true, reading: true, weight: 2, day: [1, 2], week: [2, 4] },

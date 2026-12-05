@@ -2,7 +2,7 @@ import { CERTIFY, QUEST } from './config.js';
 import { createStore, readEntries } from './persist.js';
 import { worldKey } from './saveKeys.js';
 import { makeRandom } from './random.js';
-import { DECKS, DECK_IDS, READING_IDS } from './studyDecks.js';
+import { DECK_IDS, READING_IDS } from './studyDecks.js';
 import { certify } from './certify.js';
 import { openPassages, readingFee } from './reading.js';
 
@@ -20,7 +20,7 @@ const pickOf = (rand, list) => list[Math.floor(rand() * list.length)];
 const decksFor = (kind) => {
   const spec = QUEST.kinds[kind];
   if (spec.reading) return READING_IDS;
-  return spec.deck ? DECK_IDS.filter((id) => !spec.needs || DECKS[id][spec.needs]) : [];
+  return spec.deck ? DECK_IDS : [];
 };
 const DECKS_FOR = Object.fromEntries(QUEST_KINDS.map((kind) => [kind, decksFor(kind)]));
 const usable = (kind) => !QUEST.kinds[kind].deck || DECKS_FOR[kind].length > 0;

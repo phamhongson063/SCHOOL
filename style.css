@@ -2710,15 +2710,27 @@ dialog.loto-sheet {
   cursor: pointer;
 }
 
+.study-card,
+.study-speak {
+  --study-mic: 84px;
+  --study-mic-gap: 14px;
+}
+
+.study-speak,
+.study-card:has(+ .study-speak:not([hidden])) {
+  --study-mic-room: calc(var(--study-mic) + var(--study-mic-gap));
+}
+
 .study-card {
+  --study-mic-room: 0px;
   position: fixed;
   left: 50%;
-  bottom: var(--panel-bottom);
+  bottom: calc(var(--panel-bottom) + var(--study-mic-room));
   z-index: var(--z-hud);
   display: flex;
   flex-direction: column;
   width: min(460px, calc(100vw - 24px));
-  height: min(560px, calc(100dvh - var(--panel-bottom) - var(--panel-top)));
+  height: min(560px, calc(100dvh - var(--panel-bottom) - var(--panel-top) - var(--study-mic-room)));
   overflow: hidden;
   border: 6px solid var(--wood);
   border-radius: 14px;
@@ -2742,6 +2754,31 @@ dialog.loto-sheet {
 }
 
 .study-card.focus {
+  z-index: var(--z-over);
+}
+
+.study-speak {
+  position: fixed;
+  left: 50%;
+  bottom: var(--panel-bottom);
+  z-index: var(--z-hud);
+  display: flex;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%);
+  transition: opacity 0.2s ease, visibility 0.2s;
+}
+
+.study-speak[hidden] {
+  display: none;
+}
+
+.study-card.show + .study-speak {
+  opacity: 1;
+  visibility: visible;
+}
+
+.study-card.focus + .study-speak {
   z-index: var(--z-over);
 }
 
@@ -2790,13 +2827,22 @@ dialog.loto-sheet {
 }
 
 @media (max-width: 600px) {
-  .study-card {
+  .study-card,
+  .study-speak {
     --study-top: calc(env(safe-area-inset-top, 0px) + 58px);
-    --study-height: min(470px, calc(100dvh - var(--study-top) - 12px));
+    --study-height: min(470px, calc(100dvh - var(--study-top) - 12px - var(--study-mic-room)));
+  }
+
+  .study-card {
     top: var(--study-top);
     bottom: auto;
     height: var(--study-height);
     transform-origin: 50% 0;
+  }
+
+  .study-speak {
+    top: calc(var(--study-top) + var(--study-height) + var(--study-mic-gap));
+    bottom: auto;
   }
 
   .study-card:has(.study-body[hidden]) {
@@ -3180,22 +3226,8 @@ dialog.loto-sheet {
   display: none;
 }
 
-.study-pick[hidden],
-.study-speak[hidden] {
+.study-pick[hidden] {
   display: none;
-}
-
-.study-card .study-speak {
-  flex: none;
-}
-
-.study-speak {
-  display: flex;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 380px;
-  margin: 8px auto 0;
 }
 
 .study-head .study-score {
@@ -3210,8 +3242,8 @@ dialog.loto-sheet {
 
 .study-mic {
   flex: none;
-  width: 84px;
-  height: 84px;
+  width: var(--study-mic);
+  height: var(--study-mic);
   padding: 0;
   border: 3px solid #d9c49a;
   border-radius: 50%;
@@ -3547,6 +3579,10 @@ dialog.loto-sheet {
   grid-template-columns: auto 1fr;
   align-items: baseline;
   column-gap: 10px;
+}
+
+.study-example-ja .study-line > .study-words:only-child {
+  grid-column: 1 / -1;
 }
 
 .study-speaker {

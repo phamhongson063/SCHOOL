@@ -8,8 +8,6 @@ import { between } from './random.js';
 
 const SOUND = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー0-9a-z]/u;
 
-export const SPEAK_DECKS = DECK_IDS.filter((id) => DECKS[id].speak);
-
 const VOWEL_ROWS = {
   あ: 'あかさたなはまやらわがざだばぱぁゃゎ',
   い: 'いきしちにひみりぎじぢびぴぃ',
@@ -259,7 +257,7 @@ export function scoreSpeech(text, pieces) {
   return { score, misses, passed: score >= passMark(length), ended: score > 0 && last >= 0 && !misses.has(last) };
 }
 
-export const speechLines = (key) => unitOf(key).examples[0].lines.map(([speaker, text, vi]) => ({ speaker, text, vi }));
+export const speechLines = (key) => unitOf(key).examples.flatMap((example) => example.lines).map(([speaker, text, vi]) => ({ speaker, text, vi }));
 
 function shuffled(list) {
   const items = [...list];

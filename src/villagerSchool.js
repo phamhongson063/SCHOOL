@@ -10,7 +10,7 @@ import { fluency } from './fluency.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
 import { NPC, classTeacherOf } from './npcIds.js';
-import { SPEAK_DECKS, applySpeech, planSpeech } from './speaking.js';
+import { applySpeech, planSpeech } from './speaking.js';
 import { TRAINING_SPAN, payTraining, trainingEarned, trainingThink } from './training.js';
 import { realSeconds } from './clock.js';
 
@@ -215,7 +215,7 @@ export class SchoolBehavior {
     if (this.purse.money < CERTIFY.speakFee) return null;
     let best = null;
     let bestScore = -Infinity;
-    for (const deck of SPEAK_DECKS) {
+    for (const deck of DECK_IDS) {
       if (!certify.certifiedCount(this.id, deck) || certify.learnLeft(this.id, deck).length) continue;
       if (this.purse.money < certify.fee(deck, CERTIFY.speakFee)) continue;
       const score = this.hallRoom(deck) + quests.deckPull(this.id, deck, this.town.context.day) + Math.random() * 0.5;
