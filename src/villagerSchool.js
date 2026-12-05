@@ -595,25 +595,35 @@ export class SchoolBehavior {
 
   goExam() {
     const deck = this.examDeckWanted(this.town.context);
-    const seat = deck ? this.town.seats.nearestFree(this.position, this) : null;
     this.cancel();
-    if (!seat) {
+    if (!deck) {
       this.task = null;
       this.wait(between(2, 4));
       return;
     }
     this.task = 'exam';
     this.examDeck = deck;
+    this.travel(this.town.examDesk, { then: () => this.registerExam(), fail: () => this.quitExam() });
+  }
+
+  registerExam() {
+    const deck = this.examDeckWanted(this.town.context);
+    const seat = deck ? this.town.seats.nearestFree(this.position, this) : null;
+    if (!seat) {
+      this.task = null;
+      this.wait(between(2, 4));
+      return;
+    }
+    this.examDeck = deck;
     this.town.seats.reserve(seat, this);
     this.targetSeat = seat;
-    this.travel(seat.spot, {
-      then: () => this.claimSeat(this.town.seats, () => this.goExam()),
-      fail: () => {
-        this.cancel();
-        this.task = null;
-        this.wait(between(1, 2));
-      },
-    });
+    this.travel(seat.spot, { then: () => this.claimSeat(this.town.seats, () => this.registerExam()), fail: () => this.quitExam() });
+  }
+
+  quitExam() {
+    this.cancel();
+    this.task = null;
+    this.wait(between(1, 2));
   }
 
   beginExam(deck, speed) {

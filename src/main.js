@@ -862,6 +862,7 @@ town = new Town({
   internalSeats,
   seatWait,
   school,
+  examDesk: TEACHER_STAND,
   farm: farm.crew,
   ledger,
   market,

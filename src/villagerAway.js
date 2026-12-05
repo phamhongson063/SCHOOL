@@ -278,13 +278,13 @@ export function createAwaySim({ town, contextAt }) {
     if (!deck) return false;
     const speed = answerSpeed();
     const arrive = at + AWAY.walk;
-    const seat = examSeats.find((bookings) => seatFree(bookings, at, arrive + EXAM_LONGEST));
+    const seat = examSeats.find((bookings) => seatFree(bookings, arrive, arrive + EXAM_LONGEST));
     if (!seat) return false;
     const keys = member.beginExam(deck, speed);
     if (!keys) return false;
     const results = simulateExam(member, deck, keys);
     const done = arrive + paperSeconds(results, speed) / 60;
-    seat.push([at, done]);
+    seat.push([arrive, done]);
     traits.note(member.id, member.gradeExamPaper(deck, results).passed ? 'pass' : 'fail', ctx.day);
     occupy(memoOf(member), at, done, 'study');
     return true;
