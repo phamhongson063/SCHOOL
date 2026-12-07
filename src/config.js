@@ -390,6 +390,8 @@ export const FLUENCY = { gain: 0.3, slip: 0.2, keep: 0.97, floor: 0.45 };
 
 export const STIPEND = { share: 0.3, top: 3, minCerts: 20, maxEach: 50 };
 
+export const BACKUP = { days: 10, maxEntries: 30 };
+
 export const FATE = { sick: 0.02, sickEnergy: 15, medicine: 12 };
 
 export const CENSUS = { days: 31, tiers: 3 };

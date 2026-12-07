@@ -6,7 +6,7 @@ import { createPlayer, createSeatedPlayer, createWalker } from './characters.js'
 import { loadCharacterModels, hasModel, createModel, setCharacterShadows } from './characterModels.js';
 import { createRooms, inStudyRoom } from './rooms.js';
 import { uploadPrivate } from './vaultUpload.js';
-import { upload as syncCloud } from './cloud.js';
+import { backupNow, restoreBackup, upload as syncCloud } from './cloud.js';
 import { Seats } from './seats.js';
 import { SeatWaitlist } from './seatWait.js';
 import { PlayerController, WALK_SPEED, RUN_SPEED } from './walk.js';
@@ -451,13 +451,25 @@ bank.onMature((owner, term) => {
 createFullscreenToggle();
 
 let placeLocked = false;
-createSettings();
-function resetGame() {
+createSettings({ onRestoreBackup: restoreGame });
+function freezeGame() {
   stopLoop();
   haltStores();
   placeLocked = true;
+}
+async function resetGame() {
+  freezeGame();
+  await backupNow('reset').catch(() => {});
   wipeGame();
   window.location.reload();
+}
+async function restoreGame(id) {
+  freezeGame();
+  try {
+    await restoreBackup(id);
+  } finally {
+    window.location.reload();
+  }
 }
 watchUpdates();
 
@@ -787,12 +799,30 @@ function perform(task, cost) {
     if (settings.then) effects[settings.then.kind]?.start(settings.then);
   });
 }
-const savedY = savedPlace ? player.nav.heightAt(savedPlace.x, savedPlace.z) : null;
-const savedClear = savedY !== null && !player.collides({ x: savedPlace.x, y: savedY, z: savedPlace.z });
-if (savedClear) {
-  player.place(new THREE.Vector3(savedPlace.x, savedY, savedPlace.z), savedPlace.yaw);
+const PLACE_SEARCH_CELLS = 8;
+function clearSpotNear(x, z) {
+  const { nav } = player;
+  let best = null;
+  let bestDistance = Infinity;
+  for (let dj = -PLACE_SEARCH_CELLS; dj <= PLACE_SEARCH_CELLS; dj++) {
+    for (let di = -PLACE_SEARCH_CELLS; di <= PLACE_SEARCH_CELLS; di++) {
+      const distance = di * di + dj * dj;
+      if (distance >= bestDistance) continue;
+      const spot = { x: x + di * nav.cell, z: z + dj * nav.cell };
+      spot.y = nav.heightAt(spot.x, spot.z);
+      if (spot.y === null || player.collides(spot)) continue;
+      best = spot;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+const savedSpot = savedPlace ? clearSpotNear(savedPlace.x, savedPlace.z) : null;
+if (savedSpot) {
+  const exact = savedSpot.x === savedPlace.x && savedSpot.z === savedPlace.z;
+  player.place(new THREE.Vector3(savedSpot.x, savedSpot.y, savedSpot.z), savedPlace.yaw);
   if (Number.isFinite(savedPlace.facing)) player.facing = savedPlace.facing;
-  if (savedPlace.resting) player.restoreRest();
+  if (exact && savedPlace.resting) player.restoreRest();
 } else player.place(new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), 0);
 
 let arenaTrip = null;

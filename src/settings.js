@@ -1,8 +1,9 @@
 import { closable } from './dialog.js';
 import { musicEnabled, setMusicEnabled } from './audio.js';
 import { gameKeys } from './saveKeys.js';
-import { account, cloudEnabled, signOut } from './cloud.js';
+import { account, cloudEnabled, listBackups, signOut } from './cloud.js';
 import { RELEASE, VERSION } from './version.js';
+import { coins } from './format.js';
 
 export function wipeGame() {
   try {
@@ -42,7 +43,79 @@ export async function refreshFiles() {
   await nextWorker();
 }
 
-export function createSettings() {
+const BACKUP_LABELS = {
+  daily: 'Hằng ngày',
+  reset: 'Trước khi chơi lại',
+  tamper: 'Trước khi xoá dữ liệu lỗi',
+  replaced: 'Trước khi nhận bản cloud',
+  restore: 'Trước khi khôi phục',
+};
+
+const pad = (n) => String(n).padStart(2, '0');
+
+function whenText(at) {
+  const date = new Date(at);
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function createBackups(onRestore) {
+  const list = document.getElementById('backupList');
+  const empty = document.getElementById('backupEmpty');
+  let busy = false;
+  let painting = 0;
+
+  function button(text, kind, onClick) {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = kind;
+    node.textContent = text;
+    node.addEventListener('click', onClick);
+    return node;
+  }
+
+  function row(entry) {
+    const item = document.createElement('li');
+    item.className = 'backup-row';
+    const info = document.createElement('div');
+    info.className = 'backup-info';
+    const when = document.createElement('span');
+    when.className = 'backup-when';
+    when.textContent = whenText(entry.at);
+    const meta = document.createElement('span');
+    meta.className = 'backup-meta';
+    meta.textContent = `${BACKUP_LABELS[entry.reason]} · ${coins(entry.money ?? 0)} · 🎓 ${entry.certs ?? 0}`;
+    info.append(when, meta);
+    const actions = document.createElement('div');
+    actions.className = 'backup-actions';
+    const ask = () => actions.replaceChildren(button('Huỷ', 'sched-ghost', idle), button('Khôi phục', 'sched-primary', restore));
+    const idle = () => actions.replaceChildren(button('Khôi phục', 'sched-ghost', ask));
+    function restore() {
+      if (busy) return;
+      busy = true;
+      for (const node of list.querySelectorAll('button')) node.disabled = true;
+      Promise.resolve(onRestore(entry.id)).catch(() => {});
+    }
+    idle();
+    item.append(info, actions);
+    return item;
+  }
+
+  return function paint() {
+    if (busy) return;
+    const ticket = ++painting;
+    list.replaceChildren();
+    empty.hidden = true;
+    listBackups()
+      .catch(() => [])
+      .then((entries) => {
+        if (ticket !== painting) return;
+        list.replaceChildren(...entries.map(row));
+        empty.hidden = entries.length > 0;
+      });
+  };
+}
+
+export function createSettings({ onRestoreBackup = () => {} } = {}) {
   const button = document.getElementById('settingsBtn');
   const dialog = document.getElementById('settingsDialog');
   const music = document.getElementById('musicBtn');
@@ -75,8 +148,20 @@ export function createSettings() {
     paintMusic();
   });
 
+  const paintBackups = createBackups(onRestoreBackup);
+  const tabs = [...dialog.querySelectorAll('[data-tab]')];
+  const panels = [...dialog.querySelectorAll('[data-panel]')];
+  document.getElementById('settingsTabs').hidden = !cloudEnabled;
+  function showTab(tab) {
+    for (const node of tabs) node.setAttribute('aria-selected', String(node.dataset.tab === tab));
+    for (const panel of panels) panel.hidden = panel.dataset.panel !== tab;
+    if (tab === 'restore') paintBackups();
+  }
+  for (const node of tabs) node.addEventListener('click', () => showTab(node.dataset.tab));
+
   button.addEventListener('click', () => {
     paintAccount();
+    showTab('main');
     dialog.showModal();
   });
   button.addEventListener('pointerup', () => button.blur());

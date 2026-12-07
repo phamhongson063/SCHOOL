@@ -4,6 +4,7 @@ import { haltStores } from './persist.js';
 import { auditSeal, dropTampered, fingerprint, writeGameItem } from './seal.js';
 import { fillVault } from './vault.js';
 import { markLoad } from './loading.js';
+import { backupEntry, cleanEntries, hasDailyBackup, hasProgress, isSealKey, pruneBackups } from './backup.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/11.0.2/';
 const SYNC_EVERY = 60000;
@@ -12,6 +13,8 @@ const VAULT = 'vaults';
 const LEASES = 'sessions';
 const VAULT_CACHE = 'vault';
 const SOUNDS = 'sounds';
+const BACKUPS = 'backups';
+const BACKUP_PARTS = 'parts';
 const SOUND_NAME = /^[\w-]+$/;
 const REV_FIELD = { self: 'rev', world: 'worldRev' };
 const SCOPES = Object.keys(DOCS);
@@ -116,12 +119,49 @@ function restore(text, scope) {
   for (const [key, value] of kept) writeGameItem(key, value);
 }
 
+function adopt(text, scope) {
+  const data = JSON.parse(text);
+  for (const key of gameKeys(scope)) localStorage.removeItem(key);
+  for (const [key, value] of Object.entries(data)) if (isGameKey(key) && !isSealKey(key) && scopeOf(key) === scope && typeof value === 'string') writeGameItem(key, value);
+}
+
+const localTexts = () => Object.fromEntries(SCOPES.map((scope) => [scope, snapshot(scope)]));
+
+const backupIndex = (store, db, uid) => store.doc(db, BACKUPS, uid);
+
+const backupParts = (store, db, uid, id) => Object.fromEntries(SCOPES.map((scope) => [scope, store.doc(db, BACKUPS, uid, BACKUP_PARTS, `${id}-${scope}`)]));
+
+async function saveBackup(store, db, uid, reason, texts) {
+  const packed = await packScopes(texts, SCOPES);
+  if (!SCOPES.every((scope) => fits(packed[scope]))) throw tooLarge();
+  const entry = backupEntry(reason, texts.self);
+  const index = backupIndex(store, db, uid);
+  await store.runTransaction(db, async (tx) => {
+    const found = await tx.get(index);
+    const entries = cleanEntries(found.exists() ? found.get('entries') : null).filter((old) => old.id !== entry.id);
+    const { keep, drop } = pruneBackups([entry, ...entries]);
+    for (const old of drop) for (const part of Object.values(backupParts(store, db, uid, old.id))) tx.delete(part);
+    if (keep.includes(entry)) {
+      const parts = backupParts(store, db, uid, entry.id);
+      for (const scope of SCOPES) tx.set(parts[scope], { data: packed[scope] });
+    }
+    tx.set(index, { entries: keep });
+  });
+}
+
+async function dailyBackup(store, db, uid, texts) {
+  const found = await store.getDoc(backupIndex(store, db, uid));
+  if (hasDailyBackup(cleanEntries(found.exists() ? found.get('entries') : null))) return;
+  if (!SCOPES.some((scope) => hasProgress(texts[scope]))) return;
+  await saveBackup(store, db, uid, 'daily', texts);
+}
+
 const wroteRev = (known, scope, rev) => Boolean(known) && (rev === known[REV_FIELD[scope]] || rev === known.pending?.[scope]);
 
 const unchanged = (known, scope, rev, sum) => Boolean(known) && rev === known[REV_FIELD[scope]] && known.sums?.[scope] === sum;
 
-async function claim(store, db, refs, lease, known, id) {
-  const local = Object.fromEntries(SCOPES.map((scope) => [scope, snapshot(scope)]));
+async function claim(store, db, refs, lease, known, id, backedUp) {
+  const local = localTexts();
   const sums = Object.fromEntries(SCOPES.map((scope) => [scope, fingerprint(local[scope])]));
   const packing = {};
   const packedOf = (scope) => (packing[scope] ??= pack(local[scope]));
@@ -166,6 +206,7 @@ async function claim(store, db, refs, lease, known, id) {
     result[scope].sum ??= fingerprint(result[scope].data);
   }
   const stale = SCOPES.filter((scope) => result[scope].data !== local[scope]);
+  if (!backedUp && stale.some((scope) => hasProgress(local[scope]))) await saveBackup(store, db, refs.self.id, 'replaced', local).catch(() => {});
   for (const scope of stale) restore(result[scope].data, scope);
   if (stale.length) {
     const broken = auditSeal();
@@ -174,12 +215,12 @@ async function claim(store, db, refs, lease, known, id) {
   return { claimed: result, vault };
 }
 
-async function claimLease(store, db, refs, lease, known, id) {
+async function claimLease(store, db, refs, lease, known, id, backedUp) {
   try {
-    return { ...(await claim(store, db, refs, lease, known, id)), lease };
+    return { ...(await claim(store, db, refs, lease, known, id, backedUp)), lease };
   } catch (error) {
     if (error?.code !== 'permission-denied') throw error;
-    return { ...(await claim(store, db, refs, null, known, id)), lease: refs.self };
+    return { ...(await claim(store, db, refs, null, known, id, backedUp)), lease: refs.self };
   }
 }
 
@@ -266,12 +307,15 @@ export async function connect() {
   const refs = { self: store.doc(db, DOCS.self, user.uid), world: store.doc(db, DOCS.world, user.uid) };
   const id = newId();
   const tampered = auditSeal();
-  if (tampered.length) dropTampered(tampered);
+  if (tampered.length) {
+    await saveBackup(store, db, user.uid, 'tamper', localTexts()).catch(() => {});
+    dropTampered(tampered);
+  }
   const continuing = !tampered.length && saved?.uid === user.uid;
   const cached = await cachedVault(user.uid);
   const fetching = cached ? null : readVault(store, db, user.uid);
   fetching?.catch(() => {});
-  const { claimed, vault, lease } = await claimLease(store, db, refs, store.doc(db, LEASES, user.uid), continuing ? saved : null, id);
+  const { claimed, vault, lease } = await claimLease(store, db, refs, store.doc(db, LEASES, user.uid), continuing ? saved : null, id, tampered.length > 0);
   fillVault(await vaultOf(store, db, user.uid, cached, fetching, vault));
   saveAccount({
     uid: user.uid,
@@ -283,6 +327,38 @@ export async function connect() {
   });
   startSync(store, refs, lease, id, { self: claimed.self.data, world: claimed.world.data });
   upload();
+  dailyBackup(store, db, user.uid, { self: claimed.self.data, world: claimed.world.data }).catch(() => {});
+}
+
+export async function backupNow(reason) {
+  if (!cloudEnabled) return;
+  const { store, session, db } = await loadSdk();
+  const user = session.currentUser;
+  if (!user) return;
+  await saveBackup(store, db, user.uid, reason, localTexts());
+}
+
+export async function listBackups() {
+  if (!cloudEnabled) return [];
+  const { store, session, db } = await loadSdk();
+  const user = session.currentUser;
+  if (!user) return [];
+  const found = await store.getDoc(backupIndex(store, db, user.uid));
+  return cleanEntries(found.exists() ? found.get('entries') : null).sort((a, b) => b.at - a.at);
+}
+
+export async function restoreBackup(id) {
+  const { store, session, db } = await loadSdk();
+  const user = session.currentUser;
+  if (!user) throw new Error('signed out');
+  const parts = backupParts(store, db, user.uid, id);
+  const found = await Promise.all(SCOPES.map((scope) => store.getDoc(parts[scope])));
+  if (!found.every((part) => part.exists())) throw new Error('backup missing');
+  const texts = await Promise.all(found.map((part) => unpack(part.get('data'))));
+  await saveBackup(store, db, user.uid, 'restore', localTexts());
+  SCOPES.forEach((scope, i) => adopt(texts[i], scope));
+  if (sync?.busy) await sync.busy.catch(() => {});
+  await upload();
 }
 
 function onHidden() {

@@ -80,6 +80,28 @@ service cloud.firestore {
       allow create, update: if allowedPlayer(uid) && validSound(request.resource.data);
     }
 
+    function validBackupIndex(index) {
+      return index.keys().hasOnly(['entries'])
+        && index.entries is list
+        && index.entries.size() <= 30;
+    }
+
+    function validBackupPart(part) {
+      return part.keys().hasOnly(['data'])
+        && part.data is string
+        && part.data.size() < 900000;
+    }
+
+    match /backups/{uid} {
+      allow get: if allowedPlayer(uid);
+      allow create, update: if allowedPlayer(uid) && validBackupIndex(request.resource.data);
+    }
+
+    match /backups/{uid}/parts/{part} {
+      allow get, delete: if allowedPlayer(uid);
+      allow create, update: if allowedPlayer(uid) && validBackupPart(request.resource.data);
+    }
+
     match /worlds/{worldId} {
       allow get: if allowedPlayer(worldId);
       allow create: if allowedPlayer(worldId)
