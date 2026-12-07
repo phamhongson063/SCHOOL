@@ -51,6 +51,7 @@ function orderOf(actor, deck) {
 }
 
 const RELEARN_KEY = '~relearn';
+const TRAINING_KEY = '~training';
 const STAGE = { lost: 0, learned: 1, ready: 2 };
 const STAGES = Object.values(STAGE);
 
@@ -114,12 +115,23 @@ function cleanRelearn(raw) {
   return state;
 }
 
+const blankTraining = () => ({ day: null, tries: 0 });
+
+function cleanTraining(raw) {
+  const state = blankTraining();
+  if (!raw || typeof raw !== 'object') return state;
+  state.day = Number.isInteger(raw.day) && raw.day <= today() + 1 ? raw.day : null;
+  state.tries = Number.isInteger(raw.tries) && raw.tries >= 0 ? raw.tries : 0;
+  return state;
+}
+
 const dormantDecks = (decks) => Object.fromEntries(VAULT_DECK_IDS.filter((deck) => !DECKS[deck] && decks?.[deck] && typeof decks[deck] === 'object').map((deck) => [deck, decks[deck]]));
 
 const cleanActor = (decks, actor) => ({
   ...dormantDecks(decks),
   ...Object.fromEntries(DECK_IDS.map((deck) => [deck, restoreSkipped(cleanDeck(decks?.[deck], deck, actor), deck, actor)])),
   [RELEARN_KEY]: cleanRelearn(decks?.[RELEARN_KEY]),
+  [TRAINING_KEY]: cleanTraining(decks?.[TRAINING_KEY]),
 });
 
 function load() {
@@ -261,6 +273,17 @@ function relearnState(actor) {
     state.tries = 0;
     touched(actor);
     store.save();
+  }
+  return state;
+}
+
+function trainingState(actor) {
+  actors[actor] ??= {};
+  const state = (actors[actor][TRAINING_KEY] ??= blankTraining());
+  const day = today();
+  if (state.day !== day) {
+    state.day = day;
+    state.tries = 0;
   }
   return state;
 }
@@ -649,6 +672,13 @@ export const certify = {
   },
   relearnWaiting(actor) {
     return relearnSplit(actor).waiting;
+  },
+  trainingsToday(actor) {
+    return trainingState(actor).tries;
+  },
+  noteTraining(actor) {
+    trainingState(actor).tries += 1;
+    changed(actor);
   },
   relearnRemember(actor, key) {
     const deck = deckOf(key);

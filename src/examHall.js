@@ -11,7 +11,7 @@ import { traits } from './traits.js';
 import { PLAYER } from './inventory.js';
 import { NPC } from './npcIds.js';
 import { RECORD_DAYS } from './mailbox.js';
-import { TRAINING_SPAN, payTraining } from './training.js';
+import { TRAINING_SPAN, payTraining, trainingTriesLeft } from './training.js';
 
 const CLASH_REASONS = { soon: 'Sắp tới giờ lôi đài, không kịp thi.', running: 'Lôi đài đang diễn ra, thi sau nhé.' };
 
@@ -68,6 +68,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
     const clash = arenaClash(now, TRAINING_SPAN);
     if (clash) return CLASH_REASONS[clash];
     if (!certify.poolSize(PLAYER)) return 'Bạn chưa có từ nào để rèn luyện.';
+    if (!trainingTriesLeft(PLAYER)) return `Hôm nay bạn đã rèn luyện đủ ${TRAINING.dailyTries} lần.`;
     return purse.money < TRAINING.fee ? `Bạn không đủ tiền lệ phí ${coins(TRAINING.fee)}.` : null;
   }
 
@@ -79,7 +80,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
     const info = document.createElement('span');
     info.className = 'exam-info';
     const reason = trainingBlocker(now);
-    setRich(info, reason ?? `${TRAINING.minutes} phút · Lệ phí ${coins(TRAINING.fee)}`);
+    setRich(info, reason ?? `${TRAINING.minutes} phút · Lệ phí ${coins(TRAINING.fee)} · Còn ${trainingTriesLeft(PLAYER)}/${TRAINING.dailyTries} lượt`);
     info.classList.toggle('short', !!reason && purse.money < TRAINING.fee);
     const button = document.createElement('button');
     button.type = 'button';
@@ -233,7 +234,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
         say?.(reason);
         return false;
       }
-      return payTraining(purse);
+      return payTraining(purse, PLAYER, null);
     },
   };
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VoxelWorld } from './world.js';
-import { buildWorld, populate, stairHeight, CX, HOUSE, TEACHER_STAND, TEACHER_Z } from './school.js';
+import { buildWorld, populate, stairHeight, CX, HOUSE, EXAM_QUEUE, TEACHER_STAND, TEACHER_Z } from './school.js';
 import { createScenery } from './scenery.js';
 import { createPlayer, createSeatedPlayer, createWalker } from './characters.js';
 import { loadCharacterModels, hasModel, createModel, setCharacterShadows } from './characterModels.js';
@@ -884,7 +884,7 @@ town = new Town({
   internalSeats,
   seatWait,
   school,
-  examDesk: TEACHER_STAND,
+  examDesk: EXAM_QUEUE,
   farm: farm.crew,
   ledger,
   market,
@@ -1753,7 +1753,18 @@ function goDo(region, target, id, run = false) {
 }
 
 function goTeacher(run = false) {
-  goDo(teacherDesk, { stand: TEACHER_STAND, x: CX, z: TEACHER_Z }, 'teacher', run);
+  if (!examOpen(context.minutes)) {
+    goDo(teacherDesk, { stand: TEACHER_STAND, x: CX, z: TEACHER_Z }, 'teacher', run);
+    return;
+  }
+  joinLine(
+    'exam',
+    () => {
+      const reply = teacherDesk.act();
+      if (reply) sayPlayer(reply, 2.4);
+    },
+    examHall,
+  );
 }
 
 function clickTargets() {

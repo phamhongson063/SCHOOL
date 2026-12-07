@@ -355,7 +355,7 @@ function payStipends() {
     .filter((row) => row.certs >= STIPEND.minCerts)
     .sort((a, b) => b.certs - a.certs)
     .slice(0, STIPEND.top);
-  const each = scholars.length ? Math.floor(pot / scholars.length) : 0;
+  const each = scholars.length ? Math.min(STIPEND.maxEach, Math.floor(pot / scholars.length)) : 0;
   if (!(each > 0) || withdraw(each * scholars.length, 'stipend') < each * scholars.length) return;
   for (const { id } of scholars) {
     ctx.ledger.purse(id).earn(each);

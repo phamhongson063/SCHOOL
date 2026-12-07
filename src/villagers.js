@@ -44,6 +44,7 @@ export class Town {
       chief: new ServiceQueue(places.chief.line, places.chief.look),
       eatery: new ServiceQueue(places.eatery.line, places.eatery.look),
       fish: new ServiceQueue(places.fish.line, places.fish.look),
+      exam: new ServiceQueue(examDesk.line, examDesk.look),
     };
     this.bank = bank;
     if (bank && bankDesk) this.queues.bank = new ServiceQueue(bankDesk.line, bankDesk.look);

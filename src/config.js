@@ -388,7 +388,7 @@ export const TRAITS = {
 
 export const FLUENCY = { gain: 0.3, slip: 0.2, keep: 0.97, floor: 0.45 };
 
-export const STIPEND = { share: 0.3, top: 3, minCerts: 20 };
+export const STIPEND = { share: 0.3, top: 3, minCerts: 20, maxEach: 50 };
 
 export const FATE = { sick: 0.02, sickEnergy: 15, medicine: 12 };
 
@@ -589,6 +589,8 @@ export const TRAINING = {
   gap: 1,
   villagerAnswer: [7, 15],
   intellectPer: 25,
+  maxIntellect: 3,
+  dailyTries: 5,
   shortValue: 10,
 };
 

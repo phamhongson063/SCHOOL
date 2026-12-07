@@ -32,6 +32,7 @@ import { FireworksBehavior } from './villagerFireworks.js';
 
 const LOTO_SWAY = { speed: 1.8, roll: 0.07, tiltSpeed: 0.8, tilt: 0.16, turnSpeed: 0.45, turn: 0.3, ease: 3 };
 const QUEST_TEND_SECONDS = 60;
+const FLAGLESS_TASKS = new Set(['blessing', 'loto', 'fireworks']);
 
 export class Villager {
   constructor(profile, town) {
@@ -684,6 +685,9 @@ export class Villager {
   update(t, dt) {
     this.now = t;
     this.bubble.update(t);
+    const flagged = !FLAGLESS_TASKS.has(this.task);
+    this.bubble.setFlag(flagged);
+    this.seatBubble?.setFlag(flagged);
     if (this.seatBubble && this.state !== 'seated') this.seatBubble.setStudy(false);
     this.showTurn(this.state === 'away' ? 0 : this.town.seatWait?.turnOf(this) ?? 0);
     switch (this.state) {

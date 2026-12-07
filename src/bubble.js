@@ -182,6 +182,8 @@ export function createBubble() {
   nameTag.className = 'name-tag';
   let name = '';
   let nameHeight = 0;
+  let flagTag = null;
+  let flagShown = true;
   const needed = () => shown || anyBadge() || !!name;
   let mood = null;
   let turn = null;
@@ -307,7 +309,8 @@ export function createBubble() {
   function setName(next, color = null, flag = '') {
     name = next ?? '';
     nameTag.textContent = name;
-    if (name && flag) nameTag.append(Object.assign(document.createElement('span'), { className: 'name-flag', textContent: flag }));
+    flagTag = name && flag ? Object.assign(document.createElement('span'), { className: 'name-flag', textContent: flag }) : null;
+    if (flagTag && flagShown) nameTag.append(flagTag);
     nameTag.style.color = color ?? '';
     nameHeight = 0;
     if (!name) {
@@ -319,6 +322,15 @@ export function createBubble() {
     if (!nameTag.isConnected) speechLayer().append(nameTag);
     checkAt = 0;
     active.add(record);
+  }
+
+  function setFlag(on) {
+    if (on === flagShown) return;
+    flagShown = on;
+    if (!flagTag) return;
+    if (on) nameTag.append(flagTag);
+    else flagTag.remove();
+    nameHeight = 0;
   }
 
   function setTrip(next) {
@@ -375,6 +387,7 @@ export function createBubble() {
     setLantern,
     setLoto,
     setName,
+    setFlag,
     update(now) {
       if (shown && now > until) hide();
     },

@@ -7,6 +7,7 @@ import { createTeacher } from './characters.js';
 import { hasModel, createModel } from './characterModels.js';
 import { createLanternGlow } from './lanternGlow.js';
 import { createAttention } from './attention.js';
+import { QUEUE_GAP } from './queue.js';
 import {
   studentFurniture,
   teacherPlatform,
@@ -50,13 +51,22 @@ export function stairHeight(x, z) {
 }
 
 const ROWS = [
-  { z: -4.8 + SHIFT, use: 'exam' },
-  { z: -2.3 + SHIFT, use: 'training' },
+  { z: -3.3 + SHIFT, use: 'exam' },
+  { z: -0.8 + SHIFT, use: 'training' },
 ];
 const COLUMNS = [-8.4, -5.2, -2, 2, 5.2, 8.4];
 const WALL_Z = HOUSE.back + 0.6;
 export const TEACHER_Z = WALL_Z + 0.33 + 1.125;
 export const TEACHER_STAND = { x: CX + 2.1, z: TEACHER_Z + 1.9 };
+const EXAM_LANE_X = CX + 9.9;
+export const EXAM_QUEUE = {
+  line: [
+    { x: TEACHER_STAND.x - QUEUE_GAP, z: TEACHER_STAND.z },
+    { x: EXAM_LANE_X, z: TEACHER_STAND.z },
+    { x: EXAM_LANE_X, z: HOUSE.front - 1 },
+  ],
+  look: { x: CX, z: TEACHER_Z },
+};
 
 function terrain(world) {
   for (let x = -44; x <= 44; x++) {

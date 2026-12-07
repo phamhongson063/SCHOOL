@@ -11,7 +11,7 @@ import { traits } from './traits.js';
 import { quests } from './quests.js';
 import { NPC, classTeacherOf } from './npcIds.js';
 import { applySpeech, planSpeech } from './speaking.js';
-import { TRAINING_SPAN, payTraining, trainingEarned, trainingThink } from './training.js';
+import { TRAINING_SPAN, payTraining, trainingEarned, trainingThink, trainingTriesLeft } from './training.js';
 import { realSeconds } from './clock.js';
 
 const INTERNAL_SEAT_RETRY = 1;
@@ -509,7 +509,7 @@ export class SchoolBehavior {
   trainingWanted(ctx) {
     if (!this.seated || ctx.night || !examOpen(ctx.minutes)) return false;
     if (this.town.arena?.clash(this.id, ctx.minutes, TRAINING_SPAN) || this.fireworksBusy(ctx, TRAINING_SPAN)) return false;
-    return this.purse.money >= TRAINING.fee && certify.poolSize(this.id) > 0;
+    return this.purse.money >= TRAINING.fee && trainingTriesLeft(this.id) > 0 && certify.poolSize(this.id) > 0;
   }
 
   examShortfall() {
@@ -603,12 +603,14 @@ export class SchoolBehavior {
     }
     this.task = 'exam';
     this.examDeck = deck;
-    this.travel(this.town.examDesk, { then: () => this.registerExam(), fail: () => this.quitExam() });
+    this.lineUp(this.town.queues.exam, () => this.registerExam());
   }
 
   registerExam() {
     const deck = this.examDeckWanted(this.town.context);
     const seat = deck ? this.town.seats.nearestFree(this.position, this) : null;
+    this.leaveQueue();
+    this.lookAt = null;
     if (!seat) {
       this.task = null;
       this.wait(between(2, 4));
