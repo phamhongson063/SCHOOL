@@ -225,6 +225,8 @@ export const CERTIFY = {
   dropChance: 0.05,
   forgetPer: 100,
   relearnTries: 5,
+  relearnGroup: 10,
+  relearnViewSeconds: 2 * 60,
   harvestQuiz: 0.25,
   harvestQuizIcons: { harvest: '🧺', water: '💧' },
   harvestDrop: 0.5,

@@ -145,7 +145,11 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function relearnStatus() {
     const left = certify.relearnLeft(PLAYER).length;
-    if (!certify.relearnCount(PLAYER)) return 'Bạn không có chứng chỉ nào bị quên.';
+    if (!certify.relearnCount(PLAYER)) {
+      const waiting = certify.relearnWaiting(PLAYER);
+      if (waiting) return `Đã quên ${waiting}/${CERTIFY.relearnGroup} ${RELEARN.unit}. Đủ ${CERTIFY.relearnGroup} ${RELEARN.unit} mới được học lại.`;
+      return 'Bạn không có chứng chỉ nào bị quên.';
+    }
     if (left) return `Còn ${left} ${RELEARN.unit} cần học lại.`;
     if (certify.relearnLearned(PLAYER).length) {
       if (!certify.relearnTriesLeft(PLAYER)) return `Hôm nay bạn đã thi nội bộ đủ ${CERTIFY.relearnTries} lần. Mai quay lại thi tiếp nhé.`;
@@ -430,10 +434,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     remembered.hidden = covered;
   }
 
-  const waitLeft = () => Math.max(0, CERTIFY.viewSeconds - shown);
+  const waitLeft = () => Math.max(0, certify.viewSeconds(deckId) - shown);
 
   function paintLearnCount() {
-    timerFill.style.transform = `scaleX(${Math.min(1, shown / CERTIFY.viewSeconds)})`;
+    timerFill.style.transform = `scaleX(${Math.min(1, shown / certify.viewSeconds(deckId))})`;
     remembered.disabled = waitLeft() > 0;
   }
 
@@ -952,7 +956,11 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   }
 
   function relearnRefusal() {
-    if (!certify.relearnCount(PLAYER)) return 'Con không có chứng chỉ nào bị quên cả.';
+    if (!certify.relearnCount(PLAYER)) {
+      const waiting = certify.relearnWaiting(PLAYER);
+      if (waiting) return `Con mới quên ${waiting} ${RELEARN.unit}, đủ ${CERTIFY.relearnGroup} ${RELEARN.unit} hẵng học lại nhé.`;
+      return 'Con không có chứng chỉ nào bị quên cả.';
+    }
     if (!certify.relearnLearned(PLAYER).length) {
       if (certify.relearnQualified(PLAYER)) return 'Con đủ điều kiện khảo thí rồi.';
       return 'Con học lại ít nhất một từ rồi hẵng đến thi nhé.';

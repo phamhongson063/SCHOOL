@@ -22,7 +22,6 @@ import { payTraining, trainingAnswers, trainingIntellect } from './training.js';
 import { advancePatrol, patrolEnergyRate } from './patrol.js';
 
 const SIT = CERTIFY.sitSeconds / 60;
-const VIEW = CERTIFY.viewSeconds / 60;
 const CAST = MIND.castSeconds / 60;
 const HUNT = MIND.huntSeconds / 60;
 const FARM = MIND.workSeconds / 60;
@@ -510,7 +509,8 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, deck, slots);
     if (!member.payStudy(deck)) return AWAY.walk;
     let words = 0;
-    for (let at = VIEW; at <= SIT && words < CERTIFY.sitWords; at += VIEW) {
+    const view = certify.viewSeconds(deck) / 60;
+    for (let at = view; at <= SIT && words < CERTIFY.sitWords; at += view) {
       const left = member.learnLeftOf(deck);
       if (!left.length) break;
       if (member.learnWord(deck, left)) words += 1;

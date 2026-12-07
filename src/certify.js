@@ -1,5 +1,5 @@
 import { CERTIFY } from './config.js';
-import { DECKS, DECK_IDS, VAULT_DECK_IDS, deckOf, unitOf } from './studyDecks.js';
+import { DECKS, DECK_IDS, RELEARN, VAULT_DECK_IDS, deckOf, unitOf } from './studyDecks.js';
 import { createPairStore, without, readSaved } from './persist.js';
 import { selfKey, worldKey } from './saveKeys.js';
 import { PLAYER } from './inventory.js';
@@ -99,7 +99,7 @@ function restoreSkipped(state, deck, actor) {
   return state;
 }
 
-const blankRelearn = () => ({ day: null, tries: 0, examDay: null, examPassed: false });
+const blankRelearn = () => ({ day: null, tries: 0, examDay: null, examPassed: false, group: [] });
 
 function cleanRelearn(raw) {
   const state = blankRelearn();
@@ -110,6 +110,7 @@ function cleanRelearn(raw) {
   state.tries = Number.isInteger(raw.tries) && raw.tries >= 0 ? raw.tries : 0;
   state.examDay = pastDay(raw.examDay) ? raw.examDay : null;
   state.examPassed = raw.examPassed === true;
+  state.group = Array.isArray(raw.group) ? [...new Set(raw.group.filter((key) => typeof key === 'string'))] : [];
   return state;
 }
 
@@ -264,16 +265,39 @@ function relearnState(actor) {
   return state;
 }
 
-function lostKeys(actor, stage) {
-  return memo(actor, `lost:${stage}`, () => {
-    const keys = [];
+function openGroup(actor, lost) {
+  const record = relearnState(actor);
+  let group = record.group.filter((key) => lost.has(key));
+  if (!group.length) {
+    const started = [...lost.keys()].filter((key) => lost.get(key) !== STAGE.lost);
+    const waiting = [...lost.keys()].filter((key) => lost.get(key) === STAGE.lost);
+    group = lost.size >= CERTIFY.relearnGroup ? [...started, ...waiting].slice(0, Math.max(CERTIFY.relearnGroup, started.length)) : started;
+  }
+  if (group.length !== record.group.length || group.some((key, i) => key !== record.group[i])) {
+    record.group = group;
+    store.save();
+  }
+  return group;
+}
+
+function relearnSplit(actor) {
+  return memo(actor, 'relearn', () => {
+    const lost = new Map();
     for (const deck of DECK_IDS) {
       const state = knownDeck(actor, deck);
       if (!state) continue;
-      for (const [key, at] of Object.entries(state.lost)) if (at === stage) keys.push(key);
+      for (const [key, stage] of Object.entries(state.lost)) lost.set(key, stage);
     }
-    return keys;
+    const group = openGroup(actor, lost);
+    return {
+      stages: Object.fromEntries(STAGES.map((stage) => [stage, group.filter((key) => lost.get(key) === stage)])),
+      waiting: lost.size - group.length,
+    };
   });
+}
+
+function lostKeys(actor, stage) {
+  return relearnSplit(actor).stages[stage];
 }
 
 function poolKeys(actor) {
@@ -383,6 +407,9 @@ export const certify = {
     passListeners.push(listener);
   },
   totalQuestions,
+  viewSeconds(deck) {
+    return deck === RELEARN.id ? CERTIFY.relearnViewSeconds : CERTIFY.viewSeconds;
+  },
   batch(actor, deck) {
     const state = deckState(actor, deck);
     return state.batch.map((key) => ({ key, ready: state.carry.includes(key), count: state.counts[key] ?? 0 }));
@@ -620,9 +647,12 @@ export const certify = {
   relearnCount(actor) {
     return STAGES.reduce((sum, stage) => sum + lostKeys(actor, stage).length, 0);
   },
+  relearnWaiting(actor) {
+    return relearnSplit(actor).waiting;
+  },
   relearnRemember(actor, key) {
     const deck = deckOf(key);
-    if (!deck || deckState(actor, deck).lost[key] !== STAGE.lost) return false;
+    if (!deck || !lostKeys(actor, STAGE.lost).includes(key)) return false;
     setStage(actor, key, STAGE.learned);
     changed(actor);
     return true;

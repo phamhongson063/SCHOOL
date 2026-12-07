@@ -479,7 +479,7 @@ export class SchoolBehavior {
     if (!deck) return false;
     const left = this.learnLeftOf(deck);
     if (!left.length) return true;
-    if (t - this.studyMark < CERTIFY.viewSeconds) return false;
+    if (t - this.studyMark < certify.viewSeconds(deck)) return false;
     this.studyMark = t;
     if (this.learnWord(deck, left)) this.sitWords += 1;
     return false;
