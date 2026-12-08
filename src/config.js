@@ -447,7 +447,7 @@ export const ARENA = {
   intellectPerWin: 1,
   champions: 30,
   rounds: { 4: 'Tứ kết', 2: 'Bán kết', 1: 'Chung kết' },
-  npc: { reserve: 10, eager: 0.15, rethink: 5 },
+  npc: { reserve: 10, eager: 0.15, rethink: 5, quicken: 1.5 },
   prep: { before: 120, minCards: 5 },
 };
 
@@ -567,7 +567,8 @@ export const LANTERN = {
   thinkSeconds: 8,
   readSeconds: 1,
   tapSeconds: 0.55,
-  reward: { energy: 1, intellect: 1 },
+  pickSeconds: 1.5,
+  reward: { energy: 1, intellect: 1, maxIntellect: 20 },
   prepare: 60,
 };
 

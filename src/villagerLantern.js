@@ -55,7 +55,7 @@ export class LanternBehavior {
   lanternOption(ctx, need) {
     const lantern = this.town.lanterns?.pickFor(this.id, this.position, ctx.minutes);
     if (!lantern) return null;
-    const gain = lanternWorth(this.id, lantern.key, need, this.diligence, this.town.lanterns.energyAt(ctx.minutes));
+    const gain = lanternWorth(this.id, lantern.key, need, this.diligence, this.town.lanterns.energyAt(ctx.minutes), this.town.lanterns.intellectLeft(this.id));
     const minutes = Math.max(this.walkMinutes(lantern), landedAt(lantern) - ctx.minutes) + lanternSeconds(lantern.key) / 60;
     return { kind: 'lantern', rate: gain / minutes, go: () => this.goLantern(lantern.id) };
   }

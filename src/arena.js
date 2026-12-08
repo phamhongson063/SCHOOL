@@ -24,7 +24,7 @@ function npcAnswer(id, key, limit, at) {
   const day = Number.isFinite(at) ? dayOf(at) : null;
   const answer = absorption.respond(id, key, limit, day);
   fluency.recall(id, key, day, answer.correct);
-  return answer;
+  return { ...answer, seconds: Math.max(0, answer.seconds - ARENA.npc.quicken) };
 }
 const isHuman = (id) => id === PLAYER;
 const sideOf = (match, id) => (match.a === id ? 'a' : match.b === id ? 'b' : null);

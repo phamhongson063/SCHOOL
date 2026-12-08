@@ -46,7 +46,7 @@ export function lanternTiles(lantern) {
 }
 
 const tilesOf = (key) => Array.from(answerOf(key)).length;
-const handSeconds = (key) => LANTERN.readSeconds + tilesOf(key) * LANTERN.tapSeconds;
+const handSeconds = (key) => LANTERN.readSeconds + tilesOf(key) * (LANTERN.tapSeconds + LANTERN.pickSeconds);
 
 export const lanternSeconds = (key) => handSeconds(key) + LANTERN.thinkSeconds;
 
@@ -60,9 +60,11 @@ export function lanternEnergy(left) {
   return Math.min(LANTERN.reward.energy, Math.floor(left));
 }
 
-export function lanternWorth(id, key, need, diligence, points) {
+export const lanternIntellect = (solved) => Math.min(Math.max(0, solved) * LANTERN.reward.intellect, LANTERN.reward.maxIntellect);
+
+export function lanternWorth(id, key, need, diligence, points, intellectLeft = LANTERN.reward.intellect) {
   const energy = points * ENERGY_PRICE * need;
-  const intellect = LANTERN.reward.intellect * MIND.intellectValue * diligence;
+  const intellect = Math.min(LANTERN.reward.intellect, intellectLeft) * MIND.intellectValue * diligence;
   return absorption.chance(id, key) * (energy + intellect);
 }
 
@@ -108,7 +110,7 @@ export function lanternSignWorth(id, need, diligence, points, busy = 0) {
   return each * share * LANTERN.count * 0.3 * (1 - busy) - LANTERN.fee * need;
 }
 
-const blank = () => ({ day: null, seq: 0, solved: 0, list: [], locks: {}, tally: {} });
+const blank = () => ({ day: null, seq: 0, solved: 0, list: [], locks: {}, tally: {}, paid: false });
 const blankSignup = () => ({ day: null, ids: [] });
 
 function validLantern(raw) {
@@ -130,13 +132,15 @@ function load() {
   try {
     const saved = readSaved(KEY);
     if (saved && typeof saved === 'object') {
+      const tally = counts(saved.tally);
       return {
         day: Number.isInteger(saved.day) ? saved.day : null,
         seq: Number.isInteger(saved.seq) ? saved.seq : 0,
         solved: Number.isInteger(saved.solved) ? saved.solved : 0,
         list: Array.isArray(saved.list) ? saved.list.filter(validLantern).map((raw) => ({ ...raw, doneAt: Number.isFinite(raw.doneAt) ? raw.doneAt : null, by: raw.by ?? null })) : [],
         locks: saved.locks && typeof saved.locks === 'object' ? saved.locks : {},
-        tally: counts(saved.tally),
+        tally,
+        paid: typeof saved.paid === 'boolean' ? saved.paid : Object.keys(tally).length > 0,
         totals: counts(saved.totals),
         signup: Number.isInteger(saved.signup?.day) && Array.isArray(saved.signup?.ids) ? { day: saved.signup.day, ids: saved.signup.ids.filter((id) => typeof id === 'string') } : blankSignup(),
       };
@@ -145,7 +149,7 @@ function load() {
   return { ...blank(), signup: blankSignup(), totals: {} };
 }
 
-export function createLanterns({ ground, roster, reward, charge, budget }) {
+export function createLanterns({ ground, roster, reward, award, charge, budget }) {
   let state = load();
   const store = createStore(KEY, () => state);
   const claims = new Map();
@@ -223,6 +227,16 @@ export function createLanterns({ ground, roster, reward, charge, budget }) {
     return lanternEnergy(budget(now));
   }
 
+  function payIntellect() {
+    if (state.day === null || state.paid) return false;
+    for (const [who, solved] of Object.entries(state.tally)) {
+      const gain = lanternIntellect(solved);
+      if (gain > 0) award(who, gain, solved);
+    }
+    state.paid = true;
+    return true;
+  }
+
   function releaseLantern(id) {
     for (const [who, claimed] of claims) if (claimed === id) claims.delete(who);
   }
@@ -241,6 +255,7 @@ export function createLanterns({ ground, roster, reward, charge, budget }) {
       const slot = lanternWindow(now);
       let changed = false;
       if (slot && state.day !== slot.day) {
+        payIntellect();
         state = { ...blank(), signup: state.signup, totals: state.totals };
         state.day = slot.day;
         claims.clear();
@@ -248,6 +263,7 @@ export function createLanterns({ ground, roster, reward, charge, budget }) {
       }
       if (state.day === null) return;
       if (now >= endOf()) {
+        if (payIntellect()) changed = true;
         for (const lantern of live()) {
           lantern.doneAt = endOf();
           changed = true;
@@ -265,6 +281,7 @@ export function createLanterns({ ground, roster, reward, charge, budget }) {
       return lanternStandings(signedOn(slot.day), state.day === slot.day ? state.tally : {});
     },
     totalOf: (who) => state.totals[who] ?? 0,
+    intellectLeft: (who) => (state.paid ? 0 : LANTERN.reward.maxIntellect - lanternIntellect(state.tally[who] ?? 0)),
     energyAt,
     signed: (who, now) => signed(who, dayOf(now)),
     register(who, now) {

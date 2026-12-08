@@ -607,7 +607,7 @@ export function createAwaySim({ town, contextAt }) {
     const fireworks = fireworksPlan(member, clock, need);
     if (fireworks) options.push({ kind: 'fireworks', as: 'idle', minutes: fireworks.minutes, rate: fireworks.worth / fireworks.minutes, run: () => playFireworks(member, clock) });
     const lantern = lanternPlan(member, clock);
-    if (lantern) options.push({ kind: 'lantern', as: 'walk', rate: lanternWorth(member.id, lantern.lantern.key, need, member.diligence, town.lanterns.energyAt(clock)) / (lantern.ready + lantern.solve), run: () => solveLantern(member, clock, end, lantern) });
+    if (lantern) options.push({ kind: 'lantern', as: 'walk', rate: lanternWorth(member.id, lantern.lantern.key, need, member.diligence, town.lanterns.energyAt(clock), town.lanterns.intellectLeft(member.id)) / (lantern.ready + lantern.solve), run: () => solveLantern(member, clock, end, lantern) });
     const trip = member.farmTrip(need);
     if (trip.jobs.length) options.push({ kind: 'farm', as: 'walk', minutes: AWAY.walk + trip.jobs.length * FARM, rate: trip.gain / (AWAY.walk + trip.jobs.length * FARM), run: () => tend(member, trip.jobs) });
     if (canFish(member, slots)) {

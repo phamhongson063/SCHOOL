@@ -60,8 +60,8 @@ export function createLanternDialog({ sounds, attempt }) {
     if (outcome.ok) {
       current.solved = true;
       sounds.correct();
-      const { energy = 0, intellect = 0 } = outcome.prize ?? {};
-      settle(['Đúng rồi!', energy > 0 ? `+${energy} ⚡` : '', intellect > 0 ? `+${intellect} 💡` : ''].filter(Boolean).join('  '), 'right');
+      const { energy = 0 } = outcome.prize ?? {};
+      settle(['Đúng rồi!', energy > 0 ? `+${energy} ⚡` : ''].filter(Boolean).join('  '), 'right');
       return;
     }
     if (outcome.reason === 'wrong') {

@@ -1017,8 +1017,12 @@ const lanterns = createLanterns({
     const wallet = ledger.purse(who);
     const energy = points > 0 ? economy.payLantern(points, now) : 0;
     if (energy > 0) wallet.add('energy', energy);
-    wallet.addIntellect(LANTERN.reward.intellect);
-    return { energy, intellect: LANTERN.reward.intellect };
+    return { energy };
+  },
+  award: (who, intellect, solved) => {
+    ledger.purse(who).addIntellect(intellect);
+    if (who !== PLAYER) return;
+    mailbox.notify({ icon: '🏮', lines: [`Hội đèn trời đã kết thúc: bạn giải được ${solved} đèn · +${intellect} trí lực`], keep: true, days: 1 });
   },
   charge: chargeFee('lantern'),
 });
