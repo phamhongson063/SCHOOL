@@ -13,6 +13,7 @@ import { NPC, classTeacherOf } from './npcIds.js';
 import { applySpeech, planSpeech } from './speaking.js';
 import { TRAINING_SPAN, payTraining, trainingEarned, trainingThink, trainingTriesLeft } from './training.js';
 import { realSeconds } from './clock.js';
+import { drillIntellect } from './drillRules.js';
 
 const INTERNAL_SEAT_RETRY = 1;
 
@@ -105,7 +106,7 @@ export class SchoolBehavior {
     let best = null;
     let bestScore = -Infinity;
     for (const deck of STUDY_DECKS) {
-      const learning = this.learnLeftOf(deck).length > 0 && this.purse.money >= certify.fee(deck, CERTIFY.learnFee);
+      const learning = this.learnLeftOf(deck).length > 0 && this.purse.money >= certify.studyFee(deck, 'learn');
       const internal = !ctx.night && this.canTakeInternal(deck);
       if (!learning && !internal) continue;
       const score = (internal && !learning ? 1 : this.hallRoom(deck)) + quests.deckPull(this.id, deck, ctx.day) + Math.random() * 0.5;
@@ -117,8 +118,8 @@ export class SchoolBehavior {
     return best;
   }
 
-  studySeatFor(deck, fee = CERTIFY.learnFee) {
-    if (!deck || this.purse.money < certify.fee(deck, fee)) return null;
+  studySeatFor(deck, fee = certify.studyFee(deck, 'learn')) {
+    if (!deck || this.purse.money < fee) return null;
     const seats = this.town.studySeats;
     const wait = this.town.seatWait;
     return seats.nearestFree(this.position, this, (seat) => seat.deck === deck && seats.restLeft(seat, this, this.now) <= 0 && (!wait || wait.openTo(seat, this, this.now)));
@@ -127,12 +128,12 @@ export class SchoolBehavior {
   canWaitForSeat(deck) {
     const ctx = this.town.context;
     if (!deck || !this.town.seatWait?.hasRoom(deck) || this.needsSleep(ctx)) return false;
-    return this.purse.money >= certify.fee(deck, CERTIFY.learnFee) && this.learnLeftOf(deck).length > 0;
+    return this.purse.money >= certify.studyFee(deck, 'learn') && this.learnLeftOf(deck).length > 0;
   }
 
   waitForSeat(deck) {
     const spot = this.town.seatWait.join(deck, this, {
-      ready: () => this.task === 'seatwait' && this.purse.money >= certify.fee(deck, CERTIFY.learnFee) && this.learnLeftOf(deck).length > 0,
+      ready: () => this.task === 'seatwait' && this.purse.money >= certify.studyFee(deck, 'learn') && this.learnLeftOf(deck).length > 0,
       take: (seat) => this.takeBookedSeat(seat),
     });
     if (!spot) {
@@ -199,7 +200,7 @@ export class SchoolBehavior {
     let bestScore = -Infinity;
     for (const deck of DECK_IDS) {
       if (!certify.certifiedCount(this.id, deck) || certify.learnLeft(this.id, deck).length) continue;
-      if (this.purse.money < certify.fee(deck, CERTIFY.reviewFee)) continue;
+      if (this.purse.money < certify.studyFee(deck, 'review')) continue;
       const weak = certify.reviewCount(this.id, deck);
       if (!weak && studied) continue;
       const score = weak + this.hallRoom(deck) + quests.deckPull(this.id, deck, ctx.day) + Math.random() * 0.5;
@@ -217,7 +218,7 @@ export class SchoolBehavior {
     let bestScore = -Infinity;
     for (const deck of DECK_IDS) {
       if (!certify.certifiedCount(this.id, deck) || certify.learnLeft(this.id, deck).length) continue;
-      if (this.purse.money < certify.fee(deck, CERTIFY.speakFee)) continue;
+      if (this.purse.money < certify.studyFee(deck, 'speak')) continue;
       const score = this.hallRoom(deck) + quests.deckPull(this.id, deck, this.town.context.day) + Math.random() * 0.5;
       if (score > bestScore) {
         bestScore = score;
@@ -278,7 +279,7 @@ export class SchoolBehavior {
   }
 
   pickStudySeat(deck) {
-    const seat = this.studySeatFor(deck, this.reviewing ? this.reviewFee() : CERTIFY.learnFee);
+    const seat = this.studySeatFor(deck, certify.studyFee(deck, this.reviewing ? this.reviewMode() : 'learn'));
     this.cancel();
     if (!seat) {
       if (!this.reviewing && this.canWaitForSeat(deck)) this.waitForSeat(deck);
@@ -683,12 +684,20 @@ export class SchoolBehavior {
     quests.note(this.id, 'sit', day, minutes, deck);
   }
 
+  drillOver(deck, mode, seconds) {
+    const gained = drillIntellect(deck, mode, seconds);
+    if (!(gained > 0)) return;
+    this.purse.addIntellect(gained);
+    this.say('💡', 1.6);
+  }
+
   selfStudyUpdate(t) {
     const ctx = this.town.context;
     this.creditSit(t, ctx.day);
     if (this.reviewing) {
       if (t < this.studyUntil && !this.breakSit(ctx)) return;
       this.reviewing = false;
+      this.drillOver(this.seatRef.deck, this.speaking ? 'speak' : 'review', t - this.studyMark);
       if (this.speaking) applySpeech(this.id, this.seatRef.deck, this.speechRun?.done ?? [], t - this.studyMark, ctx.day);
       else if (this.prepping) this.drillCertified(this.seatRef.deck, t - this.studyMark);
       else this.drillWeak(this.seatRef.deck, t - this.studyMark);
@@ -704,9 +713,10 @@ export class SchoolBehavior {
       return;
     }
     const done = this.learnTick(t);
-    const sitOver = t >= this.studyUntil || this.sitWords >= CERTIFY.sitWords;
+    const sitOver = t >= this.studyUntil || this.sitWords >= certify.sitWords(this.seatRef?.deck);
     if (!sitOver && !this.breakSit(ctx) && !done) return;
     const deck = this.seatRef?.deck;
+    this.drillOver(deck, 'learn', Math.min(t, this.studyUntil) - this.studyUntil + certify.sitSeconds(deck));
     if (sitOver) {
       this.town.studySeats.rest(this.seatRef, this, t + CERTIFY.seatRest);
     }
@@ -715,7 +725,7 @@ export class SchoolBehavior {
       this.rise(() => this.goInternal(deck), between(0.3, 1.5));
       return;
     }
-    if (sitOver && !done && !this.needsSleep(ctx) && !this.fireworksBusy(ctx, CERTIFY.sitSeconds / 60) && Math.random() < this.diligence) {
+    if (sitOver && !done && !this.needsSleep(ctx) && !this.fireworksBusy(ctx, certify.sitSeconds(deck) / 60) && Math.random() < this.diligence) {
       this.rise(() => this.goSelfStudy(), between(0.3, 1.5));
       return;
     }
@@ -749,7 +759,7 @@ export class SchoolBehavior {
       if (this.reviewing && !this.speaking) quests.note(this.id, 'review', this.town.context.day, 1, this.seatRef.deck);
       this.task = 'selfstudy';
       this.studying = true;
-      this.studyUntil = this.now + CERTIFY.sitSeconds;
+      this.studyUntil = this.now + certify.sitSeconds(this.seatRef.deck);
       this.studyMark = this.now;
       this.sitCredit = this.now;
       this.sitWords = 0;
@@ -784,12 +794,12 @@ export class SchoolBehavior {
     if (keys.length) simulate(this, keys);
   }
 
-  reviewFee() {
-    return this.speaking ? CERTIFY.speakFee : CERTIFY.reviewFee;
+  reviewMode() {
+    return this.speaking ? 'speak' : 'review';
   }
 
-  payReview(deck, base = this.reviewFee()) {
-    const fee = certify.fee(deck, base);
+  payReview(deck, mode = this.reviewMode()) {
+    const fee = certify.studyFee(deck, mode);
     if (!this.purse.spend(fee)) return false;
     economy.tuition(classTeacherOf(deck), fee, this.id);
     absorption.note(this.id, 'study', this.town.context.day);
@@ -798,7 +808,7 @@ export class SchoolBehavior {
   }
 
   payStudy(deck) {
-    const fee = certify.fee(deck, CERTIFY.learnFee);
+    const fee = certify.studyFee(deck, 'learn');
     if (!this.purse.spend(fee)) return false;
     economy.tuition(classTeacherOf(deck), fee, this.id);
     return true;

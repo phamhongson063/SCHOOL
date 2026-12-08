@@ -3,6 +3,7 @@ import { blankChoices, openPassages, pickPassage, readingFee } from './reading.j
 import { certify } from './certify.js';
 import { japanese, spokenOf } from './ruby.js';
 import { CERTIFY, SPEAK } from './config.js';
+import { drillIntellect } from './drillRules.js';
 import { coins, notEnough } from './format.js';
 import { economy } from './economy.js';
 import { PLAYER } from './inventory.js';
@@ -20,7 +21,7 @@ import { LETTERS } from './format.js';
 const ARENA_CLASH = { soon: 'Sắp tới giờ lôi đài rồi, con không kịp thi đâu.', running: 'Lôi đài đang diễn ra, con thi sau nhé.' };
 
 const FURIGANA_KEY = 'langsch.studyFurigana';
-const MODES = { learn: { name: 'Học hôm nay', fee: CERTIFY.learnFee }, today: { name: 'Xem lại hôm nay' }, review: { name: 'Ôn chứng chỉ', fee: CERTIFY.reviewFee }, speak: { name: 'Luyện nói', fee: CERTIFY.speakFee }, practice: { name: 'Luyện thi', fee: CERTIFY.practiceFee }, read: { name: 'Luyện đọc', fee: readingFee() } };
+const MODES = { learn: { name: 'Học hôm nay' }, today: { name: 'Xem lại hôm nay' }, review: { name: 'Ôn chứng chỉ' }, speak: { name: 'Luyện nói' }, practice: { name: 'Luyện thi' }, read: { name: 'Luyện đọc' } };
 const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
 const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 const SPEAK_PAUSE = 900;
@@ -48,7 +49,7 @@ function speakerLine(speaker, words, className = 'study-line') {
 
 const translationLine = (speaker, text) => el('span', 'study-line', speaker ? `${speaker}: ${text}` : text);
 
-export function createStudy({ purse, music = null, sounds = null, exams, onQualified = null, onSitOver = null, onPaid = null, onLearn = null, onSitMinute = null, onRead = null, arenaClash = () => null }) {
+export function createStudy({ purse, music = null, sounds = null, exams, onQualified = null, onSitOver = null, onPaid = null, onLearn = null, onSitMinute = null, onRead = null, onDrillIntellect = null, arenaClash = () => null }) {
   const panel = document.getElementById('study');
   const reopen = document.getElementById('studyOpen');
   const start = document.getElementById('studyStart');
@@ -119,6 +120,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   let weakDrilled = false;
   let practicing = false;
   let sitSeconds = 0;
+  let drill = null;
   let sitWords = 0;
   let speakRun = 0;
   let speakLines = [];
@@ -227,7 +229,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function pay(name) {
     if (paid.has(name)) return true;
-    const fee = certify.fee(deckId, MODES[name].fee);
+    const fee = name === 'read' ? certify.fee(deckId, readingFee()) : certify.studyFee(deckId, name);
     if (!purse.spend(fee)) {
       showNotice(notEnough(fee));
       return false;
@@ -245,7 +247,20 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     onSitOver?.(paid.size > 0);
   }
 
+  function startDrill(name) {
+    endDrill();
+    drill = { deck: deckId, name, from: sitSeconds };
+  }
+
+  function endDrill() {
+    if (!drill) return;
+    const gained = drillIntellect(drill.deck, drill.name, sitSeconds - drill.from);
+    drill = null;
+    if (gained > 0) onDrillIntellect?.(gained);
+  }
+
   function stopMode() {
+    endDrill();
     stopVoice();
     stopSpeak();
     body.classList.remove('reading');
@@ -492,6 +507,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       return;
     }
     if (!pay('learn')) return;
+    startDrill('learn');
     mode = 'learn';
     music?.start();
     setStudying(true);
@@ -510,6 +526,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   async function beginReview() {
     if (exams.running || !pay('review')) return;
+    startDrill('review');
     if (!weakDrilled) {
       weakDrilled = true;
       const keys = certify.reviewQuestions(PLAYER, deckId);
@@ -534,6 +551,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     if (!pay('practice')) return;
     const id = deckId;
     practicing = true;
+    startDrill('practice');
     music?.start();
     let results = [];
     try {
@@ -549,10 +567,11 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       });
     } finally {
       practicing = false;
+      endDrill();
       if (!mode) music?.stop();
     }
     const text = practiceText(certify.gradePractice(PLAYER, id, results));
-    if (sitSeconds >= CERTIFY.sitSeconds) endSit();
+    if (sitSeconds >= certify.sitSeconds(id)) endSit();
     if (seated && deckId === id) showNotice(text);
   }
 
@@ -690,7 +709,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       onLearn?.(deckId);
     }
     sitWords += 1;
-    if (sitWords >= CERTIFY.sitWords) {
+    if (sitWords >= certify.sitWords(deckId)) {
       endSit();
       return;
     }
@@ -937,6 +956,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     if (exams.running || !Recognition) return;
     const keys = speechKeys(PLAYER, deckId, dayOf(gameNow()));
     if (!keys.length || !pay('speak')) return;
+    startDrill('speak');
     mode = 'speak';
     timer.hidden = true;
     music?.stop();
@@ -1082,7 +1102,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     if (!seated || document.visibilityState !== 'visible') return;
     sitSeconds += 1;
     if (paid.size && !room && !relearning() && sitSeconds % 60 === 0) onSitMinute?.(deckId);
-    if (sitSeconds >= CERTIFY.sitSeconds && !practicing && mode !== 'read') endSit();
+    if (sitSeconds >= certify.sitSeconds(deckId) && !practicing && mode !== 'read') endSit();
   }, 1000);
 
   setInterval(() => {

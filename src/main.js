@@ -1289,6 +1289,11 @@ const study = createStudy({
   onLearn: (deck) => playerQuest('learn', deck),
   onSitMinute: (deck) => playerQuest('sit', deck),
   onRead: (room) => playerQuest('read', room),
+  onDrillIntellect(amount) {
+    purse.addIntellect(amount);
+    regen.intellect(amount, player.position);
+    uiSounds.correct();
+  },
   onSitOver() {
     const seat = player.seat;
     if (!seat?.study) return;

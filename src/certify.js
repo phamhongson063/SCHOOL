@@ -11,6 +11,7 @@ const SELF_KEY = selfKey('certify');
 
 const today = () => dayOf(gameNow());
 const ORDER_VERSION = 2;
+const DRILL_FEES = { review: 'reviewFee', speak: 'speakFee', practice: 'practiceFee' };
 const orders = new Map();
 
 function hashOf(text) {
@@ -432,6 +433,16 @@ export const certify = {
   totalQuestions,
   viewSeconds(deck) {
     return deck === RELEARN.id ? CERTIFY.relearnViewSeconds : CERTIFY.viewSeconds;
+  },
+  sitWords(deck) {
+    return deck === RELEARN.id ? Infinity : CERTIFY.sitWords;
+  },
+  sitSeconds(deck) {
+    return deck === RELEARN.id ? CERTIFY.relearnSitSeconds : CERTIFY.sitSeconds;
+  },
+  studyFee(deck, mode) {
+    if (DRILL_FEES[mode]) return CERTIFY[DRILL_FEES[mode]];
+    return deck === RELEARN.id ? CERTIFY.relearnFee : this.fee(deck, CERTIFY.learnFee);
   },
   batch(actor, deck) {
     const state = deckState(actor, deck);

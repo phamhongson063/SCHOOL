@@ -197,14 +197,16 @@ export const FOODS = {
 };
 
 export const CERTIFY = {
-  batch: 5,
+  batch: 6,
   remember: 1,
   viewSeconds: 5 * 60,
   learnFee: 1,
-  reviewFee: 1,
-  speakFee: 1,
-  practiceFee: 1,
+  reviewFee: 10,
+  speakFee: 10,
+  practiceFee: 10,
+  relearnFee: 15,
   sitSeconds: 15 * 60,
+  relearnSitSeconds: 25 * 60,
   sitWords: 2,
   seatRest: 5 * 60,
   internalFee: 4,
@@ -217,11 +219,13 @@ export const CERTIFY = {
   examIntellect: 20,
   starterIntellect: 20,
   examMinutes: 10,
+  drillMinutes: 10,
+  drillIntellect: 1,
   pass: 0.9,
   seconds: { n2: 30, sugu1: 60, kanjiN2: 40, kanjiN3: 40, grammarN2: 60 },
   feeScale: { grammarN2: 2 },
-  open: 5 * 60 + 30,
-  close: 23 * 60 + 30,
+  open: 5 * 60,
+  close: 23 * 60,
   dropChance: 0.05,
   forgetPer: 100,
   relearnTries: 5,
@@ -273,7 +277,7 @@ export const SPEAK = {
   },
 };
 
-export const MART = { open: 6 * 60, close: 22 * 60, house: 'd1', reserve: 80, chance: 0.15, stock: 2 };
+export const MART = { open: 0, close: 24 * 60, house: 'd1', reserve: 80, chance: 0.15, stock: 2 };
 
 export const SNACKS = {
   banhngot: { icon: '🥐', name: 'Bánh ngọt', price: 15, energy: 8 },
@@ -420,8 +424,8 @@ export const ARENA = {
   size: { day: 16, night: 8 },
   stages: 8,
   schedule: [
-    { weekdays: [1, 2, 3, 4, 5], hours: [1, 5, 9, 13, 15, 21] },
-    { weekdays: [6, 0], hours: [1, 5, 9, 15, 17, 19, 21] },
+    { weekdays: [1, 2, 3, 4, 5], hours: [5, 9, 13, 15, 21] },
+    { weekdays: [6, 0], hours: [5, 9, 15, 17, 19, 21] },
   ],
   lead: 30,
   opening: 0.25,
@@ -469,9 +473,9 @@ export const FIREWORKS = {
   fee: 5,
   slots: [
     { start: 12 * 60, signOpen: 11 * 60, weekdays: [6, 0] },
-    { start: 23 * 60, signOpen: 18 * 60 },
+    { start: 22 * 60 + 45, signOpen: 18 * 60 },
   ],
-  night: 23 * 60,
+  night: 22 * 60 + 45,
   dusk: 1.5,
   minutes: 15,
   gather: 5,
@@ -533,10 +537,10 @@ export const QUEST = {
     ],
   },
   kinds: {
-    learn: { icon: '📖', mind: 'study', deck: true, fee: 'learnFee', weight: 3, day: [2, 5], week: [3, 5] },
-    sit: { icon: '⏳', mind: 'study', deck: true, fee: 'learnFee', weight: 1, unit: 5, day: [10, 25], week: [15, 30] },
-    review: { icon: '🔁', mind: 'study', deck: true, fee: 'reviewFee', weight: 2, day: [1, 2], week: [2, 3] },
-    speak: { icon: '🎤', mind: 'study', deck: true, fee: 'speakFee', weight: 1, day: [1, 3], week: [3, 6] },
+    learn: { icon: '📖', mind: 'study', deck: true, mode: 'learn', weight: 3, day: [2, 5], week: [3, 5] },
+    sit: { icon: '⏳', mind: 'study', deck: true, mode: 'learn', weight: 1, unit: 5, day: [10, 25], week: [15, 30] },
+    review: { icon: '🔁', mind: 'study', deck: true, mode: 'review', weight: 2, day: [1, 2], week: [2, 3] },
+    speak: { icon: '🎤', mind: 'study', deck: true, mode: 'speak', weight: 1, day: [1, 3], week: [3, 6] },
     internal: { icon: '🏫', mind: 'study', deck: true, fee: 'internalFee', weight: 2, day: [1, 1], week: [1, 2] },
     exam: { icon: '🎓', mind: 'study', deck: true, fee: 'examFee', weight: 1, day: [1, 1], week: [1, 2] },
     read: { icon: '📃', mind: 'study', deck: true, reading: true, weight: 2, day: [1, 2], week: [2, 4] },
@@ -549,7 +553,7 @@ export const QUEST = {
 export const LANTERN = {
   fee: 3,
   signOpen: 6 * 60,
-  start: 19 * 60 + 30,
+  start: 20 * 60 + 30,
   end: 21 * 60 + 30,
   heraldLead: 10,
   remindEvery: 15,

@@ -109,7 +109,8 @@ export function stepOpen(id, step, scope, left, money) {
   const spec = QUEST.kinds[step.kind];
   if (!spec.deck) return true;
   if (!DECKS_FOR[step.kind].includes(step.deck)) return false;
-  if (!(money >= certify.fee(step.deck, spec.reading ? readingFee() : CERTIFY[spec.fee] ?? 0))) return false;
+  const fee = spec.reading ? certify.fee(step.deck, readingFee()) : spec.mode ? certify.studyFee(step.deck, spec.mode) : certify.fee(step.deck, CERTIFY[spec.fee] ?? 0);
+  if (!(money >= fee)) return false;
   return STEP_OPEN[scope][step.kind](id, step.deck, left);
 }
 

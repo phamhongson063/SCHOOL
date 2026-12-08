@@ -452,6 +452,7 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, deck, slots);
     if (!member.payReview(deck)) return AWAY.walk;
     member.drillWeak(deck, CERTIFY.sitSeconds);
+    member.drillOver(deck, 'review', CERTIFY.sitSeconds);
     quests.note(member.id, 'review', ctx.day, 1, deck);
     quests.note(member.id, 'sit', ctx.day, SIT, deck);
     memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;
@@ -466,9 +467,10 @@ export function createAwaySim({ town, contextAt }) {
 
   function speak(member, ctx, deck, slots) {
     takeSeat(member, deck, slots);
-    if (!member.payReview(deck, CERTIFY.speakFee)) return AWAY.walk;
+    if (!member.payReview(deck, 'speak')) return AWAY.walk;
     const run = planSpeech(member.id, deck, CERTIFY.sitSeconds, ctx.day);
     applySpeech(member.id, deck, run.done, run.seconds, ctx.day);
+    member.drillOver(deck, 'speak', run.seconds);
     const sit = run.seconds / 60;
     quests.note(member.id, 'sit', ctx.day, sit, deck);
     memoOf(member).studyAt = ctx.minutes + sit + COOLDOWN;
@@ -499,6 +501,7 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, deck, slots);
     if (!member.payReview(deck)) return AWAY.walk;
     member.drillCertified(deck, CERTIFY.sitSeconds);
+    member.drillOver(deck, 'review', CERTIFY.sitSeconds);
     quests.note(member.id, 'review', ctx.day, 1, deck);
     quests.note(member.id, 'sit', ctx.day, SIT, deck);
     memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;
@@ -508,16 +511,22 @@ export function createAwaySim({ town, contextAt }) {
   function study(member, ctx, deck, slots) {
     takeSeat(member, deck, slots);
     if (!member.payStudy(deck)) return AWAY.walk;
+    const sit = certify.sitSeconds(deck) / 60;
     let words = 0;
+    let spent = sit;
     const view = certify.viewSeconds(deck) / 60;
-    for (let at = view; at <= SIT && words < CERTIFY.sitWords; at += view) {
+    for (let at = view; at <= sit && words < certify.sitWords(deck); at += view) {
       const left = member.learnLeftOf(deck);
-      if (!left.length) break;
-      if (member.learnWord(deck, left)) words += 1;
+      if (!left.length) {
+        spent = at - view;
+        break;
+      }
+      if (member.learnWord(deck, left) && ++words >= certify.sitWords(deck)) spent = at;
     }
-    quests.note(member.id, 'sit', ctx.day, SIT, deck);
-    if (Math.random() >= member.diligence) memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;
-    return AWAY.walk + SIT;
+    member.drillOver(deck, 'learn', spent * 60);
+    quests.note(member.id, 'sit', ctx.day, sit, deck);
+    if (Math.random() >= member.diligence) memoOf(member).studyAt = ctx.minutes + sit + COOLDOWN;
+    return AWAY.walk + sit;
   }
 
   function blessingPlan(member, clock, end) {
@@ -621,7 +630,10 @@ export function createAwaySim({ town, contextAt }) {
     const training = trainingPlan(member, clock);
     if (training) options.push({ kind: 'study', questless: true, as: 'study', minutes: AWAY.walk + TRAINING.minutes, rate: member.trainingGain(need, training.room) / (AWAY.walk + TRAINING.minutes), run: () => train(member, clock, training) });
     const deck = studyDeck(member, ctx, slots);
-    if (deck) options.push({ kind: 'study', quest: 'learn', as: 'study', minutes: AWAY.walk + SIT, rate: member.studyGain(need, SIT, deck) / (AWAY.walk + SIT), run: () => study(member, ctx, deck, slots) });
+    if (deck) {
+      const sit = certify.sitSeconds(deck) / 60;
+      options.push({ kind: 'study', quest: 'learn', as: 'study', minutes: AWAY.walk + sit, rate: member.studyGain(need, sit, deck) / (AWAY.walk + sit), run: () => study(member, ctx, deck, slots) });
+    }
     const reviewing = reviewDeck(member, ctx, slots);
     if (reviewing) options.push({ kind: 'study', quest: 'review', as: 'study', minutes: AWAY.walk + SIT, rate: member.reviewGain(need, SIT, reviewing) / (AWAY.walk + SIT), run: () => review(member, ctx, reviewing, slots) });
     const speaking = speakDeck(member, ctx, slots);

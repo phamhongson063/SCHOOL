@@ -84,13 +84,13 @@ export class MindBehavior {
   }
 
   studyGain(need, sit, deck) {
-    return MIND.studyValue * this.diligence * sit - certify.fee(deck, CERTIFY.learnFee) * need;
+    return MIND.studyValue * this.diligence * sit - certify.studyFee(deck, 'learn') * need;
   }
 
   reviewGain(need, sit, deck) {
     const fresh = this.studiedToday() ? 0 : MIND.reviewValue * sit;
     const weak = certify.reviewCount(this.id, deck) * MIND.weakValue;
-    return (fresh + weak) * this.diligence - certify.fee(deck, CERTIFY.reviewFee) * need;
+    return (fresh + weak) * this.diligence - certify.studyFee(deck, 'review') * need;
   }
 
   readingGain(need, sit) {
@@ -101,7 +101,7 @@ export class MindBehavior {
   speakGain(need, sit, deck, day) {
     const weak = Math.min(certify.reviewCount(this.id, deck), SPEAK.dialogs) * MIND.weakValue;
     const dull = 1 - fluency.deckAverage(this.id, deck, day);
-    return (weak + MIND.speakValue * sit * dull) * this.diligence - certify.fee(deck, CERTIFY.speakFee) * need;
+    return (weak + MIND.speakValue * sit * dull) * this.diligence - certify.studyFee(deck, 'speak') * need;
   }
 
   prepDeckWanted(ctx = this.town.context) {
@@ -109,13 +109,13 @@ export class MindBehavior {
     if (!event || event.phase !== 'open' || !event.entrants.includes(this.id)) return null;
     const left = event.at - ctx.minutes;
     if (left > ARENA.prep.before || left < (CERTIFY.sitSeconds / 60) * 1.5) return null;
-    if (certify.certifiedCount(this.id, event.deck) < ARENA.prep.minCards || this.purse.money < certify.fee(event.deck, CERTIFY.reviewFee)) return null;
+    if (certify.certifiedCount(this.id, event.deck) < ARENA.prep.minCards || this.purse.money < certify.studyFee(event.deck, 'review')) return null;
     return event.deck;
   }
 
   prepGain(need, sit, deck, day) {
     const dull = 1 - fluency.deckAverage(this.id, deck, day);
-    return MIND.prepValue * sit * dull * this.diligence - certify.fee(deck, CERTIFY.reviewFee) * need;
+    return MIND.prepValue * sit * dull * this.diligence - certify.studyFee(deck, 'review') * need;
   }
 
   answerOdds() {
@@ -207,7 +207,7 @@ export class MindBehavior {
     const seat = this.studySeatFor(deck);
     const waiting = !seat && this.canWaitForSeat(deck);
     if (!seat && !waiting) return null;
-    const sit = CERTIFY.sitSeconds / 60;
+    const sit = certify.sitSeconds(deck) / 60;
     const target = seat ? seat.spot : this.town.seatWait.look(deck);
     const minutes = this.walkMinutes(target) + sit + (waiting ? SELF_STUDY.waitMax / 60 : 0);
     const gain = this.studyGain(need, sit, deck);
@@ -218,25 +218,25 @@ export class MindBehavior {
   reviewOption(ctx, need) {
     if (!this.seated || this.now < this.studyRestAt) return null;
     const deck = this.reviewDeckWanted(ctx);
-    return this.seatedStudy(deck, CERTIFY.reviewFee, (sit) => this.reviewGain(need, sit, deck), () => this.goPlainReview(deck), 'review');
+    return this.seatedStudy(deck, certify.studyFee(deck, 'review'), (sit) => this.reviewGain(need, sit, deck), () => this.goPlainReview(deck), 'review');
   }
 
   speakOption(ctx, need) {
     if (!this.seated || this.now < this.studyRestAt) return null;
     const deck = this.speakDeckWanted(ctx);
-    return this.seatedStudy(deck, CERTIFY.speakFee, (sit) => this.speakGain(need, sit, deck, ctx.day), () => this.goSpeak(deck), 'speak');
+    return this.seatedStudy(deck, certify.studyFee(deck, 'speak'), (sit) => this.speakGain(need, sit, deck, ctx.day), () => this.goSpeak(deck), 'speak');
   }
 
   readingOption(ctx, need) {
     if (!this.seated || this.now < this.studyRestAt) return null;
     const room = this.readingRoomWanted();
-    return this.seatedStudy(room, readingFee(), (sit) => this.readingGain(need, sit), () => this.goReading(room), 'read');
+    return this.seatedStudy(room, certify.fee(room, readingFee()), (sit) => this.readingGain(need, sit), () => this.goReading(room), 'read');
   }
 
   prepOption(ctx, need) {
     if (!this.seated || this.now < this.studyRestAt) return null;
     const deck = this.prepDeckWanted(ctx);
-    return this.seatedStudy(deck, CERTIFY.reviewFee, (sit) => this.prepGain(need, sit, deck, ctx.day), () => this.goPrep(deck), 'review');
+    return this.seatedStudy(deck, certify.studyFee(deck, 'review'), (sit) => this.prepGain(need, sit, deck, ctx.day), () => this.goPrep(deck), 'review');
   }
 
   seatedStudy(deck, fee, gainOf, go, quest) {
