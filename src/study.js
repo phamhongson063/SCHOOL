@@ -144,6 +144,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   const relearning = () => deckId === RELEARN.id;
   const learnLeftNow = () => (relearning() ? certify.relearnLeft(PLAYER) : certify.learnLeft(PLAYER, deckId));
+  const relearnDone = () => [...certify.relearnLearned(PLAYER), ...certify.relearnReady(PLAYER)];
 
   function relearnStatus() {
     const left = certify.relearnLeft(PLAYER).length;
@@ -167,9 +168,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     learnPick.hidden = false;
     const total = certify.relearnCount(PLAYER);
     const left = certify.relearnLeft(PLAYER).length;
-    learnName.textContent = RELEARN.label;
+    const learnedAll = left === 0 && relearnDone().length > 0;
+    learnName.textContent = learnedAll ? MODES.today.name : RELEARN.label;
     learnInfo.textContent = total ? `${total - left}/${total}` : '—';
-    learnPick.disabled = left === 0;
+    learnPick.disabled = left === 0 && !learnedAll;
   }
 
   function statusText() {
@@ -500,7 +502,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function beginLearn() {
     if (relearning()) {
-      if (!certify.relearnLeft(PLAYER).length) return;
+      if (!certify.relearnLeft(PLAYER).length) {
+        browse(relearnDone(), 'today');
+        return;
+      }
     } else if (certify.examTaken(PLAYER, deckId)) return;
     else if (!certify.learnLeft(PLAYER, deckId).length) {
       browse(learnedToday(), 'today');
