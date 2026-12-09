@@ -451,7 +451,7 @@ export const ARENA = {
   intellectPerWin: 1,
   champions: 30,
   rounds: { 4: 'Tứ kết', 2: 'Bán kết', 1: 'Chung kết' },
-  npc: { reserve: 10, eager: 0.15, rethink: 5, quicken: 1.5 },
+  npc: { reserve: 10, eager: 0.15, rethink: 5, quicken: 0.15 },
   prep: { before: 120, minCards: 5 },
 };
 
