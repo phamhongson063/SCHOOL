@@ -99,7 +99,7 @@ export const HUNTING = {
 
 export const HOUSE_PRICES = { small: 700000, medium: 1200000, large: 2000000 };
 
-export const SELF_STUDY = { cooldown: 20 * 60, waitPoll: 1.5, waitMax: 5 * 60 };
+export const SELF_STUDY = { cooldown: 20 * 60, waitPoll: 1.5, waitMax: 5 * 60, browseStay: [0.5, 1.5] };
 
 export const READING = { longText: 100, fee: 1, value: 3, blankSeconds: 60 };
 

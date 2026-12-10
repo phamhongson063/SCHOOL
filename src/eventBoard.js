@@ -1,9 +1,10 @@
-import { BLESSING, LOTO } from './config.js';
+import { BLESSING } from './config.js';
 import { clockText, dayOf, DAY_MINUTES } from './clock.js';
 import { arenaStarts } from './arenaSchedule.js';
 import { arenaWindow } from './arena.js';
 import { blessingSlots } from './economy.js';
 import { el } from './dialog.js';
+import { lotoEnd, lotoStart } from './lotoRules.js';
 
 const REFRESH_MS = 3000;
 const OTHER_PANELS = [
@@ -12,14 +13,31 @@ const OTHER_PANELS = [
   ['questPanel', 'questClose'],
 ];
 
-function eventCard(icon, name, note, spans) {
+function eventCard(icon, name, note, slots, nearest) {
   const card = el('div', 'event-card');
+  card.classList.toggle('next', slots.includes(nearest));
   const head = el('div', 'event-head');
   head.append(el('span', 'event-icon', icon), el('span', 'event-name', name), el('span', 'event-note', note));
   const times = el('div', 'event-times');
-  times.append(...spans.map((text) => el('span', 'event-time', text)));
+  times.append(
+    ...slots.map((slot) => {
+      const time = el('span', 'event-time', slot.text);
+      time.classList.toggle('next', slot === nearest);
+      return time;
+    }),
+  );
   card.append(head, times);
   return card;
+}
+
+const span = (from, to) => ({ from, to, text: `${clockText(from)}–${clockText(to)}` });
+
+function nearestSlot(slots, now) {
+  let best = null;
+  for (const slot of slots) {
+    if (slot.to > now && (!best || slot.from < best.from)) best = slot;
+  }
+  return best;
 }
 
 export function createEventBoard({ now }) {
@@ -32,24 +50,18 @@ export function createEventBoard({ now }) {
   const isOpen = () => !panel.hidden;
 
   function render() {
-    const day = dayOf(now());
-    const blessing = blessingSlots(day);
-    const arena = arenaStarts(day).map((start) => arenaWindow({ at: day * DAY_MINUTES + start }));
+    const time = now();
+    const day = dayOf(time);
+    const base = day * DAY_MINUTES;
+    const blessing = blessingSlots(day).map(({ start, end }) => span(base + start, base + end));
+    const arena = arenaStarts(day).map((start) => arenaWindow({ at: base + start })).map(({ from, to }) => span(from, to));
+    const loto = [{ from: lotoStart(day), to: lotoEnd(day), text: clockText(lotoStart(day)) }];
+    const nearest = nearestSlot([...blessing, ...arena, ...loto], time);
     const scroll = rows.scrollTop;
     rows.replaceChildren(
-      eventCard(
-        '✨',
-        'Chúc phúc',
-        `${blessing.length}/${BLESSING.windows.length} buổi`,
-        blessing.map(({ start, end }) => `${clockText(start)}–${clockText(end)}`),
-      ),
-      eventCard(
-        '🏆',
-        'Lôi đài',
-        `${arena.length} trận`,
-        arena.map(({ from, to }) => `${clockText(from)}–${clockText(to)}`),
-      ),
-      eventCard('🎴', 'Lô tô chữ', '', [clockText(LOTO.start)]),
+      eventCard('✨', 'Chúc phúc', `${blessing.length}/${BLESSING.windows.length} buổi`, blessing, nearest),
+      eventCard('🏆', 'Lôi đài', `${arena.length} trận`, arena, nearest),
+      eventCard('🎴', 'Lô tô chữ', '', loto, nearest),
     );
     rows.scrollTop = scroll;
   }

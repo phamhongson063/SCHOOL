@@ -19,6 +19,7 @@ import { applySpeech, planSpeech } from './speaking.js';
 import { lotoEnd, lotoGatherAt, lotoMinutes, lotoSignOpen } from './lotoRules.js';
 import { fireworksSignOpen, fireworksStayMinutes, fireworksWindow } from './fireworksSchedule.js';
 import { payTraining, trainingAnswers, trainingIntellect } from './training.js';
+import { browseSeconds } from './drillRules.js';
 import { advancePatrol, patrolEnergyRate } from './patrol.js';
 
 const SIT = CERTIFY.sitSeconds / 60;
@@ -514,6 +515,7 @@ export function createAwaySim({ town, contextAt }) {
     const sit = certify.sitSeconds(deck) / 60;
     let words = 0;
     let spent = sit;
+    let stay = sit;
     const view = certify.viewSeconds(deck) / 60;
     for (let at = view; at <= sit && words < certify.sitWords(deck); at += view) {
       const left = member.learnLeftOf(deck);
@@ -521,12 +523,12 @@ export function createAwaySim({ town, contextAt }) {
         spent = at - view;
         break;
       }
-      if (member.learnWord(deck, left) && ++words >= certify.sitWords(deck)) spent = at;
+      if (member.learnWord(deck, left) && ++words >= certify.sitWords(deck)) stay = at + browseSeconds((sit - at) * 60, member.diligence) / 60;
     }
-    member.drillOver(deck, 'learn', spent * 60);
-    quests.note(member.id, 'sit', ctx.day, sit, deck);
-    if (Math.random() >= member.diligence) memoOf(member).studyAt = ctx.minutes + sit + COOLDOWN;
-    return AWAY.walk + sit;
+    member.drillOver(deck, 'learn', Math.min(spent, stay) * 60);
+    quests.note(member.id, 'sit', ctx.day, stay, deck);
+    if (stay < sit || Math.random() >= member.diligence) memoOf(member).studyAt = ctx.minutes + stay + COOLDOWN;
+    return AWAY.walk + stay;
   }
 
   function blessingPlan(member, clock, end) {

@@ -424,7 +424,7 @@ export class Town {
       else if (member.heldRoom) entry.inn = { room: member.heldRoom.spot.id, night: member.heldRoom.night };
       if (member.studyRestAt > t) entry.studyRest = Math.round(member.studyRestAt - t);
       if (member.state === 'seated' && member.task === 'selfstudy' && member.seatRef?.study) {
-        entry.study = { seat: seats.indexOf(member.seatRef), left: Math.round(member.studyUntil - t), words: member.sitWords ?? 0, mark: Math.round(t - member.studyMark) };
+        entry.study = { seat: seats.indexOf(member.seatRef), left: Math.round(member.studyUntil - t), words: member.sitWords ?? 0, mark: Math.round(t - member.studyMark), ...(Number.isFinite(member.browseUntil) && { browse: Math.round(member.browseUntil - t) }) };
       } else if (member.present && member.roaming) {
         entry.at = placeOf(member.position, member.facing);
         const blessed = this.blessing?.standing(member.id, minutes);
@@ -459,7 +459,7 @@ export class Town {
     const study = entry.study;
     if (study && study.left > passed && !(ctx.night && member.needsSleep(ctx))) {
       const seat = this.studySeats.list[study.seat];
-      if (seat && member.resumeStudy(seat, { ...study, left: study.left - passed }, t)) return true;
+      if (seat && member.resumeStudy(seat, { ...study, left: study.left - passed, browse: study.browse - passed }, t)) return true;
     }
     const [x, z, facing] = Array.isArray(entry.at) ? entry.at : [];
     if (![x, z].every(Number.isFinite)) return false;

@@ -1230,6 +1230,16 @@ body.event-open #toolbar {
   font-variant-numeric: tabular-nums;
 }
 
+.event-card.next {
+  background: #5b3e26;
+}
+
+.event-time.next {
+  border-color: #2c5a2a;
+  background: #3f7a3a;
+  color: #fff;
+}
+
 @keyframes bag-open {
   from {
     opacity: 0;

@@ -13,7 +13,7 @@ import { NPC, classTeacherOf } from './npcIds.js';
 import { applySpeech, planSpeech } from './speaking.js';
 import { TRAINING_SPAN, payTraining, trainingEarned, trainingThink, trainingTriesLeft } from './training.js';
 import { realSeconds } from './clock.js';
-import { drillIntellect } from './drillRules.js';
+import { browseSeconds, drillIntellect } from './drillRules.js';
 
 const INTERNAL_SEAT_RETRY = 1;
 
@@ -480,9 +480,11 @@ export class SchoolBehavior {
     if (!deck) return false;
     const left = this.learnLeftOf(deck);
     if (!left.length) return true;
+    if (this.sitWords >= certify.sitWords(deck)) return false;
     if (t - this.studyMark < certify.viewSeconds(deck)) return false;
     this.studyMark = t;
     if (this.learnWord(deck, left)) this.sitWords += 1;
+    if (this.sitWords >= certify.sitWords(deck)) this.browseUntil = t + browseSeconds(this.studyUntil - t, this.diligence);
     return false;
   }
 
@@ -713,8 +715,8 @@ export class SchoolBehavior {
       return;
     }
     const done = this.learnTick(t);
-    const sitOver = t >= this.studyUntil || this.sitWords >= certify.sitWords(this.seatRef?.deck);
-    if (!sitOver && !this.breakSit(ctx) && !done) return;
+    const sitOver = t >= this.studyUntil;
+    if (!sitOver && t < this.browseUntil && !this.breakSit(ctx) && !done) return;
     const deck = this.seatRef?.deck;
     this.drillOver(deck, 'learn', Math.min(t, this.studyUntil) - this.studyUntil + certify.sitSeconds(deck));
     if (sitOver) {
@@ -763,6 +765,7 @@ export class SchoolBehavior {
       this.studyMark = this.now;
       this.sitCredit = this.now;
       this.sitWords = 0;
+      this.browseUntil = Infinity;
       if (this.speaking) {
         this.speechRun = planSpeech(this.id, this.seatRef.deck, CERTIFY.sitSeconds, this.town.context.day);
         this.studyUntil = this.now + this.speechRun.seconds;
@@ -814,7 +817,7 @@ export class SchoolBehavior {
     return true;
   }
 
-  resumeStudy(seat, { left, words, mark }, t) {
+  resumeStudy(seat, { left, words, mark, browse }, t) {
     if (!this.learnLeftOf(seat.deck).length || !this.town.studySeats.canTake(seat, this)) return false;
     this.cancel();
     this.town.studySeats.occupy(seat, this);
@@ -831,6 +834,7 @@ export class SchoolBehavior {
     this.studyMark = t - mark;
     this.sitCredit = t;
     this.sitWords = words;
+    this.browseUntil = Number.isFinite(browse) ? t + browse : Infinity;
     return true;
   }
 

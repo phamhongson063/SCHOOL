@@ -143,6 +143,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   }
 
   const relearning = () => deckId === RELEARN.id;
+  const sitFull = () => sitWords >= certify.sitWords(deckId);
   const learnLeftNow = () => (relearning() ? certify.relearnLeft(PLAYER) : certify.learnLeft(PLAYER, deckId));
   const relearnDone = () => [...certify.relearnLearned(PLAYER), ...certify.relearnReady(PLAYER)];
 
@@ -214,7 +215,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     const done = learning.filter((item) => item.count >= CERTIFY.remember).length;
     const certified = certify.certifiedCount(PLAYER, deckId);
     const examTaken = certify.examTaken(PLAYER, deckId);
-    const learnedAll = learning.length > 0 && !examTaken && !certify.learnLeft(PLAYER, deckId).length;
+    const learnedAll = learning.length > 0 && !examTaken && (sitFull() || !certify.learnLeft(PLAYER, deckId).length);
     status.textContent = statusText();
     learnName.textContent = MODES[learnedAll ? 'today' : 'learn'].name;
     learnInfo.textContent = learning.length ? `${done}/${learning.length}` : '—';
@@ -497,7 +498,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   const learnedToday = () =>
     certify
       .batch(PLAYER, deckId)
-      .filter((item) => !item.ready)
+      .filter((item) => !item.ready && item.count >= CERTIFY.remember)
       .map((item) => item.key);
 
   function beginLearn() {
@@ -507,7 +508,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
         return;
       }
     } else if (certify.examTaken(PLAYER, deckId)) return;
-    else if (!certify.learnLeft(PLAYER, deckId).length) {
+    else if (sitFull() || !certify.learnLeft(PLAYER, deckId).length) {
       browse(learnedToday(), 'today');
       return;
     }
@@ -714,8 +715,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       onLearn?.(deckId);
     }
     sitWords += 1;
-    if (sitWords >= certify.sitWords(deckId)) {
-      endSit();
+    if (sitFull()) {
+      browse(learnedToday(), 'today');
       return;
     }
     nextLearn();

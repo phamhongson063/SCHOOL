@@ -1,8 +1,11 @@
-import { CERTIFY } from './config.js';
+import { CERTIFY, SELF_STUDY } from './config.js';
 import { RELEARN } from './studyDecks.js';
+import { between } from './random.js';
 
 const DRILL_MODES = new Set(['review', 'speak', 'practice']);
 
 const drillCounts = (deck, mode) => DRILL_MODES.has(mode) || (deck === RELEARN.id && mode === 'learn');
+
+export const browseSeconds = (left, diligence, rand = Math.random) => Math.max(0, left) * Math.min(1, diligence * between(...SELF_STUDY.browseStay, rand));
 
 export const drillIntellect = (deck, mode, seconds) => (drillCounts(deck, mode) && seconds >= CERTIFY.drillMinutes * 60 ? CERTIFY.drillIntellect : 0);
