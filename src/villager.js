@@ -227,6 +227,7 @@ export class Villager {
     if (this.lotoSeatWanted(ctx)) return this.goLotoSeat();
     if (this.fireworksSeatWanted(ctx)) return this.goFireworksSeat();
     const nightPlan = ctx.night ? this.plan(ctx) : null;
+    if (ctx.night && !nightPlan && this.fireworksWaitWanted(ctx)) return this.goFireworksSeat();
     if (ctx.night && (this.needsSleep(ctx) || !nightPlan)) return this.wantsVendor() ? this.goVendor() : this.goHome();
     if (this.wantsInn()) return this.goInn();
     if (this.wantsVendor()) return this.goVendor();

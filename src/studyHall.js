@@ -14,14 +14,14 @@ import { STONE, STONE_DARK } from './palette.js';
 
 export const HALL_SIZE = { width: 10, depth: 12, door: 3.2, doorHeight: 3.2, height: 4.2 };
 export const STUDY_HALLS = [
-  { deck: 'n2', name: 'Từ vựng N2', x: 42, front: 43, turn: 0, sign: ['Từ Vựng N2'], plain: ['N2'] },
-  { deck: 'sugu1', name: 'Lớp Sugu 1', x: -163.4, front: 43, turn: 0, sign: ['すぐに使える①'], plain: ['すぐに使える①'] },
-  { deck: 'kanjiN2', name: 'Kanji N2', x: 54, front: -2, turn: Math.PI, sign: ['漢字 N2'], plain: ['漢字', 'N2'] },
-  { deck: 'kanjiN3', name: 'Kanji N3', x: -45, front: -2, turn: Math.PI, sign: ['漢字 N3'], plain: ['漢字', 'N3'] },
-  { deck: 'grammarN2', name: '文法 N2', x: 96, front: -2, turn: Math.PI, sign: ['文法 N2'], plain: ['文法', 'N2'], garden: true },
-  { deck: 'dokkaiN2', name: '読解', x: 114, front: -2, turn: Math.PI, sign: ['読解'], plain: ['読解'] },
-  { deck: RELEARN.id, name: 'Phòng học lại', x: 132, front: -2, turn: Math.PI, sign: ['復習'], plain: ['復習'] },
-  { deck: 'goiN3', name: 'Từ vựng N3', x: 150, front: -2, turn: Math.PI, sign: ['語彙 N3'], plain: ['語彙', 'N3'] },
+  { deck: 'n2', name: 'Từ vựng N2', x: 112, front: -2, turn: Math.PI, sign: ['Từ Vựng N2'], plain: ['N2'] },
+  { deck: 'sugu1', name: 'Lớp Sugu 1', x: 46, front: -2, turn: Math.PI, sign: ['すぐに使える①'], plain: ['すぐに使える①'] },
+  { deck: 'kanjiN2', name: 'Kanji N2', x: 134, front: -2, turn: Math.PI, sign: ['漢字 N2'], plain: ['漢字', 'N2'] },
+  { deck: 'kanjiN3', name: 'Kanji N3', x: 68, front: -2, turn: Math.PI, sign: ['漢字 N3'], plain: ['漢字', 'N3'] },
+  { deck: 'grammarN2', name: '文法 N2', x: 156, front: -2, turn: Math.PI, sign: ['文法 N2'], plain: ['文法', 'N2'], garden: true },
+  { deck: 'dokkaiN2', name: '読解', x: 178, front: -2, turn: Math.PI, sign: ['読解'], plain: ['読解'] },
+  { deck: RELEARN.id, name: 'Phòng học lại', x: -45, front: -2, turn: Math.PI, sign: ['復習'], plain: ['復習'] },
+  { deck: 'goiN3', name: 'Từ vựng N3', x: 90, front: -2, turn: Math.PI, sign: ['語彙 N3'], plain: ['語彙', 'N3'] },
 ].filter((hall) => DECKS[hall.deck] || READINGS[hall.deck] || hall.deck === RELEARN.id);
 
 const classOf = (hall) => DECKS[hall.deck] ?? READINGS[hall.deck] ?? RELEARN;
@@ -130,6 +130,21 @@ export function hallBounds(hall) {
   const s = hall.turn ? -1 : 1;
   const far = hall.front + s * depth;
   return { x0: hall.x - width / 2, x1: hall.x + width / 2, z0: Math.min(hall.front, far), z1: Math.max(hall.front, far), out: -s };
+}
+
+const LABEL_MARGIN = 1.5;
+
+export function hallLabelSpots() {
+  const rows = new Map();
+  for (const hall of STUDY_HALLS) rows.set(hall.front, [...(rows.get(hall.front) ?? []), hall]);
+  const back = new Set([...rows.values()].flatMap((row) => row.sort((a, b) => a.x - b.x).filter((_, i) => i % 2 === 1)));
+  return new Map(
+    STUDY_HALLS.map((hall) => {
+      const { out } = hallBounds(hall);
+      const z = back.has(hall) ? hall.front - out * (HALL_SIZE.depth + LABEL_MARGIN) : hall.front + out * LABEL_MARGIN;
+      return [hall.deck, { x: hall.x, z }];
+    }),
+  );
 }
 
 function roofBox() {

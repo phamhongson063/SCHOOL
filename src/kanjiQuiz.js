@@ -21,6 +21,39 @@ const CLOZE_ANSWERS = DECK_IDS.filter((id) => DECKS[id].quiz === 'phrase')
   .map((card) => card.cloze.answer);
 const DECK_MEANINGS = Object.fromEntries(Object.entries(DECKS).map(([id, deck]) => [id, [...new Set(deck.cards.map((card) => card.meaning))]]));
 const KANJI_KINDS = ['pick', 'read', 'meaning'];
+const WORD_MIN_PX = 30;
+const LONG_WORD = 5;
+const PARTICLES = new Set('をにがでのへと');
+const SOLID_CHAR = /[㐀-鿿々〆ァ-ヺー]/;
+
+function wordChunks(word) {
+  const chunks = [];
+  let from = 0;
+  for (let i = 1; i < word.length - 1; i++) {
+    if (!PARTICLES.has(word[i]) || !SOLID_CHAR.test(word[i - 1])) continue;
+    chunks.push(word.slice(from, i + 1));
+    from = i + 1;
+  }
+  chunks.push(word.slice(from));
+  return chunks.map((chunk) => {
+    const span = document.createElement('span');
+    span.className = 'kanji-chunk';
+    span.textContent = chunk;
+    return span;
+  });
+}
+
+function fitWord(node) {
+  node.style.fontSize = '';
+  node.classList.add('measure');
+  const room = node.clientWidth;
+  const need = node.scrollWidth;
+  if (room > 0 && need > room) {
+    const size = parseFloat(getComputedStyle(node).fontSize);
+    node.style.fontSize = `${Math.max(WORD_MIN_PX, Math.floor((size * room) / need))}px`;
+  }
+  node.classList.remove('measure');
+}
 
 const textWidth = (text) => [...plain(text)].reduce((sum, char) => sum + (WIDE_CHAR.test(char) ? 2 : 1), 0);
 const fitsPairs = (values) => values.length === PAIR_COUNT && values.every((value) => textWidth(value) <= PAIR_WIDTH);
@@ -322,7 +355,8 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
 
   function showPrompt(ui, entry, asked) {
     if (ui === views.kanji) {
-      ui.text.textContent = entry.word;
+      ui.text.classList.toggle('long', [...entry.word].length >= LONG_WORD);
+      ui.text.replaceChildren(...wordChunks(entry.word));
       return [];
     }
     if (asked.kind === 'pick' || asked.kind === 'read' || asked.kind === 'sense') {
@@ -416,6 +450,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
           if (left <= 0) settle(false, null);
         }, 100);
         if (!ui.dialog.open) ui.dialog.showModal();
+        if (ui === views.kanji) fitWord(ui.text);
         ui.dialog.focus({ preventScroll: true });
         showVoice(ui, pending.audio);
       });

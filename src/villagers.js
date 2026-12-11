@@ -564,7 +564,7 @@ export class Town {
         member.seatLoto();
         continue;
       }
-      if (member.fireworksSeatWanted(ctx)) {
+      if (member.fireworksSeatWanted(ctx) || member.fireworksWaitWanted(ctx)) {
         member.seatFireworks();
         continue;
       }

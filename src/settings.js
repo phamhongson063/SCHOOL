@@ -51,6 +51,8 @@ const BACKUP_LABELS = {
   restore: 'Trước khi khôi phục',
 };
 
+const RESTORE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5" /><path d="M3.5 3.5v5h5" /><path d="M12 7.5V12l3 2" /></svg>';
+
 const pad = (n) => String(n).padStart(2, '0');
 
 function whenText(at) {
@@ -73,6 +75,14 @@ function createBackups(onRestore) {
     return node;
   }
 
+  function restoreIcon(onClick) {
+    const node = button('', 'backup-restore', onClick);
+    node.title = 'Khôi phục';
+    node.setAttribute('aria-label', 'Khôi phục');
+    node.innerHTML = RESTORE_ICON;
+    return node;
+  }
+
   function row(entry) {
     const item = document.createElement('li');
     item.className = 'backup-row';
@@ -88,7 +98,7 @@ function createBackups(onRestore) {
     const actions = document.createElement('div');
     actions.className = 'backup-actions';
     const ask = () => actions.replaceChildren(button('Huỷ', 'sched-ghost', idle), button('Khôi phục', 'sched-primary', restore));
-    const idle = () => actions.replaceChildren(button('Khôi phục', 'sched-ghost', ask));
+    const idle = () => actions.replaceChildren(restoreIcon(ask));
     function restore() {
       if (busy) return;
       busy = true;

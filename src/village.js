@@ -47,7 +47,7 @@ const LODGE_SPOTS = [
 
 const MARKET = { side: 'north', x: 54.5, seed: 7 };
 const CHIEF_HOUSE = { side: 'south', x: 55.5, seed: 5 };
-const EATERY_SPOT = { side: 'north', x: 41, seed: 9 };
+const EATERY_SPOT = { side: 'north', x: 26.6, seed: 9 };
 const FISH_SHOP_SPOT = { x: 51, z: 61.5, seed: 21 };
 const FISH_ZONE_Z1 = 66;
 

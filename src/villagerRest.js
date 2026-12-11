@@ -389,7 +389,7 @@ export class RestBehavior {
 
   wantsSleep(ctx) {
     if (!ctx.night) return false;
-    return this.needsSleep(ctx) || !this.plan(ctx);
+    return this.needsSleep(ctx) || (!this.plan(ctx) && !this.fireworksWaitWanted(ctx));
   }
 
   heldSpot() {

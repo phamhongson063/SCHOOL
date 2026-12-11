@@ -211,6 +211,7 @@ function vocabCards(groups, units, prefix, deck) {
         key: `${prefix}:${group.no}:${i + 1}`,
         deck,
         group: group.no,
+        groupTitle: typeof group.title === 'string' ? group.title : '',
         word: entry.word,
         reading: kanji ? entry.reading : '',
         hanViet: entry.hanViet ?? '',

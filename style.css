@@ -600,7 +600,8 @@ body {
 body.bag-open #toolbar,
 body.mail-open #toolbar,
 body.quest-open #toolbar,
-body.event-open #toolbar {
+body.event-open #toolbar,
+body.dex-open #toolbar {
   z-index: var(--z-over);
 }
 
@@ -1168,6 +1169,270 @@ body.event-open #toolbar {
 
 .event-panel {
   width: min(360px, calc(100vw - 32px));
+}
+
+.dex-panel {
+  width: min(380px, calc(100vw - 32px));
+  height: calc(100dvh - 82px);
+}
+
+.dex-decks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+
+.dex-deck {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1.5px solid rgba(20, 12, 6, 0.7);
+  border-radius: 999px;
+  background: rgba(20, 13, 8, 0.55);
+  color: #cbbf9f;
+  font: 700 13px/1.2 var(--font-ui);
+  cursor: pointer;
+}
+
+.dex-deck[aria-selected="true"] {
+  border-color: #8a5a34;
+  background: var(--wood);
+  color: var(--cream);
+}
+
+.dex-deck-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.dex-well {
+  flex: 1;
+  border-color: var(--wood);
+  border-radius: 9px;
+}
+
+.dex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dex-section {
+  flex: none;
+  border: 1.5px solid #7a5230;
+  border-radius: 7px;
+  background: #4a3220;
+}
+
+.dex-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 5px;
+  column-gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: var(--cream);
+  font: 700 14px/1.3 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.dex-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dex-count {
+  color: #cbbf9f;
+  font: 700 12.5px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.dex-bar {
+  grid-column: 1 / -1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(20, 13, 8, 0.6);
+}
+
+.dex-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #3f7a3a;
+}
+
+.dex-section.full .dex-fill {
+  background: var(--amber);
+}
+
+.dex-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 8px 8px;
+}
+
+.dex-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 54px;
+  padding: 3px;
+  border: 1.5px solid rgba(20, 12, 6, 0.7);
+  border-radius: 6px;
+  background: rgba(20, 13, 8, 0.55);
+  color: var(--cream);
+  cursor: pointer;
+}
+
+.dex-no {
+  color: #9c8d6c;
+  font: 700 10px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.dex-word {
+  max-width: 100%;
+  overflow: hidden;
+  font: 700 14px/1.2 "BIZ UDPGothic", system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dex-cell.owned {
+  border-color: #8a5a34;
+  background: #6b4425;
+}
+
+.dex-cell.lost {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.dex-cell.learning {
+  border-color: #3f7a3a;
+}
+
+.dex-cell.unseen {
+  cursor: default;
+}
+
+.dex-cell.unseen .dex-word {
+  color: #6f6150;
+}
+
+.dex-cell.picked {
+  border-color: #b5835a;
+  background: #8a5a34;
+}
+
+.dex-detail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 42%;
+  margin-top: 8px;
+  padding: 8px 10px 10px;
+  overflow-y: auto;
+  border: 1.5px solid #8a5a34;
+  border-radius: 9px;
+  background: #4a3220;
+}
+
+.dex-detail[hidden] {
+  display: none;
+}
+
+.dex-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dex-detail-no {
+  color: #cbbf9f;
+  font: 700 12px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.dex-state {
+  flex: 1;
+  color: #cbbf9f;
+  font: 700 12px/1.2 var(--font-ui);
+}
+
+.dex-detail-x {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #cbbf9f;
+  font: 700 22px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.dex-detail-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.dex-detail-word {
+  color: var(--cream);
+  font: 700 26px/1.25 "BIZ UDPGothic", system-ui, sans-serif;
+}
+
+.dex-detail-reading {
+  color: #e6d6b2;
+  font: 16px/1.3 "BIZ UDPGothic", system-ui, sans-serif;
+}
+
+.dex-detail-han {
+  margin: 0;
+  color: #cbbf9f;
+  font: 700 12px/1.3 var(--font-ui);
+  letter-spacing: 0.04em;
+}
+
+.dex-detail-meaning {
+  margin: 0;
+  color: var(--cream);
+  font: 700 15px/1.35 var(--font-ui);
+}
+
+.dex-detail-ja {
+  margin: 4px 0 0;
+  color: var(--cream);
+  font: 15px/1.9 "BIZ UDPGothic", system-ui, sans-serif;
+}
+
+.dex-detail-ja mark {
+  background: transparent;
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.dex-detail-vi {
+  margin: 0;
+  color: #cbbf9f;
+  font: 13px/1.35 var(--font-ui);
 }
 
 .event-panel .bag-well {
@@ -2092,6 +2357,33 @@ button.sched-status {
   cursor: pointer;
 }
 
+.backup-actions .backup-restore {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--wood);
+}
+
+.backup-restore svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .backup-actions .backup-restore:hover {
+    color: var(--bark);
+  }
+}
+
 .backup-actions button:disabled {
   opacity: 0.5;
   cursor: default;
@@ -2127,6 +2419,19 @@ dialog.paper.kanji {
   font: 700 clamp(44px, 12vw, 64px)/1.2 "BIZ UDPGothic", system-ui, sans-serif;
   letter-spacing: 0.08em;
   text-align: center;
+}
+
+.kanji-word.long {
+  letter-spacing: 0.02em;
+}
+
+.kanji-word.measure {
+  white-space: nowrap;
+}
+
+.kanji-chunk {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .kanji-options {
@@ -2668,7 +2973,7 @@ dialog.loto-sheet {
 .loto-chip {
   position: fixed;
   right: var(--hud-edge);
-  bottom: calc(var(--pill-gap) + var(--safe-bottom));
+  bottom: calc(var(--safe-bottom) + var(--pill-gap) + var(--bar-height) + 8px);
   z-index: var(--z-float);
   display: flex;
   align-items: center;

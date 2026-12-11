@@ -91,7 +91,7 @@ import { createPlayerFishing } from './fishing.js';
 import { createVitals } from './vitals.js';
 import { createBatteryBadge } from './batteryBadge.js';
 import { paintPortrait } from './portrait.js';
-import { buildStudyHall, createStudyHall, hallBounds, HALL_SIZE, STUDY_HALLS } from './studyHall.js';
+import { buildStudyHall, createStudyHall, hallBounds, hallLabelSpots, STUDY_HALLS } from './studyHall.js';
 import { createWorldMap } from './worldMap.js';
 import { createMapCapture, restoreMap, showMap } from './mapPhoto.js';
 import { VERSION } from './version.js';
@@ -110,6 +110,7 @@ import { createBankUI } from './bankDialog.js';
 import { createHallUI, hallMenu } from './hallDesk.js';
 import { createQuestBoard } from './questBoard.js';
 import { createEventBoard } from './eventBoard.js';
+import { createDex } from './dexBoard.js';
 import { createToolbarToggle } from './toolbarToggle.js';
 import { createRanking } from './ranking.js';
 import { createStandingsBoard } from './lanternBoard.js';
@@ -415,6 +416,7 @@ quests.onChange((id) => {
   if (id === PLAYER) questBoard.refresh();
 });
 createEventBoard({ now: gameNow });
+createDex();
 const toolbar = createToolbarToggle();
 function playerQuestAct(quest, action) {
   const day = dayOf(gameNow());
@@ -1996,15 +1998,12 @@ const worldMap = createWorldMap({
 const HOME_NAME = 'Nhà của bạn';
 const midRiver = BANK_POINTS[Math.floor(BANK_POINTS.length / 2)] ?? null;
 let homeLabel = null;
+const HALL_LABELS = hallLabelSpots();
 for (const [name, at, stand] of [
   ['Trường khảo thí', { x: CX, z: (HOUSE.front + HOUSE.back) / 2 }, TEACHER_STAND],
-  ...STUDY_HALLS.map((hall) => {
-    const { out } = hallBounds(hall);
-    return [hall.name, { x: hall.x, z: hall.front - (out * HALL_SIZE.depth) / 2 }, HALL_PLACES.get(hall.deck).point];
-  }),
+  ...STUDY_HALLS.map((hall) => [hall.name, HALL_LABELS.get(hall.deck), HALL_PLACES.get(hall.deck).point]),
   [HOME_NAME, null],
   ['Tượng thần', blessing.statueAt, blessing.official.stand],
-  ['Siêu thị', quarter.martStand],
   ['Quán ăn', village.places.eatery],
   ['Tiệm buôn', village.places.shop],
   ['Hàng cá', village.places.fish],

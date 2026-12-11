@@ -34,11 +34,18 @@ export class FireworksBehavior {
     });
   }
 
-  fireworksSeatWanted(ctx = this.town.context) {
+  fireworksAhead(ctx = this.town.context) {
     const fireworks = this.town.fireworks;
     if (!fireworks || !this.town.fireworksField || this.fireworksGaveUp === ctx.day || !fireworks.joined(this.id, ctx.minutes) || fireworks.result(ctx.minutes)) return false;
-    const window = fireworksWindow(ctx.minutes);
-    return !!window && ctx.minutes >= window.gather && !this.needsSleep(ctx);
+    return !!fireworksWindow(ctx.minutes) && !this.needsSleep(ctx);
+  }
+
+  fireworksSeatWanted(ctx = this.town.context) {
+    return this.fireworksAhead(ctx) && ctx.minutes >= fireworksWindow(ctx.minutes).gather;
+  }
+
+  fireworksWaitWanted(ctx = this.town.context) {
+    return ctx.night && this.fireworksAhead(ctx);
   }
 
   fireworksBusy(ctx, minutes) {
@@ -70,7 +77,7 @@ export class FireworksBehavior {
   stayFireworks() {
     const field = this.town.fireworksField;
     const ctx = this.town.context;
-    if (!field || !this.fireworksSeatWanted(ctx)) {
+    if (!field || !(this.fireworksSeatWanted(ctx) || this.fireworksWaitWanted(ctx))) {
       this.endFireworks();
       return;
     }

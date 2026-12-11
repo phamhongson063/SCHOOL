@@ -149,6 +149,16 @@
         <path d="M9.5 6.5C6 8.5 4 12 4 15.5 4 19 7.5 21 12 21s8-2 8-5.5c0-3.5-2-7-5.5-9" />
       </svg>
     </button>
+    <button id="dexBtn" class="icon-btn" type="button" title="Sổ chứng chỉ" aria-label="Sổ chứng chỉ" aria-expanded="false" aria-controls="dexPanel">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4.5" y="3" width="15" height="18" rx="2" />
+        <path d="M8 3v18" />
+        <rect x="10.5" y="7" width="3" height="3" rx="0.6" />
+        <rect x="14.5" y="7" width="3" height="3" rx="0.6" />
+        <rect x="10.5" y="12" width="3" height="3" rx="0.6" />
+        <rect x="14.5" y="12" width="3" height="3" rx="0.6" />
+      </svg>
+    </button>
     <button id="modeBtn" class="icon-btn" type="button" title="Bản đồ" aria-label="Bản đồ" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z" />
@@ -224,6 +234,18 @@
     <div class="bag-well">
       <div id="questList" class="quest-list" role="tabpanel"></div>
     </div>
+  </section>
+  <div id="dexVeil" class="bag-veil" hidden></div>
+  <section id="dexPanel" class="bag-panel dex-panel" role="dialog" aria-modal="true" aria-labelledby="dexTitle" hidden>
+    <header class="bag-head">
+      <h2 id="dexTitle">Sổ chứng chỉ<span id="dexTotal" class="bag-category"></span></h2>
+      <button id="dexClose" class="sched-x bag-close" type="button" aria-label="Đóng">×</button>
+    </header>
+    <div id="dexDecks" class="dex-decks" role="tablist" aria-label="Bộ học"></div>
+    <div class="bag-well dex-well">
+      <div id="dexList" class="dex-list" role="tabpanel"></div>
+    </div>
+    <div id="dexDetail" class="dex-detail" hidden></div>
   </section>
   <div id="eventVeil" class="bag-veil" hidden></div>
   <section id="eventPanel" class="bag-panel event-panel" role="dialog" aria-modal="true" aria-labelledby="eventTitle" hidden>

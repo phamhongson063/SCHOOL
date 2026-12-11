@@ -15,8 +15,8 @@ const BOUNDS = { x0: -38, z0: 19, x1: 37, z1: 66 };
 const HOUSES = [
   { id: 'c1', side: 'north', x: -26, width: 5.5, depth: 8, stories: 2, seed: 211, home: 9, size: 'medium' },
   { id: 'c2', side: 'north', x: -32, width: 5.5, depth: 8, stories: 1, seed: 223, home: 10, size: 'small' },
-  { id: 'd1', side: 'north', x: 26.5, width: 5.5, depth: 8, stories: 1, seed: 239 },
-  { id: 'd2', side: 'north', x: 32.5, width: 5.5, depth: 7, stories: 2, seed: 251, home: 11, size: 'medium' },
+  { id: 'd1', side: 'north', x: 41, width: 5.5, depth: 8, stories: 1, seed: 239 },
+  { id: 'd2', side: 'north', x: 33, width: 5.5, depth: 7, stories: 2, seed: 251, home: 11, size: 'medium' },
   { id: 'a2', side: 'south', x: -18.5, width: 5.5, depth: 8, stories: 1, seed: 263, home: 12, size: 'small' },
   { id: 'b1', side: 'south', x: 19.5, width: 5.5, depth: 8, stories: 2, seed: 271, home: 13, size: 'medium' },
   { id: 'b2', side: 'south', x: 25.5, width: 6, depth: 9, stories: 1, seed: 283, home: 14, size: 'medium' },

@@ -489,6 +489,10 @@ export const certify = {
   certifiedDays(actor, deck) {
     return Object.entries(knownDeck(actor, deck)?.certified ?? {});
   },
+  cardStatus(actor, deck) {
+    const state = knownDeck(actor, deck);
+    return { certified: state?.certified ?? {}, lost: state?.lost ?? {}, batch: state?.batch ?? [] };
+  },
   certifiedCount(actor, deck) {
     return memo(actor, `count:${deck}`, () => Object.keys(deckState(actor, deck).certified).length);
   },

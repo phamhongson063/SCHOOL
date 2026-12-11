@@ -12,7 +12,7 @@ const REFRESH_MS = 3000;
 
 const STEP_TEXT = {
   learn: (step) => [`Học ${step.goal} ${DECKS[step.deck]?.unit ?? 'từ'} mới ở `, step.deck],
-  sit: (step) => [`Luyện tập ${step.goal} phút ở `, step.deck],
+  sit: (step) => [`Ngồi bàn học ${step.goal} phút ở `, step.deck],
   review: (step) => [`Ôn chứng chỉ ${step.goal} lượt ở `, step.deck],
   speak: (step) => [`Luyện nói ${step.goal} hội thoại ở `, step.deck],
   internal: (step) => [step.goal > 1 ? `Đậu thi nội bộ ${step.goal} lần ở ` : 'Đậu thi nội bộ ở ', step.deck],
