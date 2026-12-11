@@ -222,7 +222,7 @@ export const CERTIFY = {
   drillMinutes: 10,
   drillIntellect: 1,
   pass: 0.9,
-  seconds: { n2: 30, sugu1: 60, kanjiN2: 40, kanjiN3: 40, grammarN2: 60 },
+  seconds: { n2: 30, sugu1: 60, kanjiN2: 40, kanjiN3: 40, grammarN2: 60, goiN3: 40 },
   feeScale: { grammarN2: 2 },
   open: 5 * 60,
   close: 23 * 60,

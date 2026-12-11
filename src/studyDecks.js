@@ -197,6 +197,42 @@ function grammarCards(points, units, prefix, deck) {
   );
 }
 
+function vocabCards(groups, units, prefix, deck) {
+  if (!Array.isArray(groups)) return [];
+  const practice = practiceByGroup(units, deck);
+  const byPlace = new Map();
+  const links = [];
+  const cards = groups.flatMap((group) => {
+    const words = Array.isArray(group?.words) ? group.words : [];
+    return words.map((entry, i) => {
+      const kanji = KANJI.test(entry.word) && typeof entry.reading === 'string';
+      const marked = kanji ? rubyOf(entry.word, entry.reading) : entry.word;
+      const card = {
+        key: `${prefix}:${group.no}:${i + 1}`,
+        deck,
+        group: group.no,
+        word: entry.word,
+        reading: kanji ? entry.reading : '',
+        hanViet: entry.hanViet ?? '',
+        meaning: entry.meaning,
+        distractors: kanji && Array.isArray(entry.wrong) ? entry.wrong : [],
+        note: entry.note ?? '',
+        examples: typeof entry.example === 'string' ? [{ title: '', lines: [['', entry.example.replace(`[${entry.word}]`, `[${marked}]`), entry.vi ?? '']] }] : [],
+        siblingMeanings: [],
+        kanjiChoices: [],
+        practice: practice.get(group.no) ?? [],
+      };
+      byPlace.set(`${group.no}/${i + 1}`, card);
+      links.push([card, group.no, Array.isArray(entry.near) ? entry.near : []]);
+      return card;
+    });
+  });
+  for (const [card, no, near] of links) {
+    card.siblingMeanings = near.map((place) => byPlace.get(typeof place === 'number' ? `${no}/${place}` : place)?.meaning).filter(Boolean);
+  }
+  return cards;
+}
+
 const VAULT_DECKS = {
   grammarN2: {
     title: '文法 N2',
@@ -210,6 +246,16 @@ const VAULT_DECKS = {
     reading: { id: 'dokkaiN2', title: '読解', label: '読解', teacher: 'Haruka' },
     passages: () => readingPassages(vaultItem('grammarN2Units'), 'grammarN2', 'rn2'),
     cards: (points) => grammarCards(points, vaultItem('grammarN2Units'), 'gn2', 'grammarN2'),
+  },
+  goiN3: {
+    title: '語彙 N3',
+    label: 'Từ vựng N3',
+    teacher: 'Yui',
+    level: '語彙 N3',
+    unit: 'từ',
+    quiz: 'vocab',
+    choices: 4,
+    cards: (groups) => vocabCards(groups, vaultItem('goiN3Units'), 'gv3', 'goiN3'),
   },
 };
 

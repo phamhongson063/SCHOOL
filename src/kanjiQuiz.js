@@ -172,6 +172,8 @@ function question(entry, kind, choices, extra) {
   if (style === 'kanji') return kanjiQuestion(entry);
   if (style === 'grammar') return grammarQuestion(entry, kind, choices, extra);
   if (style === 'vocab') {
+    const practice = extra?.practice ?? [];
+    if (kind !== 'meaning' && practice.length && Math.random() < 0.5) return practiceQuestion(practice[Math.floor(Math.random() * practice.length)], (choices || PHRASE_QUIZ.choices) - 1);
     if (kind !== 'meaning' && entry.kanjiChoices.length && entry.examples.length) return kanjiPick(entry);
     if (kind === 'meaning' || !entry.distractors.length) return meaningQuestion(entry, entry.siblingMeanings, choices ? choices - 1 : 3);
     const others = shuffle([...entry.distractors]);
@@ -374,7 +376,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
       const entry = key ? unitOf(key) : keys.length ? pick(keys) : null;
       if (!entry) return { correct: false, entry: null, empty: true };
       const asked = question(entry, kind, choices, cardOnly ? {} : { listen: exam && voiceReady(), practice: (entry.practice ?? []).filter(practiceOpen) });
-      const phrase = asked.kind !== 'meaning' && (DECKS[entry.deck].quiz !== 'vocab' || asked.kind === 'pick');
+      const phrase = asked.kind !== 'meaning' && (DECKS[entry.deck].quiz !== 'vocab' || asked.kind === 'pick' || inSentence(asked.kind));
       const ui = phrase ? views.phrase : views.kanji;
       const lettered = phrase || choices > 0;
       return new Promise((resolve) => {
