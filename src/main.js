@@ -113,6 +113,7 @@ import { createEventBoard } from './eventBoard.js';
 import { createDex } from './dexBoard.js';
 import { createToolbarToggle } from './toolbarToggle.js';
 import { createRanking } from './ranking.js';
+import { createHallRank } from './hallRankBoard.js';
 import { createStandingsBoard } from './lanternBoard.js';
 import { createProfile } from './profile.js';
 import { traits } from './traits.js';
@@ -1103,6 +1104,7 @@ const profileDialog = createProfile({
   onReset: resetGame,
 });
 createRanking({ ledger, bank, estate, arena, lanterns, fireworks, people: everyone, learners: traitHolders, now: gameNow, onPick: profileDialog.open });
+const hallRank = createHallRank({ people: [{ id: PLAYER, name: 'Bạn' }, ...town.all.map((member) => ({ id: member.id, name: member.name }))], onPick: profileDialog.open });
 document.getElementById('vitals').addEventListener('click', () => profileDialog.open(PLAYER));
 createStandingsBoard({ buttonId: 'lanternBtn', boardId: 'lanternBoard', icon: '🏮', active: () => lanterns.active(gameNow()), standings: () => lanterns.standings(gameNow()), people: everyone, onPick: profileDialog.open });
 createStandingsBoard({ buttonId: 'fireworksBtn', boardId: 'fireworksBoard', icon: '🎆', active: () => fireworks.live(gameNow()), standings: () => fireworks.standings(gameNow()), people: everyone, every: 5000, onPick: profileDialog.open });
@@ -1570,6 +1572,7 @@ function beginTraining(trip) {
 const TEACHER_MENU = [
   { id: 'book', name: 'Đặt chỗ', icon: '🪑', art: 'scroll' },
   { id: 'internal', name: 'Kiểm tra nội bộ', icon: '📝', art: 'scroll' },
+  { id: 'rank', name: 'Bảng xếp hạng', icon: '🏆', art: 'scroll' },
 ];
 const BOOK_REACH = 1.2;
 const BOOK_RETRIES = 3;
@@ -1847,10 +1850,14 @@ function sceneClick(clientX, clientY, run) {
     const { deck } = STUDY_HALLS[classroom];
     const { teacher } = studyHalls[classroom];
     const reading = READINGS[deck];
-    const options = reading ? TEACHER_MENU.filter((option) => option.id === 'book') : TEACHER_MENU;
+    const options = reading ? TEACHER_MENU.filter((option) => option.id !== 'internal') : TEACHER_MENU;
     picker.open({ title: `Lớp ${(reading ?? DECKS[deck] ?? RELEARN).label}`, options, x: clientX, y: clientY, menu: true }, (option) => {
       if (option.id === 'book') {
         bookSeat(deck, teacher);
+        return;
+      }
+      if (option.id === 'rank') {
+        hallRank.open(deck);
         return;
       }
       endBooking();

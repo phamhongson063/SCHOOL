@@ -1,6 +1,7 @@
 import { DECKS, DECK_IDS, READINGS, RELEARN, MARKS, deckOf, plainText, unitOf } from './studyDecks.js';
 import { blankChoices, openPassages, pickPassage, readingFee } from './reading.js';
 import { certify } from './certify.js';
+import { studyTime } from './studyTime.js';
 import { japanese, spokenOf } from './ruby.js';
 import { CERTIFY, SPEAK } from './config.js';
 import { drillIntellect } from './drillRules.js';
@@ -1107,7 +1108,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   setInterval(() => {
     if (!seated || document.visibilityState !== 'visible') return;
     sitSeconds += 1;
-    if (paid.size && !room && !relearning() && sitSeconds % 60 === 0) onSitMinute?.(deckId);
+    if (paid.size && sitSeconds % 60 === 0) {
+      studyTime.add(PLAYER, deckId, 1);
+      if (!room && !relearning()) onSitMinute?.(deckId);
+    }
     if (sitSeconds >= certify.sitSeconds(deckId) && !practicing && mode !== 'read') endSit();
   }, 1000);
 

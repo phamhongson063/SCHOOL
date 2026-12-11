@@ -11,6 +11,7 @@ import { DECK_IDS, READING_IDS, RELEARN } from './studyDecks.js';
 import { NPC } from './npcIds.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
+import { studyTime } from './studyTime.js';
 import { simulateReading } from './reading.js';
 import { nearestFlyGap, passingCatch } from './fireflyRules.js';
 import { answerOf, landedAt, lanternSeconds, lanternTry, lanternWorth } from './lanterns.js';
@@ -456,6 +457,7 @@ export function createAwaySim({ town, contextAt }) {
     member.drillOver(deck, 'review', CERTIFY.sitSeconds);
     quests.note(member.id, 'review', ctx.day, 1, deck);
     quests.note(member.id, 'sit', ctx.day, SIT, deck);
+    studyTime.add(member.id, deck, SIT);
     memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;
     return AWAY.walk + SIT;
   }
@@ -474,6 +476,7 @@ export function createAwaySim({ town, contextAt }) {
     member.drillOver(deck, 'speak', run.seconds);
     const sit = run.seconds / 60;
     quests.note(member.id, 'sit', ctx.day, sit, deck);
+    studyTime.add(member.id, deck, sit);
     memoOf(member).studyAt = ctx.minutes + sit + COOLDOWN;
     return AWAY.walk + sit;
   }
@@ -488,6 +491,7 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, room, slots);
     if (!member.payReading(room)) return AWAY.walk;
     quests.note(member.id, 'read', ctx.day, simulateReading(member.id, room, CERTIFY.sitSeconds).passages, room);
+    studyTime.add(member.id, room, SIT);
     memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;
     return AWAY.walk + SIT;
   }
@@ -505,6 +509,7 @@ export function createAwaySim({ town, contextAt }) {
     member.drillOver(deck, 'review', CERTIFY.sitSeconds);
     quests.note(member.id, 'review', ctx.day, 1, deck);
     quests.note(member.id, 'sit', ctx.day, SIT, deck);
+    studyTime.add(member.id, deck, SIT);
     memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;
     return AWAY.walk + SIT;
   }
@@ -527,6 +532,7 @@ export function createAwaySim({ town, contextAt }) {
     }
     member.drillOver(deck, 'learn', Math.min(spent, stay) * 60);
     quests.note(member.id, 'sit', ctx.day, stay, deck);
+    studyTime.add(member.id, deck, stay);
     if (stay < sit || Math.random() >= member.diligence) memoOf(member).studyAt = ctx.minutes + stay + COOLDOWN;
     return AWAY.walk + stay;
   }

@@ -8073,6 +8073,33 @@ body.in-duel > :not(#app):not(#duelDialog) {
   white-space: nowrap;
 }
 
+.picker.hall-rank {
+  width: min(300px, calc(100vw - 24px));
+}
+
+.hall-rank-note {
+  margin: 6px 12px 0;
+  color: #cbbf9f;
+  font: 700 12px/1.2 var(--font-ui);
+  text-align: center;
+}
+
+.hall-rank-note[hidden] {
+  display: none;
+}
+
+.hall-rank-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hall-rank-time {
+  color: #cbbf9f;
+  font: 600 11.5px/1.2 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
 .lantern-board-empty {
   padding: 10px 8px 6px;
   color: var(--cream);

@@ -9,6 +9,7 @@ import { absorption } from './absorption.js';
 import { fluency } from './fluency.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
+import { studyTime } from './studyTime.js';
 import { NPC, classTeacherOf } from './npcIds.js';
 import { applySpeech, planSpeech } from './speaking.js';
 import { TRAINING_SPAN, payTraining, trainingEarned, trainingThink, trainingTriesLeft } from './training.js';
@@ -390,6 +391,7 @@ export class SchoolBehavior {
     const { right, total, passages } = this.readingResult;
     this.readingResult = null;
     quests.note(this.id, 'read', this.town.context.day, passages, this.seatRef.deck);
+    studyTime.add(this.id, this.seatRef.deck, (Math.min(t, this.readingUntil) - (this.readingUntil - CERTIFY.sitSeconds)) / 60);
     this.town.studySeats.rest(this.seatRef, this, t + CERTIFY.seatRest);
     this.studyRestAt = t + SELF_STUDY.cooldown;
     if (total) this.say(`📖 ${right}/${total}`, 2.4);
@@ -684,6 +686,7 @@ export class SchoolBehavior {
     if (!deck || !(minutes >= 1)) return;
     this.sitCredit += minutes * 60;
     quests.note(this.id, 'sit', day, minutes, deck);
+    studyTime.add(this.id, deck, minutes);
   }
 
   drillOver(deck, mode, seconds) {
