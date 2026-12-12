@@ -5,6 +5,7 @@ import { DISTRICT_STREETS } from './district.js';
 import { ROAD } from './road.js';
 import { NPC } from './npcIds.js';
 import { MAX_STEP } from './config.js';
+import { STUDY_LANE } from './terrain.js';
 
 export const SPACING = 0.62;
 export const PASS_SPACING = 0.85;
@@ -44,6 +45,7 @@ export const YARD = [
 export const STREET = [
   [-40, 33.5, 40, 37.5],
   [46, 29, 150, 42],
+  [STUDY_LANE.x0 + 8, STUDY_LANE.z - 0.8, STUDY_LANE.x1 - 2, STUDY_LANE.z + 0.8],
   ...DISTRICT_STREETS,
 ];
 

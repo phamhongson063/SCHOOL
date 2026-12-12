@@ -985,6 +985,9 @@ export function createFarm({ ledger, nameOf, nav }) {
       });
       return mine.length ? mine[Math.floor(Math.random() * mine.length)] : -1;
     },
+    leasedBeds(actor) {
+      return state.leases.heldBy(actor, gameNow()).map((bed) => BEDS[bed]);
+    },
     plots(actor) {
       const beds = state.leases.heldBy(actor, gameNow());
       let owned = 0;

@@ -16,6 +16,7 @@ import { economy } from './economy.js';
 import { absorption } from './absorption.js';
 import { traits } from './traits.js';
 import { leaveRoom, lodgeNightOf } from './lodging.js';
+import { centroid, homeExit, pickEatery } from './placeRules.js';
 
 const MOVING_SPEED = 0.1;
 const bodyBox = new THREE.Box3();
@@ -42,10 +43,14 @@ export class Town {
     this.queues = {
       shop: new ServiceQueue(places.shop.line, places.shop.look),
       chief: new ServiceQueue(places.chief.line, places.chief.look),
-      eatery: new ServiceQueue(places.eatery.line, places.eatery.look),
       fish: new ServiceQueue(places.fish.line, places.fish.look),
       exam: new ServiceQueue(examDesk.line, examDesk.look),
     };
+    this.eateries = (places.eateries ?? [places.eatery]).map((place) => {
+      const key = place === places.eatery ? 'eatery' : `eatery:${place.id}`;
+      this.queues[key] = new ServiceQueue(place.line, place.look);
+      return { id: place.id, at: place, queue: this.queues[key] };
+    });
     this.bank = bank;
     if (bank && bankDesk) this.queues.bank = new ServiceQueue(bankDesk.line, bankDesk.look);
     this.atms = bank ? atms : [];
@@ -159,10 +164,15 @@ export class Town {
     return this.nav.findPath(from, to);
   }
 
+  eateryFor(member) {
+    const options = this.eateries.map((eatery) => ({ ...eatery, waiting: eatery.queue.members.filter((other) => other !== member).length }));
+    return pickEatery(options, member.position).queue;
+  }
+
   homeOf(member) {
     const house = this.estate.houseOf(member.id);
     if (house) return this.places.homes.get(house.id);
-    return this.places.exits[member.profile.exit ?? 0];
+    return homeExit(this.places.exits, centroid(this.farm.leasedBeds(member.id)), member.profile.exit ?? 0);
   }
 
   displaced(member, seat) {

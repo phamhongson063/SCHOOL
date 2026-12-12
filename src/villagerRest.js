@@ -452,7 +452,7 @@ export class RestBehavior {
   goEat() {
     this.cancel();
     this.task = 'eat';
-    this.lineUp(this.town.queues.eatery, () => this.eat());
+    this.lineUp(this.town.eateryFor(this), () => this.eat());
   }
 
   eat() {

@@ -6,7 +6,7 @@ import { earthMaterial, groundDecal, GROUND_LAYER, roundedRectGeometry } from '.
 import { FISHING, WORLD } from './config.js';
 import { gameNow } from './clock.js';
 import { createLanternGlow } from './lanternGlow.js';
-import { BOAT_X, CROSSING, DOCK, DOCK_X, ISLE, SEGMENT, clearOfCrossing, inIsleSpan, isleNorth, isleSouth, laneSouth, northBank, southBank } from './riverShape.js';
+import { BOAT_X, CROSSING, DOCK, DOCKS, DOCK_X, ISLE, SEGMENT, clearOfCrossing, dockX, inIsleSpan, isleNorth, isleSouth, laneSouth, nearDock, northBank, southBank } from './riverShape.js';
 import { createFishZones } from './fishZones.js';
 import { TIMBER, TIMBER_DARK } from './palette.js';
 
@@ -109,8 +109,8 @@ function boat(b, z) {
   });
 }
 
-function dock(b) {
-  const { x0, x1, z0, z1 } = DOCK;
+function dock(b, { x0, x1, z0, z1 }) {
+  const mid = (x0 + x1) / 2;
   let k = 0;
   for (let z = z0; z < z1; z += 0.32, k++) {
     b.add(shapes.box(x1 - x0, 0.06, 0.28), k % 2 ? 0x8a603a : TIMBER, { p: [(x0 + x1) / 2, 0.035, z + 0.14] });
@@ -119,24 +119,25 @@ function dock(b) {
     b.add(shapes.box(0.1, 0.1, z1 - z0), TIMBER_DARK, { p: [x, -0.02, (z0 + z1) / 2] });
     for (let z = z0 + 1.2; z <= z1; z += 2) b.add(shapes.cylinder(0.09, 0.1, 1.2, 6), TIMBER_DARK, { p: [x, -0.45, z] });
     b.add(shapes.cylinder(0.07, 0.08, 1.6, 6), TIMBER_DARK, { p: [x, 0.8, z1 - 0.15] });
-    b.add(shapes.box(0.35, 0.05, 0.05), TIMBER_DARK, { p: [x + (x < DOCK_X ? 0.12 : -0.12), 1.55, z1 - 0.15] });
+    b.add(shapes.box(0.35, 0.05, 0.05), TIMBER_DARK, { p: [x + (x < mid ? 0.12 : -0.12), 1.55, z1 - 0.15] });
   }
 }
 
 function shoreline(b, rand) {
+  const scrap = new Batch();
   const skip = (x) => Math.abs(x - DOCK_X) < 5 || Math.abs(x - BOAT_X) < 3 || !clearOfCrossing(x, 1.5);
   for (let i = 0; i < 90 * SPAN_SCALE; i++) {
     const x = SPAN.x0 + 8 + rand() * (SPAN.x1 - SPAN.x0 - 16);
     if (skip(x)) continue;
     const north = rand() < 0.55;
-    reeds(b, rand, x, north ? northBank(x) + 0.1 + rand() * 0.4 : southBank(x) - 0.1 - rand() * 0.4);
+    reeds(north && nearDock(x, 5) ? scrap : b, rand, x, north ? northBank(x) + 0.1 + rand() * 0.4 : southBank(x) - 0.1 - rand() * 0.4);
   }
   for (let i = 0; i < 140 * SPAN_SCALE; i++) {
     const x = SPAN.x0 + 4 + rand() * (SPAN.x1 - SPAN.x0 - 8);
     if (Math.abs(x - DOCK_X) < 2) continue;
     const north = rand() < 0.5;
     const z = north ? northBank(x) - 0.1 + rand() * 0.25 : southBank(x) - 0.15 + rand() * 0.25;
-    pebble(b, rand, x, z, i);
+    pebble(north && nearDock(x, 2) ? scrap : b, rand, x, z, i);
   }
   for (let i = 0; i < 70; i++) {
     const x = ISLE.x0 + 3 + rand() * (ISLE.x1 - ISLE.x0 - 6);
@@ -172,16 +173,16 @@ function pebble(b, rand, x, z, i) {
 
 let lanternMaterial = null;
 
-const DOCK_LANTERNS = [
-  [DOCK.x0 + 0.22, 0xd8321e],
-  [DOCK.x1 - 0.22, 0xf2b630],
-];
+const DOCK_LANTERNS = DOCKS.flatMap((item) => [
+  [item.x0 + 0.22, 0xd8321e, item.z1],
+  [item.x1 - 0.22, 0xf2b630, item.z1],
+]);
 
 function dockLanterns() {
   lanternMaterial ??= toonMaterial({ vertexColors: true, emissive: 0xff8a3a, emissiveIntensity: 0 });
   const b = new Batch();
-  for (const [x, color] of DOCK_LANTERNS) {
-    const z = DOCK.z1 - 0.15;
+  for (const [x, color, end] of DOCK_LANTERNS) {
+    const z = end - 0.15;
     b.add(shapes.sphere(0.18, 10, 8), color, { p: [x, 1.25, z], s: [1, 1.25, 1] });
     b.add(shapes.cylinder(0.08, 0.09, 0.05, 8), 0xf2c14e, { p: [x, 1.48, z] });
     b.add(shapes.cylinder(0.09, 0.08, 0.05, 8), 0xf2c14e, { p: [x, 1.02, z] });
@@ -250,7 +251,7 @@ function waterObstacles() {
   };
   const crossingHalf = CROSSING.half + CROSSING.rail;
   const gaps = [
-    { x0: DOCK.x0 - 0.1, x1: DOCK.x1 + 0.1, fill: (x0, x1) => box(x0, x1, DOCK.z1, edgeReach(x0, x1, southBank, Math.max)) },
+    ...DOCKS.map((item) => ({ x0: item.x0 - 0.1, x1: item.x1 + 0.1, fill: (x0, x1) => box(x0, x1, item.z1, edgeReach(x0, x1, southBank, Math.max)) })),
     { x0: CROSSING.x - crossingHalf, x1: CROSSING.x + crossingHalf, fill: southChannel },
   ];
   let x = REACH.x0;
@@ -292,15 +293,16 @@ export function createRiver() {
     groundDecal(roundedRectGeometry(PATH.bypassX0, PATH.z0, PATH.bypassX1, PATH.bendZ1, 0.5), earth, GROUND_LAYER.earth),
     groundDecal(roundedRectGeometry(PATH.x0, PATH.bendZ0, PATH.bypassX1, PATH.bendZ1, 0.5), earth, GROUND_LAYER.earth),
     groundDecal(roundedRectGeometry(PATH.x0, PATH.bendZ0, PATH.x1, northBank(DOCK_X) - 0.2, 0.5), earth, GROUND_LAYER.earth),
+    ...DOCKS.filter((item) => item.path).map((item) => groundDecal(roundedRectGeometry(item.x0 - 0.3, item.path, item.x1 + 0.3, northBank(dockX(item)) - 0.2, 0.5), earth, GROUND_LAYER.earth)),
   ];
   group.add(...banks);
   const b = new Batch();
-  dock(b);
+  for (const item of DOCKS) dock(b, item);
   boat(b, northBank(BOAT_X) + 2.6);
   shoreline(b, makeRandom(8181));
   const details = b.mesh();
   group.add(details, dockLanterns());
-  const lanternGlow = createLanternGlow(DOCK_LANTERNS.map(([x, tint]) => ({ position: new THREE.Vector3(x, 1.25, DOCK.z1 - 0.15), tint })));
+  const lanternGlow = createLanternGlow(DOCK_LANTERNS.map(([x, tint, end]) => ({ position: new THREE.Vector3(x, 1.25, end - 0.15), tint })));
   group.add(lanternGlow.object);
   let night = 0;
 
@@ -327,7 +329,7 @@ export function createRiver() {
     const lo = north + 4.2;
     const hi = south - 1;
     let z = lo > hi ? (north + south) / 2 : Math.min(hi, Math.max(lo, (north + south) / 2 + offset));
-    if (Math.abs(x - DOCK_X) < 3) z = Math.max(z, DOCK.z1 + 0.8);
+    if (nearDock(x, 3)) z = Math.max(z, DOCK.z1 + 0.8);
     return z;
   };
   const spawn = (x) => {

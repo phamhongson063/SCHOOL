@@ -6,6 +6,8 @@ import { ROAD, TREES } from './road.js';
 import { createLanternGlow } from './lanternGlow.js';
 import { FLUORESCENT } from './config.js';
 import { STONE_DARK } from './palette.js';
+import { STUDY_LANE } from './terrain.js';
+import { EAST_EATERY } from './village.js';
 
 const SPACING = 14;
 const END_MARGIN = 6;
@@ -27,6 +29,8 @@ const BLOCKED = [
   { x0: 43.5, x1: 50.5, sides: ['south'] },
   { x0: -171, x1: -155, sides: ['north'] },
   { x0: -146, x1: -134, sides: ['north', 'south'] },
+  { x0: STUDY_LANE.link - STUDY_LANE.width, x1: STUDY_LANE.link + STUDY_LANE.width, sides: ['north'] },
+  { x0: EAST_EATERY.x - 4.5, x1: EAST_EATERY.x + 4.5, sides: [EAST_EATERY.side] },
   ...TREES.map(([x, z]) => ({ x0: x - TREE_CLEARANCE, x1: x + 1 + TREE_CLEARANCE, sides: [z < ROAD.z0 ? 'north' : 'south'] })),
 ];
 

@@ -28,6 +28,7 @@ export const ABOVE_PAVING = PAVING_LAYER + 1;
 const EXITS = [
   { x: -43, z: 35.5 },
   { x: 153, z: 35.5 },
+  { x: -176, z: 35.5 },
 ];
 
 const HOUSES = [
@@ -48,6 +49,8 @@ const LODGE_SPOTS = [
 const MARKET = { side: 'north', x: 54.5, seed: 7 };
 const CHIEF_HOUSE = { side: 'south', x: 55.5, seed: 5 };
 const EATERY_SPOT = { side: 'north', x: 26.6, seed: 9 };
+export const EAST_EATERY = { id: 'east', side: 'south', x: 168, seed: 19, keeper: 'Út Hoa', sign: 'QUÁN ĐẦU CẦU' };
+const EAST_COOK_LOOK = { shirt: 0xb8603a, pants: 0x2f2a26, skin: 0xe8b890, style: 'bun', hairColor: 0x2a2018, iris: 0x4a2a18, apron: 0xf4efe2 };
 const FISH_SHOP_SPOT = { x: 51, z: 61.5, seed: 21 };
 const FISH_ZONE_Z1 = 66;
 
@@ -305,7 +308,33 @@ const ZONES = [
   { x0: 68, x1: 98 },
   { x0: 98, x1: 128 },
   { x0: 128, x1: VILLAGE_BOUNDS.x1 },
+  { x0: VILLAGE_BOUNDS.x1, x1: EAST_EATERY.x + 8, z0: SOUTH_FRONT - 2, name: 'Đầu cầu' },
 ];
+
+export function buildEatery({ side, x, front, seed, look, model = null, name, sign, lineToward = -1 }) {
+  const built = createEatery({ seed });
+  const f = lotFrame(side, x, front);
+  built.group.position.set(x, 0, front);
+  built.group.rotation.y = f.turn;
+  built.group.updateMatrixWorld(true);
+  const counter = f.toWorld(built.counter);
+  const cookAt = f.toWorld(built.keeper);
+  const cook = keeperNPC(look, model, name);
+  cook.walker.group.position.set(cookAt.x, 0, cookAt.z);
+  cook.walker.group.rotation.y = f.facing(built.keeper.facing ?? 0);
+  const board = plaqueBoard([sign], { bg: 0x8a1d14, fg: '#ffe08a', border: 0xf2c14e });
+  board.mesh.position.set(built.plaque.x, built.plaque.y, built.plaque.z);
+  const line = [built.counter, { x: built.counter.x, z: 1.6 }, { x: built.counter.x + 10 * lineToward, z: 1.6 }].map(f.toWorld);
+  return { group: built.group, obstacles: built.obstacles.map(f.box), counter, cookAt, cook, board, line };
+}
+
+export function keeperLight(from, to) {
+  const light = pooledLight(FLUORESCENT, 0, KEEPER_LIGHT.distance, 2);
+  light.position.set(from.x + (to.x - from.x) * KEEPER_LIGHT.toward, KEEPER_LIGHT.height, from.z + (to.z - from.z) * KEEPER_LIGHT.toward);
+  return light;
+}
+
+export const keeperGlow = (k) => k * KEEPER_LIGHT.intensity;
 const DETAIL_DISTANCE = 70;
 const SIGN_DISTANCE = 45;
 const KEEPER_DISTANCE = 60;
@@ -382,17 +411,14 @@ export function createVillage() {
   chiefSign.mesh.position.set(chief.plaque.x, chief.plaque.y, chief.plaque.z);
   addBuilding({ kind: 'chief', group: chief.group, stand: desk, look: chiefAt, npc: chiefNPC }, CHIEF_HOUSE.x, chiefSign);
 
-  const eatery = createEatery({ seed: EATERY_SPOT.seed });
-  const eateryFrame = placeBuilding(eatery, EATERY_SPOT);
-  obstacles.push(...eatery.obstacles.map(eateryFrame.box));
-  const eateryCounter = eateryFrame.toWorld(eatery.counter);
-  const cookAt = eateryFrame.toWorld(eatery.keeper);
-  const cook = keeperNPC(COOK_LOOK, 'granny-navy', shopkeeperName(NPC.cook));
-  cook.walker.group.position.set(cookAt.x, 0, cookAt.z);
-  cook.walker.group.rotation.y = eateryFrame.facing(eatery.keeper.facing ?? 0);
-  const eaterySign = plaqueBoard(['QUÁN ĂN'], { bg: 0x8a1d14, fg: '#ffe08a', border: 0xf2c14e });
-  eaterySign.mesh.position.set(eatery.plaque.x, eatery.plaque.y, eatery.plaque.z);
-  addBuilding({ kind: 'eatery', group: eatery.group, stand: eateryCounter, look: cookAt, npc: cook }, EATERY_SPOT.x, eaterySign);
+  const eatery = buildEatery({ ...EATERY_SPOT, front: NORTH_FRONT, look: COOK_LOOK, model: 'granny-navy', name: shopkeeperName(NPC.cook), sign: 'QUÁN ĂN' });
+  obstacles.push(...eatery.obstacles);
+  const { counter: eateryCounter, cookAt, cook } = eatery;
+  addBuilding({ kind: 'eatery', group: eatery.group, stand: eateryCounter, look: cookAt, npc: cook }, EATERY_SPOT.x, eatery.board);
+
+  const eastEatery = buildEatery({ ...EAST_EATERY, front: SOUTH_FRONT, look: EAST_COOK_LOOK, name: EAST_EATERY.keeper });
+  obstacles.push(...eastEatery.obstacles);
+  addBuilding({ kind: 'eatery', id: EAST_EATERY.id, group: eastEatery.group, stand: eastEatery.counter, look: eastEatery.cookAt, npc: eastEatery.cook }, EAST_EATERY.x, eastEatery.board);
 
   const fishShop = createFishShop({ seed: FISH_SHOP_SPOT.seed });
   const fishFrame = westFrame(FISH_SHOP_SPOT.x, FISH_SHOP_SPOT.z);
@@ -414,10 +440,10 @@ export function createVillage() {
     [keeperAt, counter],
     [chiefAt, desk],
     [cookAt, eateryCounter],
+    [eastEatery.cookAt, eastEatery.counter],
     [fishmongerAt, fishCounter],
   ].map(([from, to]) => {
-    const light = pooledLight(FLUORESCENT, 0, KEEPER_LIGHT.distance, 2);
-    light.position.set(from.x + (to.x - from.x) * KEEPER_LIGHT.toward, KEEPER_LIGHT.height, from.z + (to.z - from.z) * KEEPER_LIGHT.toward);
+    const light = keeperLight(from, to);
     lightGroup.add(light);
     return light;
   });
@@ -478,9 +504,9 @@ export function createVillage() {
   const marketLine = [market.counter, { x: market.counter.x, z: 1.5 }, { x: market.counter.x - 12, z: 1.5 }].map(marketFrame.toWorld);
   const chiefLine = [chief.desk, { x: chief.desk.x, z: 1.5 }, { x: chief.desk.x + 12, z: 1.5 }].map(chiefFrame.toWorld);
   const fishLine = [fishShop.counter, { x: fishShop.counter.x, z: 1.5 }, { x: fishShop.counter.x - 6.5, z: 1.5 }].map(fishFrame.toWorld);
-  const eateryLine = [eatery.counter, { x: eatery.counter.x, z: 1.6 }, { x: eatery.counter.x - 10, z: 1.6 }].map(eateryFrame.toWorld);
   const places = {
-    eatery: { x: eateryCounter.x, z: eateryCounter.z, look: cookAt, line: eateryLine },
+    eatery: { id: 'main', x: eateryCounter.x, z: eateryCounter.z, look: cookAt, line: eatery.line },
+    eastEatery: { id: EAST_EATERY.id, x: eastEatery.counter.x, z: eastEatery.counter.z, look: eastEatery.cookAt, line: eastEatery.line },
     fish: { x: fishCounter.x, z: fishCounter.z, look: fishmongerAt, line: fishLine },
     shop: { x: counter.x, z: counter.z, look: keeperAt, line: marketLine },
     chief: { x: desk.x, z: desk.z, look: chiefAt, line: chiefLine },
@@ -551,8 +577,9 @@ export function createVillage() {
       }
       if (target.kind === 'eatery') {
         if (!bound.isEateryOpen()) return `Quán đóng cửa rồi, mở ${bound.eateryHours()} nhé!`;
-        cook.bubble.show('Ăn gì con?', 1.8, now);
-        bound.openEatery();
+        const east = target.id === EAST_EATERY.id;
+        (east ? eastEatery.cook : cook).bubble.show('Ăn gì con?', 1.8, now);
+        bound.openEatery(east ? EAST_EATERY.keeper : null);
         return null;
       }
       if (target.kind === 'lodge') return bound.rentLodge(target.id);
@@ -585,6 +612,7 @@ export function createVillage() {
         [keeper, shopOn],
         [chiefNPC, chiefOn],
         [cook, eateryOn],
+        [eastEatery.cook, eateryOn],
         [fishmonger, fishOn],
       ]) {
         const near = on && camera.position.distanceTo(npc.walker.group.position) < KEEPER_DISTANCE;
@@ -607,7 +635,8 @@ export function createVillage() {
       options.estate.onChange(refreshPlaques);
       return ZONES.map((zone, i) => ({
         ...shared,
-        bounds: { x0: zone.x0, z0: VILLAGE_BOUNDS.z0, x1: zone.x1, z1: i === zoneIndex(FISH_SHOP_SPOT.x) ? FISH_ZONE_Z1 : VILLAGE_BOUNDS.z1 },
+        name: zone.name ?? shared.name,
+        bounds: { x0: zone.x0, z0: zone.z0 ?? VILLAGE_BOUNDS.z0, x1: zone.x1, z1: i === zoneIndex(FISH_SHOP_SPOT.x) ? FISH_ZONE_Z1 : VILLAGE_BOUNDS.z1 },
         load() {
           return { group: zones[i].group, clickables: zones[i].clickables, obstacles: [] };
         },

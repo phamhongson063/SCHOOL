@@ -14,8 +14,15 @@ const placed = new WeakSet();
 export function pooledLight(color, intensity, distance, decay) {
   const light = new THREE.PointLight(color, intensity, distance, decay);
   light.visible = false;
+  light.userData.pooled = true;
   sources.add(light);
   return light;
+}
+
+export function adoptLights(root) {
+  root?.traverse((node) => {
+    if (node.userData.pooled) sources.add(node);
+  });
 }
 
 function placement(light, scene) {

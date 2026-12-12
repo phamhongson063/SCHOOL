@@ -5,7 +5,8 @@ import { makeRandom } from './random.js';
 import { groundDecal, roundedRectGeometry } from './scenery.js';
 import { createShophouse, createBank, createArenaCompound, createLanternPavilion, createTownHall, shophousePots } from './architecture.js';
 import { createLanternGlow } from './lanternGlow.js';
-import { ABOVE_PAVING, PAVING_LAYER, idleKeeper, paving, plaqueBoard, keeperNPC, showKeeper } from './village.js';
+import { ABOVE_PAVING, PAVING_LAYER, buildEatery, housePlaqueLines, idleKeeper, keeperGlow, keeperLight, paving, plaqueBoard, keeperNPC, showKeeper, visitHouse } from './village.js';
+import { eateryOpen } from './eatery.js';
 import { bankOpen, bankHours } from './bank.js';
 import { LODGE_ROOMS } from './config.js';
 import { roomTier } from './lodging.js';
@@ -34,6 +35,10 @@ const LANTERN_KEEPER_LOOK = { shirt: 0x8a2a1c, pants: 0x2a2420, skin: 0xe8b890, 
 const LANTERN_KEEPER = { model: 'granny-navy', reach: 1.4, spots: [-0.9, 0, 0.9] };
 const HALL_SPOTS = [-2.5, -1.5, 1.5, 2.5];
 const SETBACKS = { 'south:2': 3 };
+const EATERY_PICK = 'north:1';
+const EATERY = { id: 'west', keeper: 'Dì Sáu', sign: 'QUÁN BÀN CỜ', seed: 29, lineToward: 1 };
+const EATERY_COOK_LOOK = { shirt: 0x6a4a8a, pants: 0x2a2420, skin: 0xe0b088, style: 'bun', hairColor: 0x3a2a20, iris: 0x3a2214, apron: 0xf4efe2 };
+const HOME_PICKS = { 'north:8': { home: 16, size: 'medium' }, 'south:2': { home: 17, size: 'small' } };
 const BANK_WIDTH = 8.4;
 const TELLER_LOOK = { shirt: 0x2f6f8e, pants: 0x1f2a3a, skin: 0xf0c09a, style: 'bui', iris: 0x3a2214 };
 const TELLER_DISTANCE = 60;
@@ -103,6 +108,9 @@ function layout() {
         house.x = lanternXs.reduce((sum, value) => sum + value, 0) / lanternXs.length;
         house.width = LANTERN_LOT.width;
       }
+      if (`${row.side}:${index}` === EATERY_PICK) house.eatery = true;
+      const home = HOME_PICKS[`${row.side}:${index}`];
+      if (home) Object.assign(house, home);
       if (`${row.side}:${index}` === BANK_PICK) {
         house.bank = true;
         house.width = BANK_WIDTH;
@@ -149,7 +157,7 @@ function mergeByMaterial(root) {
 function buildBlock(block) {
   const root = new THREE.Group();
   for (const house of block.houses) {
-    if (house.lodge || house.bank || house.arena || house.lantern) continue;
+    if (house.lodge || house.bank || house.arena || house.lantern || house.eatery || house.home) continue;
     const built = createShophouse({ seed: house.seed, width: house.width, depth: DEPTH, stories: house.stories });
     built.group.position.set(house.x, 0, house.front);
     built.group.rotation.y = house.turn;
@@ -184,7 +192,7 @@ export function createDistrict() {
   const obstacles = [];
   for (const block of blocks) {
     for (const house of block.houses) {
-      if (house.arena || house.lantern) continue;
+      if (house.arena || house.lantern || house.eatery) continue;
       obstacles.push(footprint(house, house.width));
       if (!house.bank) obstacles.push(...shophousePots(house.width).map((box) => place(house, box)));
     }
@@ -212,6 +220,42 @@ export function createDistrict() {
       const stand = { x: house.x + side * built.door.x, z: house.front + side * built.door.z };
       const look = { x: house.x + side * built.door.x, z: house.front + side * (built.door.z - 1) };
       lodges.push({ id: house.lodge, stand, look, group: built.group });
+    }
+  }
+  const homes = [];
+  const homeDoors = new Map();
+  const homePlaques = new Map();
+  for (const block of blocks) {
+    for (const house of block.houses) {
+      if (!house.home) continue;
+      const built = createShophouse({ seed: house.seed, width: house.width, depth: DEPTH, stories: house.stories });
+      built.group.position.set(house.x, 0, house.front);
+      built.group.rotation.y = house.turn;
+      const sign = plaqueBoard([`Nhà số ${house.home}`, 'Đang bán']);
+      sign.mesh.position.set(built.plaque.x, built.plaque.y, built.plaque.z);
+      built.group.add(sign.mesh);
+      group.add(built.group);
+      clickables.push(built.group);
+      const side = house.north ? 1 : -1;
+      const stand = { x: house.x + side * built.door.x, z: house.front + side * built.door.z };
+      const look = { x: house.x + side * built.door.x, z: house.front + side * (built.door.z - 1) };
+      homes.push({ id: house.home, size: house.size, stand, look, group: built.group });
+      homeDoors.set(house.home, stand);
+      homePlaques.set(house.home, sign);
+    }
+  }
+  let eatery = null;
+  for (const block of blocks) {
+    for (const house of block.houses) {
+      if (!house.eatery) continue;
+      const built = buildEatery({ side: house.north ? 'north' : 'south', x: house.x, front: house.front, seed: EATERY.seed, look: EATERY_COOK_LOOK, name: EATERY.keeper, sign: EATERY.sign, lineToward: EATERY.lineToward });
+      built.group.add(built.board.mesh);
+      obstacles.push(...built.obstacles);
+      group.add(built.group);
+      clickables.push(built.group, built.cook.walker.group);
+      const light = keeperLight(built.cookAt, built.counter);
+      const lamps = createLanternGlow((built.group.userData.lights ?? []).map((lamp) => ({ position: built.group.localToWorld(lamp.position.clone()), tint: lamp.tint })));
+      eatery = { ...built, light, lamps };
     }
   }
   let bank = null;
@@ -322,6 +366,17 @@ export function createDistrict() {
     for (let node = object; node; node = node.parent) if (node === bank?.group || node === bank?.teller.walker.group) return true;
     return false;
   };
+  const ownsEatery = (object) => {
+    for (let node = object; node; node = node.parent) if (node === eatery?.group || node === eatery?.cook.walker.group) return true;
+    return false;
+  };
+  const homeOf = (object) => {
+    for (let node = object; node; node = node.parent) {
+      const home = homes.find((item) => item.group === node);
+      if (home) return home;
+    }
+    return null;
+  };
   const lodgeOf = (object) => {
     for (let node = object; node; node = node.parent) {
       const lodge = lodges.find((item) => item.group === node);
@@ -343,12 +398,16 @@ export function createDistrict() {
   if (arena) root.add(arena.registrar.walker.group, arena.lamps.group);
   if (festival) root.add(festival.keeper.walker.group, festival.glow.object);
   root.add(hall.mayor.walker.group, hallLife.group);
+  if (eatery) root.add(eatery.cook.walker.group, eatery.light, eatery.lamps.object);
   const pending = [...blocks];
   let now = 0;
 
   return {
     obstacles,
     lodges: lodges.map(({ id, stand }) => ({ id, stand })),
+    homes: homes.map(({ id, size }) => ({ id, size })),
+    homeDoors,
+    eatery: eatery ? { id: EATERY.id, x: eatery.counter.x, z: eatery.counter.z, look: eatery.cookAt, line: eatery.line } : null,
     bankDesk: bank ? { line: bank.line, look: bank.look } : null,
     bankDoor: bank ? bank.stand : null,
     arenaStand: arena ? arena.stand : null,
@@ -371,13 +430,26 @@ export function createDistrict() {
         festival.glow.update(t, nightLevel);
       }
       hallLife.update(t, ctx.minutes, camera);
+      if (eatery) {
+        animateKeeper(eatery.cook, t, eateryOpen(ctx.minutes) && camera.position.distanceTo(eatery.cook.walker.group.position) < TELLER_DISTANCE);
+        eatery.lamps.update(t, nightLevel);
+      }
     },
     setNight(k) {
       nightLevel = k;
+      if (eatery) eatery.light.intensity = keeperGlow(k);
       hallLife.setNight(k);
       arena?.lamps.setNight(k);
     },
     region(options) {
+      const refreshPlaques = () => {
+        for (const [id, board] of homePlaques) {
+          const house = options.estate.houses.find((item) => item.id === id);
+          if (house) board.paint(housePlaqueLines(house, options.nameOf));
+        }
+      };
+      refreshPlaques();
+      options.estate.onChange(refreshPlaques);
       return {
         id: 'district',
         name: 'Xóm Bàn Cờ',
@@ -388,6 +460,9 @@ export function createDistrict() {
           if (ownsFestival(hit.object)) return { kind: 'lantern', id: 'lantern', index: 'lantern', x: festival.at.x, z: festival.at.z, stand: festival.stand };
           if (ownsHall(hit.object)) return { kind: 'hall', id: 'hall', index: 'hall', x: hall.look.x, z: hall.look.z, stand: hall.stand };
           if (ownsBank(hit.object)) return { kind: 'bank', id: 'bank', index: 'bank', x: bank.look.x, z: bank.look.z, stand: bank.stand };
+          if (ownsEatery(hit.object)) return { kind: 'eatery', id: EATERY.id, index: 'eatery', x: eatery.cookAt.x, z: eatery.cookAt.z, stand: eatery.counter };
+          const home = homeOf(hit.object);
+          if (home) return { kind: 'home', id: home.id, index: `home:${home.id}`, x: home.look.x, z: home.look.z, stand: home.stand };
           const lodge = lodgeOf(hit.object);
           if (!lodge) return null;
           return { kind: 'lodge', id: lodge.id, index: `lodge:${lodge.id}`, x: lodge.look.x, z: lodge.look.z, stand: lodge.stand };
@@ -415,6 +490,16 @@ export function createDistrict() {
             hall.mayor.bubble.show(MAYOR_LINES[Math.floor(Math.random() * MAYOR_LINES.length)], 1.8, now);
             options.openHall(choice);
             return null;
+          }
+          if (target.kind === 'eatery') {
+            if (!eateryOpen(options.minutes())) return `Quán đóng cửa rồi, mở ${options.eateryHours()} nhé!`;
+            eatery.cook.bubble.show('Ăn gì con?', 1.8, now);
+            options.openEatery(EATERY.keeper);
+            return null;
+          }
+          if (target.kind === 'home') {
+            const house = options.estate.houses.find((item) => item.id === target.id);
+            return house ? visitHouse(options, house) : null;
           }
           if (target.kind === 'bank') {
             if (!bankOpen(options.minutes())) return `Ngân hàng đóng cửa rồi, mở ${bankHours()} nhé!`;

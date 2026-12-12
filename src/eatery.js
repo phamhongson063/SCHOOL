@@ -141,14 +141,15 @@ export function createFoodUI({ purse }) {
   const note = document.getElementById('foodNote');
   const title = document.getElementById('foodTitle');
   const badge = dialog.querySelector('.sched-badge');
-  const EATERY_MENU = {
+  const eateryMenu = (keeper) => ({
     title: title.textContent,
     icon: badge.textContent,
     foods: FOODS,
     seller: NPC.cook,
-    hungry: 'Meiling: "Ăn gì con? Đồ ăn nóng hổi đây!"',
-    full: 'Meiling: "Con còn no mà, lát đói ghé lại nghen!"',
-  };
+    hungry: `${keeper}: "Ăn gì con? Đồ ăn nóng hổi đây!"`,
+    full: `${keeper}: "Con còn no mà, lát đói ghé lại nghen!"`,
+  });
+  const EATERY_MENU = eateryMenu('Meiling');
   let menu = EATERY_MENU;
 
   function render() {
@@ -196,6 +197,9 @@ export function createFoodUI({ purse }) {
   return {
     get isOpen() {
       return dialog.open;
+    },
+    openBranch(keeper) {
+      this.open({ ...eateryMenu(keeper), title: EATERY_MENU.title, icon: EATERY_MENU.icon });
     },
     open(next = EATERY_MENU) {
       menu = next;

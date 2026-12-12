@@ -1,5 +1,12 @@
-export const DOCK = { x0: 44.6, x1: 46.4, z0: 68.8, z1: 76.6 };
-export const DOCK_X = (DOCK.x0 + DOCK.x1) / 2;
+export const DOCKS = [
+  { x0: 44.6, x1: 46.4, z0: 68.8, z1: 76.6 },
+  { x0: -76.9, x1: -75.1, z0: 68.8, z1: 76.6, path: 60.2 },
+];
+export const DOCK = DOCKS[0];
+export const WEST_DOCK = DOCKS[1];
+export const dockX = (dock) => (dock.x0 + dock.x1) / 2;
+export const DOCK_X = dockX(DOCK);
+export const nearDock = (x, reach) => DOCKS.some((dock) => Math.abs(x - dockX(dock)) < reach);
 export const BOAT_X = 38.5;
 export const SEGMENT = 3;
 export const WIDEN = { from: 60, to: 125, extra: 60 };
@@ -12,7 +19,8 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 const bump = (x, at, width, amount) => amount * Math.exp(-(((x - at) / width) ** 2));
-const fade = (x) => smooth(4, 12, Math.abs(x - DOCK_X));
+const fade = (x) => Math.min(...DOCKS.map((dock) => smooth(4, 12, Math.abs(x - dockX(dock)))));
+const southFade = (x) => smooth(4, 12, Math.abs(x - DOCK_X));
 
 export function northBank(x) {
   const wave = 1.1 * Math.sin(x * 0.045 + 1) + 0.6 * Math.sin(x * 0.11 + 2.3) + 0.3 * Math.sin(x * 0.23 + 0.4) + bump(x, 8, 5, 1.6) + bump(x, -28, 6, -1.2) + bump(x, 78, 5, 1.4);
@@ -21,7 +29,7 @@ export function northBank(x) {
 
 export function southBank(x) {
   const wave = 1.3 * Math.sin(x * 0.05 + 4) + 0.7 * Math.sin(x * 0.13 + 0.7) + 0.35 * Math.sin(x * 0.27 + 1.9) + bump(x, 30, 6, -1.8) + bump(x, 92, 5, -1.5) + bump(x, -45, 7, -1.3);
-  return 130 + wave * (0.4 + 0.6 * fade(x)) + WIDEN.extra * smooth(WIDEN.from, WIDEN.to, x);
+  return 130 + wave * (0.4 + 0.6 * southFade(x)) + WIDEN.extra * smooth(WIDEN.from, WIDEN.to, x);
 }
 
 function isleSpan(x) {

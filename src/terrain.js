@@ -106,6 +106,11 @@ const TRAILS = [
 ];
 const TRAIL_WIDTH = 1.6;
 const TRAIL_CLEAR = 3;
+export const STUDY_LANE = { z: 3.1, x0: 33, x1: 183, width: 2.6, link: 155, road: 32.6 };
+const LANES = [
+  [[STUDY_LANE.x0, STUDY_LANE.z], [STUDY_LANE.x1, STUDY_LANE.z]],
+  [[STUDY_LANE.link, STUDY_LANE.z], [STUDY_LANE.link, STUDY_LANE.road]],
+];
 
 const STREAM = [
   [-122, -30],
@@ -459,6 +464,7 @@ const bucketKey = (x, z) => `${Math.floor(x / BUCKET)},${Math.floor(z / BUCKET)}
 function buildLayout() {
   const rand = makeRandom(9191);
   const trails = TRAILS.map(trailPoints);
+  const lanes = LANES.map(trailPoints);
   const density = patchField(97, 18);
   const trees = [];
   const rocks = [];
@@ -471,6 +477,7 @@ function buildLayout() {
   };
   const clearOf = (x, z) =>
     !nearTrail(trails, x, z, TRAIL_CLEAR) &&
+    !nearTrail(lanes, x, z, STUDY_LANE.width / 2 + TRAIL_CLEAR) &&
     Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > SUMMIT_FLAT + 3 &&
     !(Math.abs(x - SUMMIT.x) < STAIRS.half + 2.5 && z > SUMMIT.z && z < SUMMIT.z + STAIRS.from + STAIRS_LENGTH + 3) &&
     streamDistance(x, z) > BANK_HALF + 1.2 &&
@@ -518,7 +525,7 @@ function buildLayout() {
     rocks.push({ x: px, z: pz, y: h, size, turn, squash });
     if (size * squash * ROCK_RISE > ROCK_STEP_OVER) block(px, pz, size * 0.85);
   }
-  return { trails, trees, rocks, blockers };
+  return { trails, lanes, trees, rocks, blockers };
 }
 
 function ensureLayout() {
@@ -628,8 +635,8 @@ function ribbonGeometry(points, half, lift, along = 1) {
   return indexedGeometry(positions, uvs, index);
 }
 
-function trailMesh(trail) {
-  const mesh = new THREE.Mesh(ribbonGeometry(trail, TRAIL_WIDTH / 2, 0.07, 0), earthMaterial());
+function trailMesh(trail, width = TRAIL_WIDTH) {
+  const mesh = new THREE.Mesh(ribbonGeometry(trail, width / 2, 0.07, 0), earthMaterial());
   mesh.renderOrder = GROUND_LAYER.earth;
   mesh.receiveShadow = true;
   return mesh;
@@ -969,13 +976,13 @@ function rockMesh(rocks) {
 }
 
 export function createMountainScenery() {
-  const { trails, trees, rocks } = ensureLayout();
+  const { trails, lanes, trees, rocks } = ensureLayout();
   const group = new THREE.Group();
   const ground = terrainMesh();
   const stream = streamMeshes();
   const pagoda = pagodaMeshes();
   const hermitage = hermitageMeshes();
-  group.add(ground, ...trails.map(trailMesh), ...forestMeshes(trees), rockMesh(rocks), ...stream.meshes, bridgeMesh(), shelterMesh(), courtMesh(), ...pagoda.meshes, ...hermitage.meshes);
+  group.add(ground, ...trails.map((trail) => trailMesh(trail)), ...lanes.map((lane) => trailMesh(lane, STUDY_LANE.width)), ...forestMeshes(trees), rockMesh(rocks), ...stream.meshes, bridgeMesh(), shelterMesh(), courtMesh(), ...pagoda.meshes, ...hermitage.meshes);
   return {
     group,
     ground,

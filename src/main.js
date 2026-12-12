@@ -83,7 +83,7 @@ import { createRiver } from './river.js';
 import { CASTLE_LOOK, CASTLE_STAND, ISLE_BOUNDS, ISLE_LOOK, ISLE_NAME, ISLE_STAND, createRiverIsle } from './riverIsle.js';
 import { FIREWORKS_NAME, SAND_CASTLE_NAME, sandFestClosedMenu, sandFestMenu, sandFestReply, sandHostLine } from './sandFest.js';
 import { fireworksOnDuty } from './keeperShift.js';
-import { crossingDeck, crossingFloor } from './riverShape.js';
+import { WEST_DOCK, crossingDeck, crossingFloor, dockX } from './riverShape.js';
 import { BANK_POINTS } from './fishZones.js';
 import { createAngler } from './angler.js';
 import { createKanjiQuiz } from './kanjiQuiz.js';
@@ -128,7 +128,7 @@ import { createLodgeDesk } from './lodgeDesk.js';
 import { createScheduleBoard } from './scheduleBoard.js';
 import { createHoverTip } from './hoverTip.js';
 import { createRenderTuning, MAX_PIXEL_RATIO } from './renderTuning.js';
-import { createLightPool } from './lightPool.js';
+import { adoptLights, createLightPool } from './lightPool.js';
 import { coins } from './format.js';
 import { haltStores, readSaved } from './persist.js';
 import { writeGameItem, removeGameItem } from './seal.js';
@@ -388,7 +388,7 @@ const market = createMarket();
 const shopUI = createShopUI({ market, purse });
 const fishShopUI = createFishShopUI({ market, purse });
 const martUI = createMartUI({ market, purse });
-const estate = createEstate({ houses: [...village.houses, ...quarter.homes] });
+const estate = createEstate({ houses: [...village.houses, ...quarter.homes, ...district.homes] });
 let town = null;
 const NAMES = new Map(villagerProfiles().map((profile) => [profile.id, profile.name]));
 const nameOf = (id) => (id === PLAYER ? 'bạn' : NAMES.get(id) ?? 'người khác');
@@ -508,6 +508,12 @@ const districtRegion = district.region({
   lanternMenu: () => lanternMenu(),
   openLantern: (choice) => registerLantern(choice),
   minutes: () => gameNow(),
+  estate,
+  nameOf,
+  isNight: () => context.night,
+  sleep: () => sleepAtHome(),
+  openEatery: (keeper) => foodUI.openBranch(keeper),
+  eateryHours,
 });
 regions.add(districtRegion);
 const farm = createFarm({ ledger, nameOf, nav: () => player.nav });
@@ -525,7 +531,7 @@ for (const region of village.regions({
     isFishShopOpen: () => fishShopOpen(gameNow()),
     fishShopHours,
     openChief: () => chiefUI.open(),
-    openEatery: () => foodUI.open(),
+    openEatery: (keeper) => (keeper ? foodUI.openBranch(keeper) : foodUI.open()),
     isEateryOpen: () => eateryOpen(gameNow()),
     eateryHours,
     isShopOpen: () => shopOpen(gameNow()),
@@ -563,6 +569,7 @@ player.nav = new NavGrid(world, (p) => player.collides(p), NAV_BOUNDS, {
   blocked: (p) => player.blocks(p),
 });
 regions.onLoad = (region) => {
+  adoptLights(region.handle.group);
   if (!region.staticNav) player.nav.bake(region.bounds);
 };
 regions.onUnload = (region) => {
@@ -922,7 +929,7 @@ town = new Town({
   ledger,
   market,
   estate,
-  places: { ...village.places, homes: new Map([...village.places.doors, ...quarter.homeDoors]) },
+  places: { ...village.places, eateries: [village.places.eatery, village.places.eastEatery, district.eatery].filter(Boolean), homes: new Map([...village.places.doors, ...quarter.homeDoors, ...district.homeDoors]) },
   lodges: district.lodges,
   river,
   bank,
@@ -1914,14 +1921,15 @@ function sceneClick(clientX, clientY, run) {
   }
   const kind = target?.kind;
   const venue = VENUES[kind];
-  if (target && venue && town.queues[kind]) {
+  const branch = kind === 'eatery' && town.queues[`eatery:${target.id}`] ? `eatery:${target.id}` : kind;
+  if (target && venue && town.queues[branch]) {
     if (!venue.isOpen(gameNow())) {
       leaveLine();
       sayPlayer(region.act('visit', target), 2.4);
       return true;
     }
     joinLine(
-      kind,
+      branch,
       () => {
         const reply = region.act('visit', target);
         if (reply) sayPlayer(reply, 2.4);
@@ -2012,6 +2020,8 @@ for (const [name, at, stand] of [
   [HOME_NAME, null],
   ['Tượng thần', blessing.statueAt, blessing.official.stand],
   ['Quán ăn', village.places.eatery],
+  ['Quán Bàn Cờ', district.eatery],
+  ['Quán đầu cầu', village.places.eastEatery],
   ['Tiệm buôn', village.places.shop],
   ['Hàng cá', village.places.fish],
   ['Ngân hàng', district.bankDoor],
@@ -2021,6 +2031,7 @@ for (const [name, at, stand] of [
   ['Nhà Lý trưởng', village.places.chief],
   ['Quán trọ', INN, INN_STAND],
   ['Bến sông Hoài', midRiver],
+  ['Bến Bàn Cờ', { x: dockX(WEST_DOCK), z: WEST_DOCK.z0 + 3 }, { x: dockX(WEST_DOCK), z: WEST_DOCK.z0 - 1.5 }],
   [ISLE_NAME, ISLE_LOOK, ISLE_STAND],
   [SAND_CASTLE_NAME, CASTLE_LOOK, CASTLE_STAND],
   ['Sân lô tô', lotoCourt.center, lotoCourt.stand],
