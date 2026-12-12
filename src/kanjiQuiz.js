@@ -263,6 +263,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     const ui = current.view;
     current.answered = true;
     current.correct = correct;
+    current.timeLeft = Math.max(0, 1 - (performance.now() - current.started) / current.total);
     clearInterval(current.tick);
     if (correct) ui.icon.classList.add('caught');
     for (const button of ui.options.children) {
@@ -308,14 +309,14 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     const ui = current.view;
     if (!ui.dialog.open || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       hide(ui);
-      current.resolve({ correct: current.correct, entry: current.entry, minimized: !!current.minimized });
+      current.resolve({ correct: current.correct, entry: current.entry, minimized: !!current.minimized, timeLeft: current.timeLeft });
       return;
     }
     ui.dialog.classList.add('closing');
     closing = {
       view: ui,
       timer: setTimeout(endClosing, CLOSE_ANIMATION_MS),
-      done: () => current.resolve({ correct: current.correct, entry: current.entry, minimized: !!current.minimized }),
+      done: () => current.resolve({ correct: current.correct, entry: current.entry, minimized: !!current.minimized, timeLeft: current.timeLeft }),
     };
   }
 
@@ -443,6 +444,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
         }
         const started = performance.now();
         const total = ((seconds ?? quizSeconds(asked.kind, phrase)) + readSeconds(asked.lines)) * 1000;
+        Object.assign(pending, { started, total });
         ui.bar.style.transform = 'scaleX(1)';
         pending.tick = setInterval(() => {
           const left = Math.max(0, 1 - (performance.now() - started) / total);

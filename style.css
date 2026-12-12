@@ -4018,7 +4018,6 @@ dialog.loto-sheet {
   font: 500 16px/1.9 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-break: strict;
   word-break: auto-phrase;
-  text-wrap: pretty;
 }
 
 .study-example-ja mark.follow {

@@ -7,3 +7,5 @@ export const examOpen = (minutes) => isOpenAt(EXAM_HOURS, minutes);
 
 export const EXAM_SPAN = CERTIFY.examMinutes + 2;
 export const INTERNAL_SPAN = CERTIFY.internalMinutes + 2;
+
+export const examQuickCut = (correct, timeLeft) => (correct ? (CERTIFY.examQuickCut.find(([share]) => timeLeft >= share)?.[1] ?? 0) : 0);

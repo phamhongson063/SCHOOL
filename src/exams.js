@@ -1,15 +1,16 @@
 import { CERTIFY } from './config.js';
 import { DECKS, deckOf } from './studyDecks.js';
+import { examQuickCut } from './examRules.js';
 
 const ANSWER_PAUSE_MS = 1200;
 
 export function createExams({ quiz, sounds = null }) {
   let running = false;
 
-  async function run({ title, deck, keys, icon, minSeconds = 0, more = null, stops = null, cardOnly = false }) {
+  async function run({ title, deck, keys, icon, minSeconds = 0, more = null, stops = null, cardOnly = false, quickCut = false }) {
     running = true;
     const results = [];
-    const endAt = performance.now() + minSeconds * 1000;
+    let endAt = performance.now() + minSeconds * 1000;
     try {
       for (let i = 0; ; i++) {
         const left = Math.ceil((endAt - performance.now()) / 1000);
@@ -18,7 +19,7 @@ export function createExams({ quiz, sounds = null }) {
         const id = deck ?? deckOf(key);
         const count = i < keys.length ? `Câu ${i + 1}/${keys.length}` : `Câu ${i + 1}`;
         const clock = left > 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
-        const { correct } = await quiz.ask({
+        const { correct, timeLeft = 0 } = await quiz.ask({
           key,
           icon,
           seconds: CERTIFY.seconds[id],
@@ -33,6 +34,7 @@ export function createExams({ quiz, sounds = null }) {
           onAnswer: (right) => (right ? sounds?.correct() : sounds?.wrong()),
         });
         const result = { key, correct: !!correct };
+        if (quickCut) endAt -= examQuickCut(result.correct, timeLeft) * 1000;
         results.push(result);
         if (stops?.(result)) break;
       }

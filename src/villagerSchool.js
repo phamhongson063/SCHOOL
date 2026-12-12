@@ -3,7 +3,7 @@ import { BLESSING, CERTIFY, SELF_STUDY, TRAINING } from './config.js';
 import { certify } from './certify.js';
 import { DECK_IDS, READING_IDS, RELEARN, deckOf } from './studyDecks.js';
 import { openPassages, readingFee, simulateReading } from './reading.js';
-import { EXAM_SPAN, INTERNAL_SPAN, examOpen } from './examRules.js';
+import { EXAM_SPAN, INTERNAL_SPAN, examOpen, examQuickCut } from './examRules.js';
 import { economy } from './economy.js';
 import { absorption } from './absorption.js';
 import { fluency } from './fluency.js';
@@ -36,12 +36,25 @@ function simulateUntil(member, keys, stops) {
   return results;
 }
 
-export const simulateExam = (member, deck, keys) =>
-  simulateUntil(member, keys, (result) => (deck === RELEARN.id ? certify.relearnExamStops(member.id, result) : certify.examStops(member.id, deck, result)));
-
 export const answerSpeed = () => between(0.4, 0.8);
 
-export const paperSeconds = (items, speed) => items.reduce((sum, item) => sum + (CERTIFY.seconds[deckOf(item.key ?? item)] ?? 0) * speed, 0);
+const questionSeconds = (key) => CERTIFY.seconds[deckOf(key)] ?? 0;
+
+export const paperSeconds = (items, speed) => items.reduce((sum, item) => sum + questionSeconds(item.key ?? item) * speed, 0);
+
+function sitExam(member, keys, speed, extra, stops) {
+  const results = [];
+  let budget = CERTIFY.examMinutes * 60;
+  for (let i = 0; ; i++) {
+    const key = i < keys.length ? keys[i] : budget > 0 ? extra(results.at(-1)?.key ?? null) : null;
+    if (!key) break;
+    const result = recallOf(member, key);
+    results.push(result);
+    budget -= questionSeconds(key) * speed + examQuickCut(result.correct, 1 - speed);
+    if (stops(result)) break;
+  }
+  return results;
+}
 
 function fillPaper(keys, minutes, speed, extra) {
   let spent = paperSeconds(keys, speed);
@@ -643,21 +656,21 @@ export class SchoolBehavior {
       return null;
     }
     economy.tuition(NPC.teacher, fee, this.id);
-    if (deck === RELEARN.id) return fillPaper(certify.relearnExamQuestions(this.id), CERTIFY.examMinutes, speed, (last) => certify.relearnExamExtra(this.id, last));
-    return fillPaper(certify.examQuestions(this.id, deck), CERTIFY.examMinutes, speed, (last) => certify.examExtra(this.id, deck, last));
+    if (deck === RELEARN.id) return sitExam(this, certify.relearnExamQuestions(this.id), speed, (last) => certify.relearnExamExtra(this.id, last), (result) => certify.relearnExamStops(this.id, result));
+    return sitExam(this, certify.examQuestions(this.id, deck), speed, (last) => certify.examExtra(this.id, deck, last), (result) => certify.examStops(this.id, deck, result));
   }
 
   startExam() {
     const deck = this.examDeck;
     const speed = answerSpeed();
-    const keys = this.beginExam(deck, speed);
-    if (!keys) {
+    const results = this.beginExam(deck, speed);
+    if (!results) {
       this.examDeck = null;
       this.rise(() => this.think(), between(0.5, 2));
       return;
     }
-    this.examResults = simulateExam(this, deck, keys);
-    this.examUntil = this.now + paperSeconds(this.examResults, speed);
+    this.examResults = results;
+    this.examUntil = this.now + paperSeconds(results, speed);
     this.studying = true;
   }
 

@@ -194,6 +194,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
       more: (last) => certify.examExtra(PLAYER, deck, last),
       stops: (result) => certify.examStops(PLAYER, deck, result),
       cardOnly: true,
+      quickCut: true,
     });
     const result = certify.gradeExam(PLAYER, deck, results);
     traits.note(PLAYER, result.passed ? 'pass' : 'fail', dayOf(minutes()));
@@ -212,6 +213,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
       more: (last) => certify.relearnExamExtra(PLAYER, last),
       stops: (result) => certify.relearnExamStops(PLAYER, result),
       cardOnly: true,
+      quickCut: true,
     });
     const result = certify.gradeRelearnExam(PLAYER, results);
     traits.note(PLAYER, result.passed ? 'pass' : 'fail', dayOf(minutes()));
