@@ -829,10 +829,9 @@ function clearSpotNear(x, z) {
 }
 const savedSpot = savedPlace ? clearSpotNear(savedPlace.x, savedPlace.z) : null;
 if (savedSpot) {
-  const exact = savedSpot.x === savedPlace.x && savedSpot.z === savedPlace.z;
   player.place(new THREE.Vector3(savedSpot.x, savedSpot.y, savedSpot.z), savedPlace.yaw);
   if (Number.isFinite(savedPlace.facing)) player.facing = savedPlace.facing;
-  if (exact && savedPlace.resting) player.restoreRest();
+  if (savedPlace.resting) player.restoreRest();
 } else player.place(new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), 0);
 
 let arenaTrip = null;
@@ -846,6 +845,14 @@ function savePlace() {
   } catch {}
 }
 let placeSavedAt = 0;
+let restSynced = player.resting;
+function syncRest() {
+  if (player.resting === restSynced) return;
+  restSynced = player.resting;
+  ledger.flush();
+  savePlace();
+  syncCloud().catch(() => {});
+}
 addEventListener('pagehide', () => {
   ledger.flush();
   savePlace();
@@ -2146,7 +2153,7 @@ restBtn.addEventListener('click', () => {
   else if (!town.restBlocked(player.position) && !blessing.blessed(PLAYER, player.position, context.minutes)) {
     leaveLine();
     stopWork();
-    if (player.lieDown()) syncCloud().catch(() => {});
+    player.lieDown();
   }
   refreshRest();
 });
@@ -3009,6 +3016,7 @@ function stepFrame(time) {
   const t = clock.elapsedTime;
   context = contextAt(gameNow());
   drainEnergy();
+  syncRest();
   keepFarmHold();
   if (t >= placeSavedAt) {
     placeSavedAt = t + 3;

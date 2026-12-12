@@ -389,7 +389,16 @@ function stopSync() {
 export function upload() {
   if (!sync) return Promise.resolve();
   const state = sync;
-  state.busy ??= push(state).finally(() => (state.busy = null));
+  if (state.busy) {
+    state.again ??= state.busy
+      .catch(() => {})
+      .then(() => {
+        state.again = null;
+        return upload();
+      });
+    return state.again;
+  }
+  state.busy = push(state).finally(() => (state.busy = null));
   return state.busy;
 }
 

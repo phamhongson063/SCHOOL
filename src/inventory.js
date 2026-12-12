@@ -61,12 +61,15 @@ function giftIntellect(account) {
   account.items.intellect = (account.items.intellect ?? 0) + CERTIFY.starterIntellect;
 }
 
+const knownActivity = (activity) => typeof activity === 'string' && Number.isFinite(energyRate(activity, false));
+
 function clean(raw) {
   const account = blank();
   if (!raw || typeof raw !== 'object') return account;
   account.money = Math.max(0, Math.floor(Number(raw.money) || 0));
   account.energy = Number.isFinite(raw.energy) ? Math.min(ENERGY.max, Math.max(0, raw.energy)) : ENERGY.max;
   account.energyAt = Number.isFinite(raw.energyAt) ? raw.energyAt : null;
+  if (knownActivity(raw.away?.night) && knownActivity(raw.away?.day)) account.away = { night: raw.away.night, day: raw.away.day };
   account.sleeping = raw.sleeping === true;
   account.lodging = account.sleeping && (raw.lodging === true ? 'inn' : LODGE_ROOMS[raw.lodging] ? raw.lodging : false);
   if (LODGE_ROOMS[raw.held?.room] && Number.isInteger(raw.held.night)) account.held = { room: raw.held.room, night: raw.held.night };
@@ -201,10 +204,16 @@ export class Purse {
   liveEnergy(minutes, activity, offlineNight, offlineDay = 'idle') {
     const last = this.data.energyAt;
     if (last === null || minutes - last > OFFLINE_GAP) {
-      this.catchUpEnergy(minutes, offlineNight, offlineDay);
-      return;
-    }
-    this.tickEnergy(minutes, energyRate(activity, isNight(minutes)));
+      const away = this.data.away ?? { night: offlineNight, day: offlineDay };
+      this.catchUpEnergy(minutes, away.night, away.day);
+    } else this.tickEnergy(minutes, energyRate(activity, isNight(minutes)));
+    this.keepAway(offlineNight, offlineDay);
+  }
+
+  keepAway(night, day) {
+    if (this.data.away?.night === night && this.data.away?.day === day) return;
+    this.data.away = { night, day };
+    this.ledger.save();
   }
 
   tickEnergy(minutes, ratePerHour) {
