@@ -47,7 +47,7 @@ const BACKUP_LABELS = {
   daily: 'Hằng ngày',
   reset: 'Trước khi chơi lại',
   tamper: 'Trước khi xoá dữ liệu lỗi',
-  replaced: 'Trước khi nhận bản cloud',
+  replaced: 'Trước khi tải từ máy khác',
   restore: 'Trước khi khôi phục',
 };
 
@@ -88,13 +88,19 @@ function createBackups(onRestore) {
     item.className = 'backup-row';
     const info = document.createElement('div');
     info.className = 'backup-info';
+    const top = document.createElement('div');
+    top.className = 'backup-top';
     const when = document.createElement('span');
     when.className = 'backup-when';
     when.textContent = whenText(entry.at);
+    const stats = document.createElement('span');
+    stats.className = 'backup-stats';
+    stats.textContent = `${coins(entry.money ?? 0)} · 🎓 ${entry.certs ?? 0}`;
+    top.append(when, stats);
     const meta = document.createElement('span');
     meta.className = 'backup-meta';
-    meta.textContent = `${BACKUP_LABELS[entry.reason]} · ${coins(entry.money ?? 0)} · 🎓 ${entry.certs ?? 0}`;
-    info.append(when, meta);
+    meta.textContent = BACKUP_LABELS[entry.reason];
+    info.append(top, meta);
     const actions = document.createElement('div');
     actions.className = 'backup-actions';
     const ask = () => actions.replaceChildren(button('Huỷ', 'sched-ghost', idle), button('Khôi phục', 'sched-primary', restore));

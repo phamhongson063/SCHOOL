@@ -1,7 +1,7 @@
 import { CROPS } from './cropData.js';
 import { ITEMS, seedId } from './inventory.js';
-import { CROP_ECONOMY, SHOP, CERTIFY, VILLAGER, FISHING, FISH_SHOP, MART, growDays } from './config.js';
-import { holesWanted } from './holdings.js';
+import { CROP_ECONOMY, SHOP, VILLAGER, FISHING, FISH_SHOP, MART, growDays } from './config.js';
+import { cheapestSeed, holesWanted, seedGoal, seedRefill, studyReserve } from './holdings.js';
 import { isOpenAt, hoursText } from './clock.js';
 import { coins } from './format.js';
 import { iconTag } from './itemArt.js';
@@ -29,17 +29,19 @@ export function profitPerDay(crop) {
   return (averageYield(crop) * economy.price - economy.seed) / growDays(crop);
 }
 
-export function cheapestSeed() {
-  return Math.min(...Object.values(CROP_ECONOMY).map((economy) => economy.seed));
-}
-
 export const shopOpen = (minutes) => isOpenAt(SHOP, minutes);
 export const shopHours = () => hoursText(SHOP);
 
 export const fishShopOpen = (minutes) => isOpenAt(FISH_SHOP, minutes);
 export const fishShopHours = () => hoursText(FISH_SHOP);
 
-const reserveOf = (villager) => (villager.seated ? (CERTIFY.learnFee + CERTIFY.internalFee + CERTIFY.examFee) * VILLAGER.studyReserve : 0);
+function seedsWanted(villager) {
+  const purse = villager.purse;
+  const plots = villager.town.farm.plots(villager.id);
+  return seedRefill(purse.total('seed'), seedGoal({ want: holesWanted(purse.money), owned: plots.owned, open: plots.open }));
+}
+
+const reserveOf = (villager) => studyReserve(!!villager.seated);
 
 function wantsBait(villager) {
   const purse = villager.purse;
@@ -63,8 +65,8 @@ export function createMarket() {
     return trade.buy(purse, item, count);
   }
 
-  function seedPlan(purse, budget) {
-    const want = Math.max(0, VILLAGER.seedStock - purse.total('seed'));
+  function seedPlan(villager, budget) {
+    const want = seedsWanted(villager);
     if (!want || budget <= 0) return null;
     const options = Object.keys(CROPS)
       .filter((crop) => CROP_ECONOMY[crop].seed <= budget && trade.available(seedId(crop)))
@@ -83,9 +85,7 @@ export function createMarket() {
       const purse = villager.purse;
       if (purse.total('produce') >= VILLAGER.sellWhen && purse.entries('produce').some(([item]) => trade.buying(item))) return true;
       if (purse.entries('game').some(([item]) => trade.buying(item))) return true;
-      if (purse.total('seed') > 0) return false;
-      const plots = villager.town.farm.plots(villager.id);
-      if (plots.owned >= holesWanted(purse.money)) return false;
+      if (!seedsWanted(villager)) return false;
       return purse.money + stockValue(purse) - reserveOf(villager) >= cheapestSeed() && Object.keys(CROPS).some((crop) => trade.available(seedId(crop)));
     },
     trade(villager) {
@@ -94,7 +94,7 @@ export function createMarket() {
       const earned = sellAll(purse, SHOP_KINDS);
       if (earned) lines.push(`Bán được ${coins(earned)}`);
       const reserve = reserveOf(villager);
-      const plan = seedPlan(purse, purse.money - reserve);
+      const plan = seedPlan(villager, purse.money - reserve);
       if (plan && buy(purse, plan.item, plan.count)) lines.push(`Mua ${plan.count} gói ${iconTag(ITEMS[plan.item])}`);
       if (purse.count('fertilizer') === 0 && purse.money - reserve >= SHOP.fertilizer * 8 && Math.random() < 0.4) {
         if (buy(purse, 'fertilizer', 2)) lines.push('Mua 2 bao 🧪');

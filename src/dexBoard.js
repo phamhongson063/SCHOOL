@@ -47,12 +47,18 @@ export function createDex() {
     return opened.get(deck);
   }
 
+  function centerDeck(behavior) {
+    const chip = deckBar.querySelector('[aria-selected="true"]');
+    if (chip) deckBar.scrollTo({ left: chip.offsetLeft - (deckBar.clientWidth - chip.offsetWidth) / 2, behavior });
+  }
+
   function pickDeck(next) {
     if (next === deck) return;
     deck = next;
     picked = null;
     list.scrollTop = 0;
     render();
+    centerDeck('smooth');
   }
 
   function renderDecks() {
@@ -61,6 +67,7 @@ export function createDex() {
     const owned = items.reduce((sum, item) => sum + item.owned, 0);
     const size = items.reduce((sum, item) => sum + item.total, 0);
     total.textContent = ` · 🎓 ${amount(owned)}/${amount(size)}`;
+    const shift = deckBar.scrollLeft;
     deckBar.replaceChildren(
       ...items.map((item) => {
         const chip = el('button', 'dex-deck');
@@ -72,6 +79,7 @@ export function createDex() {
         return chip;
       }),
     );
+    deckBar.scrollLeft = shift;
   }
 
   function cell(index) {
@@ -172,7 +180,10 @@ export function createDex() {
     document.body.classList.toggle('dex-open', open);
     button.classList.toggle('active', open);
     button.setAttribute('aria-expanded', String(open));
-    if (open) close.focus({ preventScroll: true });
+    if (open) {
+      centerDeck('instant');
+      close.focus({ preventScroll: true });
+    }
   }
 
   button.addEventListener('click', () => setOpen(panel.hidden));

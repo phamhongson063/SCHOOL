@@ -10,7 +10,7 @@ import { bedNeeds, growing, needsCure, thirsty } from './bedStatus.js';
 import { LOW_POWER } from './quality.js';
 import { gameNow, durationText, countdownText, DAY_MINUTES } from './clock.js';
 import { CROP_ECONOMY, ENERGY, FARMING, SHOP, VILLAGER, growDays } from './config.js';
-import { holesWanted } from './holdings.js';
+import { holesWanted, renewWorth, studyReserve } from './holdings.js';
 import { cropWorth } from './farmTrip.js';
 import { PLAYER, seedId } from './inventory.js';
 import { iconTag } from './itemArt.js';
@@ -853,10 +853,14 @@ export function createFarm({ ledger, nameOf, nav }) {
     return { action: 'lease', bed, offer, index: FIRST_SPOT[bed], stand: bedHead(bed) };
   }
 
-  function renewJob(actor, beds, purse, seed) {
+  function renewJob(worker, beds, purse, seed, want) {
     const now = gameNow();
-    const bed = beds.find((held) => state.leases.holder(held, now).until - now < VILLAGER.renewBefore * DAY_MINUTES && !takenIn(bedClaims, held, actor));
-    return leaseBed(bed, purse, seed);
+    const holes = beds.reduce((sum, held) => sum + BEDS[held].holes, 0);
+    const bed = beds.find((held) => state.leases.holder(held, now).until - now < VILLAGER.renewBefore * DAY_MINUTES && holes - BEDS[held].holes < want && !takenIn(bedClaims, held, worker.id));
+    const job = leaseBed(bed, purse, seed);
+    if (!job) return null;
+    const left = purse.money - leasePrice(FARMING.leases[job.offer], bed);
+    return renewWorth({ seeds: purse.total('seed'), left, reserve: studyReserve(!!worker.seated), holes: BEDS[bed].holes }) ? job : null;
   }
 
   function leaseJob(actor, purse, from, seed, shortfall) {
@@ -900,22 +904,29 @@ export function createFarm({ ledger, nameOf, nav }) {
       } else if (fertilizer > 0 && plant.missed > 0 && worthFertilizing(plant) && consider(index, 'fertilize', 3, undefined, worthAt(plant, 'fertilize'))) fertilizer -= 1;
     });
     const byScore = () => found.sort((a, b) => a.score - b.score);
+    const rankLease = (job, rank) => {
+      if (job) found.push({ ...job, score: rank * 1000 + Math.hypot(job.stand.x - worker.position.x, job.stand.z - worker.position.z) });
+    };
     const want = holesWanted(purse.money);
-    if (owned < want && seedChoice) {
-      const beds = state.leases.heldBy(worker.id, gameNow());
-      const renew = found.length || !beds.length ? null : renewJob(worker.id, beds, purse, seedChoice);
-      if (renew) return [renew];
-      let seeds = Math.min(purse.count(seedId(seedChoice)), want - owned);
+    const beds = state.leases.heldBy(worker.id, gameNow());
+    rankLease(renewJob(worker, beds, purse, seedChoice, want), 2.5);
+    if (owned < want) {
+      const stock = Object.keys(CROPS)
+        .map((crop) => ({ crop, left: purse.count(seedId(crop)) }))
+        .filter(({ left }) => left > 0)
+        .sort((a, b) => b.left - a.left);
+      let room = want - owned;
       let empty = 0;
       state.spots.forEach((plant, index) => {
         if (plant.stage !== 0 || !beds.includes(bedOf(index))) return;
         empty += 1;
-        if (seeds > 0 && consider(index, 'plant', 4, seedChoice)) seeds -= 1;
+        const seed = stock.find(({ left }) => left > 0);
+        if (room > 0 && seed && consider(index, 'plant', 4, seed.crop)) {
+          seed.left -= 1;
+          room -= 1;
+        }
       });
-      if (!found.length && owned + empty < want) {
-        const lease = leaseJob(worker.id, purse, worker.position, seedChoice, want - owned - empty);
-        return lease ? [lease] : [];
-      }
+      if (seedChoice && owned + empty < want) rankLease(leaseJob(worker.id, purse, worker.position, seedChoice, want - owned - empty), 4.5);
     }
     return byScore();
   }
@@ -975,14 +986,20 @@ export function createFarm({ ledger, nameOf, nav }) {
       return mine.length ? mine[Math.floor(Math.random() * mine.length)] : -1;
     },
     plots(actor) {
+      const beds = state.leases.heldBy(actor, gameNow());
       let owned = 0;
       let ripe = 0;
-      for (const plant of state.spots) {
-        if (plant.stage === 0 || plant.owner !== actor) continue;
+      let open = 0;
+      state.spots.forEach((plant, index) => {
+        if (plant.stage === 0) {
+          if (beds.includes(bedOf(index))) open += 1;
+          return;
+        }
+        if (plant.owner !== actor) return;
         owned += 1;
         if (plant.stage === RIPE) ripe += 1;
-      }
-      return { owned, ripe };
+      });
+      return { owned, ripe, open };
     },
     jobFor(worker, seedChoice) {
       return jobsFor(worker, seedChoice)[0] ?? null;
