@@ -426,7 +426,7 @@ export const ABSORB = {
 
 export const ARENA = {
   deck: 'n2',
-  size: 8,
+  size: 16,
   stages: 8,
   schedule: [
     { weekdays: [1, 2, 3, 4, 5], hours: [5, 9, 13, 15, 21] },
