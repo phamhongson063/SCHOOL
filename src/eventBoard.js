@@ -1,10 +1,11 @@
-import { BLESSING } from './config.js';
+import { BLESSING, LANTERN } from './config.js';
 import { clockText, dayOf, DAY_MINUTES } from './clock.js';
 import { arenaStarts } from './arenaSchedule.js';
 import { arenaWindow } from './arena.js';
 import { blessingSlots } from './economy.js';
 import { el } from './dialog.js';
 import { lotoEnd, lotoStart } from './lotoRules.js';
+import { showEnd, showStart, slotStarts } from './fireworksSchedule.js';
 
 const REFRESH_MS = 3000;
 const OTHER_PANELS = [
@@ -56,12 +57,16 @@ export function createEventBoard({ now }) {
     const blessing = blessingSlots(day).map(({ start, end }) => span(base + start, base + end));
     const arena = arenaStarts(day).map((start) => arenaWindow({ at: base + start })).map(({ from, to }) => span(from, to));
     const loto = [{ from: lotoStart(day), to: lotoEnd(day), text: clockText(lotoStart(day)) }];
-    const nearest = nearestSlot([...blessing, ...arena, ...loto], time);
+    const lantern = [span(base + LANTERN.start, base + LANTERN.end)];
+    const fireworks = slotStarts(day).map((slot) => span(showStart(day, slot), showEnd(day, slot)));
+    const nearest = nearestSlot([...blessing, ...arena, ...loto, ...lantern, ...fireworks], time);
     const scroll = rows.scrollTop;
     rows.replaceChildren(
       eventCard('✨', 'Chúc phúc', `${blessing.length}/${BLESSING.windows.length} buổi`, blessing, nearest),
       eventCard('🏆', 'Lôi đài', `${arena.length} trận`, arena, nearest),
       eventCard('🎴', 'Lô tô chữ', '', loto, nearest),
+      eventCard('🏮', 'Đèn trời', '', lantern, nearest),
+      eventCard('🎆', 'Pháo hoa', '', fireworks, nearest),
     );
     rows.scrollTop = scroll;
   }

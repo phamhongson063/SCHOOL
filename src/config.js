@@ -339,7 +339,7 @@ export const ECONOMY = {
   fundSeed: 5000,
   living: 12,
   pollTax: 2,
-  guardFee: 1,
+  guardFee: 5,
   houseTax: 0.0001,
   buyback: 0.8,
   thrift: 0.6,
@@ -555,7 +555,7 @@ export const QUEST = {
 };
 
 export const LANTERN = {
-  fee: 3,
+  fee: 10,
   signOpen: 6 * 60,
   start: 20 * 60 + 30,
   end: 21 * 60 + 30,
