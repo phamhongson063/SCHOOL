@@ -2566,6 +2566,20 @@ dialog.paper.phrase-quiz {
   padding: 14px 18px 16px;
 }
 
+dialog.paper.kanji .quiz-body,
+dialog.paper.phrase-quiz:not(.lantern-quiz) .quiz-body {
+  display: flex;
+  flex-direction: column;
+  min-height: min(470px, calc(100dvh - 48px));
+}
+
+dialog.paper.kanji .kanji-word,
+dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-text,
+dialog.paper.kanji .kanji-options,
+dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
+  margin-top: auto;
+}
+
 .quiz-head {
   display: flex;
   align-items: center;

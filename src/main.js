@@ -1659,6 +1659,13 @@ const noticeSpot = {
     return null;
   },
 };
+
+const hallRankSpot = {
+  act(id, target) {
+    hallRank.open(target.deck);
+    return null;
+  },
+};
 const lodgeDesk = createLodgeDesk({ purse, context: () => context, onRent: (id) => sleepAtLodge(id) });
 
 const blessingAltar = {
@@ -1864,7 +1871,9 @@ function sceneClick(clientX, clientY, run) {
         return;
       }
       if (option.id === 'rank') {
-        hallRank.open(deck);
+        leaveLine();
+        endBooking();
+        goDo(hallRankSpot, { stand: teacher.stand, x: teacher.at.x, z: teacher.at.z, deck }, 'rank');
         return;
       }
       endBooking();
