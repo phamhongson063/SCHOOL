@@ -1,4 +1,4 @@
-import { ARENA, DAYLIGHT, MIND } from './config.js';
+import { ARENA, MIND } from './config.js';
 import { certify } from './certify.js';
 import { absorption } from './absorption.js';
 import { fluency } from './fluency.js';
@@ -8,7 +8,7 @@ import { DECKS } from './studyDecks.js';
 import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
 import { worldKey } from './saveKeys.js';
-import { DAY_MINUTES, dayOf, minuteOfDay } from './clock.js';
+import { DAY_MINUTES, dayOf } from './clock.js';
 import { shuffle } from './random.js';
 import { arenaStarts } from './arenaSchedule.js';
 
@@ -30,12 +30,7 @@ const isHuman = (id) => id === PLAYER;
 const sideOf = (match, id) => (match.a === id ? 'a' : match.b === id ? 'b' : null);
 const signature = (event) => `${event.phase}:${event.round}:${event.rounds[event.round]?.filter((match) => match.winner).length ?? 0}`;
 
-function sizeAt(at) {
-  const minute = minuteOfDay(at);
-  return minute >= DAYLIGHT.sunrise && minute < DAYLIGHT.sunset ? ARENA.size.day : ARENA.size.night;
-}
-
-export const capacityOf = (event) => event.size ?? sizeAt(event.at);
+export const capacityOf = (event) => event.size ?? ARENA.size;
 
 export function arenaMinutes(size) {
   const turn = (ARENA.read + ARENA.seconds + ARENA.pause) / 60;
@@ -49,7 +44,7 @@ export function arenaMinutes(size) {
 
 export const arenaWindow = (event) => ({ from: event.at, to: event.at + arenaMinutes(capacityOf(event)) });
 
-const blankEvent = (at) => ({ at, size: sizeAt(at), phase: 'open', deck: ARENA.deck, entrants: [], drafted: [], away: [], pot: 0, rounds: [], round: -1, places: [] });
+const blankEvent = (at) => ({ at, size: ARENA.size, phase: 'open', deck: ARENA.deck, entrants: [], drafted: [], away: [], pot: 0, rounds: [], round: -1, places: [] });
 
 function slotOf(now) {
   const day = dayOf(now);

@@ -207,7 +207,7 @@ export const CERTIFY = {
   relearnFee: 15,
   sitSeconds: 15 * 60,
   relearnSitSeconds: 30 * 60,
-  sitWords: 2,
+  sitWords: 3,
   seatRest: 5 * 60,
   internalFee: 4,
   internalMinutes: 5,
@@ -426,7 +426,7 @@ export const ABSORB = {
 
 export const ARENA = {
   deck: 'n2',
-  size: { day: 16, night: 8 },
+  size: 8,
   stages: 8,
   schedule: [
     { weekdays: [1, 2, 3, 4, 5], hours: [5, 9, 13, 15, 21] },
@@ -447,7 +447,7 @@ export const ARENA = {
   hardSeconds: 10,
   read: 5,
   turns: 12,
-  finalSets: 3,
+  finalSets: 1,
   tiers: { easy: 2, hard: 6 },
   combo: { step: 0.15, max: 3 },
   rage: { below: 0.3, boost: 1.5 },
@@ -477,7 +477,6 @@ export const TOWNHALL = {
 export const FIREWORKS = {
   fee: 5,
   slots: [
-    { start: 12 * 60, signOpen: 11 * 60, weekdays: [6, 0] },
     { start: 22 * 60 + 45, signOpen: 18 * 60 },
   ],
   night: 22 * 60 + 45,
