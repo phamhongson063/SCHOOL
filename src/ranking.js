@@ -1,4 +1,4 @@
-import { RANKING } from './config.js';
+import { RANKING, LANTERN, FIREWORKS } from './config.js';
 import { clockText, dayOf, minuteOfDay, DAY_MINUTES } from './clock.js';
 import { amount, coins, placeText } from './format.js';
 import { PLAYER } from './inventory.js';
@@ -11,7 +11,6 @@ import { netWorth, intellectEarned } from './profileRules.js';
 import { readSaved } from './persist.js';
 
 const KEY = worldKey('ranking');
-const DAILY_TABS = new Set(['arena', 'lantern', 'fireworks']);
 const CHECK_MS = 5000;
 
 function load() {
@@ -32,6 +31,14 @@ function dailyCheckpoint(minutes) {
   const day = dayOf(minutes - RANKING.dailyHour);
   return { day, at: day * DAY_MINUTES + RANKING.dailyHour };
 }
+
+function eventCheckpoint(minutes, end) {
+  const day = dayOf(minutes - end);
+  return { day, at: day * DAY_MINUTES + end };
+}
+
+const lanternCheckpoint = (minutes) => eventCheckpoint(minutes, LANTERN.end);
+const fireworksCheckpoint = (minutes) => eventCheckpoint(minutes, Math.max(...FIREWORKS.slots.map((slot) => slot.start)) + FIREWORKS.minutes);
 
 function richSpan(className, text) {
   const node = el('span', className);
@@ -78,16 +85,29 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const worthBaseFor = (day) => dayBase(board?.worthBase, board?.rows, everyoneIds, worthOf, day);
   const intellectBaseFor = (day) => dayBase(board?.intellectBase, board?.intellect, everyoneIds, intellectOf, day);
 
-  const dailyFresh = (previous) => previous?.dailyDay === dailyCheckpoint(now()).day && previous.arenaVersion === arena.version && !!previous.arena && !!previous.lantern && !!previous.fireworksTotal;
+  const dailyFresh = (previous) => previous?.dailyDay === dailyCheckpoint(now()).day && previous.arenaVersion === arena.version && !!previous.arena;
+  const lanternFresh = (previous) => previous?.lanternDay === lanternCheckpoint(now()).day && !!previous.lantern;
+
+  function lanternBoard(previous) {
+    if (lanternFresh(previous)) return { lantern: previous.lantern, lanternDay: previous.lanternDay, lanternAt: previous.lanternAt };
+    const checkpoint = lanternCheckpoint(now());
+    return { lantern: standings(lanternsOf, previous?.lantern), lanternDay: checkpoint.day, lanternAt: checkpoint.at };
+  }
+
+  const fireworksFresh = (previous) => previous?.fireworksDay === fireworksCheckpoint(now()).day && previous.fireworksSettled === fireworks.lastDay && !!previous.fireworksTotal;
+
+  function fireworksBoard(previous) {
+    if (fireworksFresh(previous)) return { fireworksTotal: previous.fireworksTotal, fireworksDay: previous.fireworksDay, fireworksAt: previous.fireworksAt, fireworksSettled: previous.fireworksSettled };
+    const checkpoint = fireworksCheckpoint(now());
+    return { fireworksTotal: standings(fireworksOf, previous?.fireworksTotal), fireworksDay: checkpoint.day, fireworksAt: checkpoint.at, fireworksSettled: fireworks.lastDay };
+  }
 
   function dailyBoard(previous) {
-    if (dailyFresh(previous)) return { arena: previous.arena, arenaVersion: previous.arenaVersion, lantern: previous.lantern, fireworksTotal: previous.fireworksTotal, dailyDay: previous.dailyDay, dailyAt: previous.dailyAt };
+    if (dailyFresh(previous)) return { arena: previous.arena, arenaVersion: previous.arenaVersion, dailyDay: previous.dailyDay, dailyAt: previous.dailyAt };
     const checkpoint = dailyCheckpoint(now());
     return {
       arena: standings(titlesOf, previous?.arenaVersion === arena.version ? previous?.arena : null),
       arenaVersion: arena.version,
-      lantern: standings(lanternsOf, previous?.lantern),
-      fireworksTotal: standings(fireworksOf, previous?.fireworksTotal),
       dailyDay: checkpoint.day,
       dailyAt: checkpoint.at,
     };
@@ -97,10 +117,21 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     const certsBase = certsBaseFor(dayOf(at));
     const worthBase = worthBaseFor(dayOf(at));
     const intellectBase = intellectBaseFor(dayOf(at));
-    board = { ...dailyBoard(board), slot, at, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows), intellectBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
+    board = { ...dailyBoard(board), ...lanternBoard(board), ...fireworksBoard(board), slot, at, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows), intellectBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
+    save();
+  }
+
+  function save() {
     try {
       writeGameItem(KEY, JSON.stringify(board));
     } catch {}
+  }
+
+  const intellectChanged = () => board.intellect.some(({ id, score }) => intellectOf(id) !== score);
+
+  function refreshIntellect() {
+    board = { ...board, intellect: standings(intellectOf, board.intellectBase.rows) };
+    save();
   }
 
   const scoreCell = {
@@ -136,14 +167,15 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     const pick = { certs: board.certs, intellect: board.intellect, arena: board.arena.filter((entry) => entry.score > 0), lantern: board.lantern.filter((entry) => entry.score > 0), fireworks: board.fireworksTotal.filter((entry) => entry.score > 0) };
     const rows = (pick[tab] ?? board.rows).filter((entry) => names.has(entry.id));
     list.replaceChildren(...(rows.length ? rows.map(row) : [el('li', 'rank-empty', 'Chưa có nhà vô địch.')]));
-    stamp.textContent = `Cập nhật lúc ${clockText(DAILY_TABS.has(tab) ? board.dailyAt : board.at)}`;
+    stamp.textContent = `Cập nhật lúc ${clockText({ arena: board.dailyAt, lantern: board.lanternAt, fireworks: board.fireworksAt }[tab] ?? board.at)}`;
   }
 
   function update() {
     const checkpoint = latestCheckpoint(now());
     const certsFresh = board?.certs?.every(({ id }) => learners.has(id));
-    if (board?.slot === checkpoint.slot && certsFresh && board.intellect && dailyFresh(board)) return;
-    snapshot(checkpoint);
+    if (board?.slot !== checkpoint.slot || !certsFresh || !board.intellect || !dailyFresh(board) || !lanternFresh(board) || !fireworksFresh(board)) snapshot(checkpoint);
+    else if (intellectChanged()) refreshIntellect();
+    else return;
     if (dialog.open) render();
   }
 

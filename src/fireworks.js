@@ -374,6 +374,9 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
       return play ? fireworksPace(play) : null;
     },
     totalOf: (id) => state.totals[id] ?? 0,
+    get lastDay() {
+      return state.last?.day ?? null;
+    },
     get champions() {
       return state.champions;
     },

@@ -1120,7 +1120,7 @@ const profileDialog = createProfile({
 createRanking({ ledger, bank, estate, arena, lanterns, fireworks, people: everyone, learners: traitHolders, now: gameNow, onPick: profileDialog.open });
 const hallRank = createHallRank({ people: [{ id: PLAYER, name: 'Bạn' }, ...town.all.map((member) => ({ id: member.id, name: member.name }))], onPick: profileDialog.open });
 document.getElementById('vitals').addEventListener('click', () => profileDialog.open(PLAYER));
-createStandingsBoard({ buttonId: 'lanternBtn', boardId: 'lanternBoard', icon: '🏮', active: () => lanterns.active(gameNow()), standings: () => lanterns.standings(gameNow()), people: everyone, onPick: profileDialog.open });
+createStandingsBoard({ buttonId: 'lanternBtn', boardId: 'lanternBoard', icon: '🏮', active: () => lanterns.active(gameNow()), standings: () => lanterns.standings(gameNow()), people: everyone, every: 0, onPick: profileDialog.open });
 createStandingsBoard({ buttonId: 'fireworksBtn', boardId: 'fireworksBoard', icon: '🎆', active: () => fireworks.live(gameNow()), standings: () => fireworks.standings(gameNow()), people: everyone, every: 5000, onPick: profileDialog.open });
 window.census = () => economy.census();
 window.fireworksPace = () => fireworks.pace(PLAYER);
