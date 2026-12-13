@@ -12,7 +12,7 @@ import { quests } from './quests.js';
 import { studyTime } from './studyTime.js';
 import { NPC, classTeacherOf } from './npcIds.js';
 import { applySpeech, planSpeech } from './speaking.js';
-import { TRAINING_SPAN, payTraining, trainingEarned, trainingThink, trainingTriesLeft } from './training.js';
+import { TRAINING_SPAN, payTraining, trainingIntellect, trainingThink, trainingTriesLeft } from './training.js';
 import { realSeconds } from './clock.js';
 import { browseSeconds, drillIntellect } from './drillRules.js';
 
@@ -565,7 +565,7 @@ export class SchoolBehavior {
       }, between(0.5, 2));
       return;
     }
-    this.training = { until: this.now + realSeconds(TRAINING.minutes), at: this.now + BLESSING.firstQuiz, answerAt: null, correct: 0 };
+    this.training = { until: this.now + realSeconds(TRAINING.minutes), at: this.now + BLESSING.firstQuiz, answerAt: null, correct: 0, total: 0 };
     this.studying = true;
   }
 
@@ -573,7 +573,7 @@ export class SchoolBehavior {
     const run = this.training;
     if (!run) return;
     if (t >= run.until || this.fireworksSeatWanted(this.town.context)) {
-      this.training = null;
+      this.finishTraining(t);
       this.studyRestAt = t + SELF_STUDY.cooldown;
       this.rise(() => {
         this.task = null;
@@ -591,13 +591,19 @@ export class SchoolBehavior {
     if (t < run.answerAt) return;
     run.answerAt = null;
     run.at = t + TRAINING.gap;
+    run.total += 1;
     if (!this.answerPool()) return;
     run.correct += 1;
-    const earned = trainingEarned(run.correct);
-    if (earned > 0) {
-      this.purse.addIntellect(earned);
-      this.say('💡', 1.6);
-    } else this.say('✓', 1.2);
+    this.say('✓', 1.2);
+  }
+
+  finishTraining(t = this.now) {
+    const run = this.training;
+    this.training = null;
+    const gained = run ? trainingIntellect(run, t >= run.until) : 0;
+    if (gained <= 0) return;
+    this.purse.addIntellect(gained);
+    this.say('💡', 1.6);
   }
 
   examFeeOf(deck) {

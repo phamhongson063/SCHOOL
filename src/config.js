@@ -600,8 +600,12 @@ export const TRAINING = {
   minutes: 15,
   gap: 1,
   villagerAnswer: [7, 15],
-  intellectPer: 25,
-  maxIntellect: 3,
+  intellectTiers: [
+    [0.9, 3],
+    [0.8, 2],
+    [0.7, 1],
+  ],
+  minAnswers: 20,
   dailyTries: 5,
   shortValue: 10,
 };

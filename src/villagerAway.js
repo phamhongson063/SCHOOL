@@ -561,7 +561,7 @@ export function createAwaySim({ town, contextAt }) {
 
   function train(member, clock, { seat }) {
     if (!payTraining(member.purse, member.id)) return AWAY.walk;
-    const gained = trainingIntellect(trainingAnswers(() => member.answerPool()));
+    const gained = trainingIntellect(trainingAnswers(() => member.answerPool()), true);
     if (gained > 0) member.purse.addIntellect(gained);
     seat.push([clock, clock + AWAY.walk + TRAINING.minutes]);
     memoOf(member).studyAt = clock + AWAY.walk + TRAINING.minutes + COOLDOWN;

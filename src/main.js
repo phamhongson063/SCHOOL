@@ -48,7 +48,7 @@ import { LOW_POWER } from './quality.js';
 import { freeze, X_AXIS } from './toon.js';
 import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, hoursText, clockText, dateText } from './clock.js';
 import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, QUIZ, BLESSING, CERTIFY, LANTERN, LOTO, TRAINING } from './config.js';
-import { trainingEarned, trainingIntellect } from './training.js';
+import { trainingIntellect } from './training.js';
 import { createFireworks } from './fireworks.js';
 import { createFireworksShow } from './fireworksShow.js';
 import { createFireworksPanel } from './fireworksPanel.js';
@@ -1532,8 +1532,9 @@ trainingOpen.addEventListener('click', () => {
 });
 
 async function runTraining(session) {
-  const active = () => !purse.sleeping && player.posture === 'seated' && player.seat === session.seat && context.minutes < session.until;
-  while (active()) {
+  const seated = () => !purse.sleeping && player.posture === 'seated' && player.seat === session.seat;
+  const timeUp = () => context.minutes >= session.until;
+  while (seated() && !timeUp()) {
     if (session.minimized) {
       await pause(200);
       continue;
@@ -1541,19 +1542,15 @@ async function runTraining(session) {
     const keys = certify.pool(PLAYER);
     if (!keys.length) break;
     const onAnswer = (right) => {
+      session.total += 1;
       if (!right) {
         uiSounds.wrong();
         return;
       }
       uiSounds.correct();
       session.correct += 1;
-      const earned = trainingEarned(session.correct);
-      if (earned > 0) {
-        purse.addIntellect(earned);
-        regen.intellect(earned, player.position);
-      }
     };
-    const result = await kanjiQuiz.ask({ keys, icon: '🏋️', note: `✅ ${session.correct}`, clock: trainingClock(session.until), quick: true, brief: true, closeAfter: BLESSING.quizCloseMs, lock: BLESSING.answerLock, choices: 3, kind: Math.random() < 0.5 ? 'reading' : 'meaning', minimizable: true, onAnswer });
+    const result = await kanjiQuiz.ask({ keys, icon: '🏋️', note: `✅ ${session.correct} ❌ ${session.total - session.correct}`, clock: trainingClock(session.until), quick: true, brief: true, closeAfter: BLESSING.quizCloseMs, lock: BLESSING.answerLock, choices: 3, kind: Math.random() < 0.5 ? 'reading' : 'meaning', minimizable: true, onAnswer });
     if (result.entry && !result.cancelled) certify.markWeak(PLAYER, result.entry.key, result.correct);
     if (result.minimized) {
       session.minimized = true;
@@ -1562,6 +1559,7 @@ async function runTraining(session) {
     }
     await pause(TRAINING.gap * 1000);
   }
+  return seated() && timeUp();
 }
 
 function beginTraining(trip) {
@@ -1570,16 +1568,20 @@ function beginTraining(trip) {
     player.standUp();
     return;
   }
-  const session = (training = { seat: trip.seat, until: context.minutes + TRAINING.minutes, correct: 0, minimized: false });
+  const session = (training = { seat: trip.seat, until: context.minutes + TRAINING.minutes, correct: 0, total: 0, minimized: false });
   showTraining(true);
   setTimeout(async () => {
-    await runTraining(session);
+    const satFull = await runTraining(session);
     training = null;
     sitDim.classList.remove('on');
     trainingOpen.hidden = true;
     if (player.posture === 'seated' && player.seat === session.seat) player.standUp();
-    const gained = trainingIntellect(session.correct);
-    sayPlayer(`Rèn luyện xong: đúng ${session.correct} câu${gained > 0 ? `, +${gained} 💡` : ''}.`, 3);
+    const gained = trainingIntellect(session, satFull);
+    if (gained > 0) {
+      purse.addIntellect(gained);
+      regen.intellect(gained, player.position);
+    }
+    sayPlayer(`Rèn luyện xong: đúng ${session.correct}/${session.total} câu${gained > 0 ? `, +${gained} 💡` : ''}.`, 3);
   }, SIT_DIM_MS);
 }
 

@@ -404,7 +404,7 @@ export class Villager {
     this.studying = false;
     this.examResults = null;
     this.examDeck = null;
-    this.training = null;
+    this.finishTraining();
     this.internalResults = null;
     this.internalDeck = null;
     this.readingResult = null;
