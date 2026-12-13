@@ -174,9 +174,9 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
       return;
     }
     const fee = examFee(deck);
-    if (!purse.take('intellect', CERTIFY.examIntellect)) return;
+    if (!purse.payIntellect(CERTIFY.examIntellect)) return;
     if (!purse.spend(fee)) {
-      purse.add('intellect', CERTIFY.examIntellect);
+      purse.refundIntellect(CERTIFY.examIntellect);
       return;
     }
     economy.tuition(NPC.teacher, fee);

@@ -79,6 +79,8 @@ function clean(raw) {
   }
   const legacyIntellect = Math.floor(Number(raw.intellect) || 0);
   if (legacyIntellect > 0) account.items.intellect = (account.items.intellect ?? 0) + legacyIntellect;
+  const intellectSpent = Math.floor(Number(raw.intellectSpent) || 0);
+  if (intellectSpent > 0) account.intellectSpent = intellectSpent;
   return account;
 }
 
@@ -144,6 +146,21 @@ export class Purse {
 
   addIntellect(amount) {
     this.add('intellect', Math.floor(amount));
+  }
+
+  get intellectSpent() {
+    return this.data.intellectSpent ?? 0;
+  }
+
+  payIntellect(amount) {
+    if (!(amount > 0) || this.intellect < amount) return false;
+    this.data.intellectSpent = this.intellectSpent + amount;
+    return this.take('intellect', amount);
+  }
+
+  refundIntellect(amount) {
+    this.data.intellectSpent = Math.max(0, this.intellectSpent - amount);
+    this.add('intellect', amount);
   }
 
   get full() {

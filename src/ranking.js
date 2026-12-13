@@ -7,7 +7,7 @@ import { setRich } from './goldArt.js';
 import { writeGameItem } from './seal.js';
 import { worldKey } from './saveKeys.js';
 import { certify } from './certify.js';
-import { netWorth } from './profileRules.js';
+import { netWorth, intellectEarned } from './profileRules.js';
 import { readSaved } from './persist.js';
 
 const KEY = worldKey('ranking');
@@ -51,8 +51,10 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const titlesOf = (id) => arena.titlesOf(id);
   const learnerIds = people.map(({ id }) => id).filter((id) => learners.has(id));
   const worthOf = (id) => netWorth(id, { ledger, bank, estate });
+  const intellectOf = (id) => intellectEarned(id, ledger);
+  const everyoneIds = people.map(({ id }) => id);
 
-  function standings(score, previous, ids = people.map(({ id }) => id)) {
+  function standings(score, previous, ids = everyoneIds) {
     const before = new Map((previous ?? []).map((row) => [row.id, row.score]));
     const rows = ids.map((id) => ({ id, score: score(id) })).sort((a, b) => b.score - a.score);
     rows.forEach((row, i) => {
@@ -66,11 +68,15 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const lanternsOf = (id) => lanterns.totalOf(id);
   const fireworksOf = (id) => fireworks.totalOf(id);
 
-  function certsBaseFor(day) {
-    if (board?.certsBase?.day === day) return board.certsBase;
-    const rows = board?.certs ?? learnerIds.map((id) => ({ id, score: certsOf(id) }));
+  function dayBase(base, latest, ids, score, day) {
+    if (base?.day === day) return base;
+    const rows = latest ?? ids.map((id) => ({ id, score: score(id) }));
     return { day, rows: rows.map(({ id, score }) => ({ id, score })) };
   }
+
+  const certsBaseFor = (day) => dayBase(board?.certsBase, board?.certs, learnerIds, certsOf, day);
+  const worthBaseFor = (day) => dayBase(board?.worthBase, board?.rows, everyoneIds, worthOf, day);
+  const intellectBaseFor = (day) => dayBase(board?.intellectBase, board?.intellect, everyoneIds, intellectOf, day);
 
   const dailyFresh = (previous) => previous?.dailyDay === dailyCheckpoint(now()).day && previous.arenaVersion === arena.version && !!previous.arena && !!previous.lantern && !!previous.fireworksTotal;
 
@@ -89,7 +95,9 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
 
   function snapshot({ slot, at }) {
     const certsBase = certsBaseFor(dayOf(at));
-    board = { ...dailyBoard(board), slot, at, rows: standings(worthOf, board?.rows), certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
+    const worthBase = worthBaseFor(dayOf(at));
+    const intellectBase = intellectBaseFor(dayOf(at));
+    board = { ...dailyBoard(board), slot, at, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows), intellectBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
     try {
       writeGameItem(KEY, JSON.stringify(board));
     } catch {}
@@ -98,6 +106,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const scoreCell = {
     worth: (worth) => richSpan(worth < 0 ? 'rank-worth debt' : 'rank-worth', coins(worth)),
     certs: (count) => el('span', 'rank-worth', `🎓 ${amount(count)}`),
+    intellect: (count) => el('span', 'rank-worth', `💡 ${amount(count)}`),
     arena: (count) => el('span', 'rank-worth', `🏆 ${amount(count)}`),
     lantern: (count) => el('span', 'rank-worth', `🏮 ${amount(count)}`),
     fireworks: (count) => el('span', 'rank-worth', `🎆 ${amount(count)}`),
@@ -124,7 +133,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
 
   function render() {
     for (const node of tabs) node.setAttribute('aria-selected', String(node.dataset.tab === tab));
-    const pick = { certs: board.certs, arena: board.arena.filter((entry) => entry.score > 0), lantern: board.lantern.filter((entry) => entry.score > 0), fireworks: board.fireworksTotal.filter((entry) => entry.score > 0) };
+    const pick = { certs: board.certs, intellect: board.intellect, arena: board.arena.filter((entry) => entry.score > 0), lantern: board.lantern.filter((entry) => entry.score > 0), fireworks: board.fireworksTotal.filter((entry) => entry.score > 0) };
     const rows = (pick[tab] ?? board.rows).filter((entry) => names.has(entry.id));
     list.replaceChildren(...(rows.length ? rows.map(row) : [el('li', 'rank-empty', 'Chưa có nhà vô địch.')]));
     stamp.textContent = `Cập nhật lúc ${clockText(DAILY_TABS.has(tab) ? board.dailyAt : board.at)}`;
@@ -133,7 +142,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   function update() {
     const checkpoint = latestCheckpoint(now());
     const certsFresh = board?.certs?.every(({ id }) => learners.has(id));
-    if (board?.slot === checkpoint.slot && certsFresh && dailyFresh(board)) return;
+    if (board?.slot === checkpoint.slot && certsFresh && board.intellect && dailyFresh(board)) return;
     snapshot(checkpoint);
     if (dialog.open) render();
   }

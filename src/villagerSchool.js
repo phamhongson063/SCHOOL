@@ -656,9 +656,9 @@ export class SchoolBehavior {
     const purse = this.purse;
     const ready = deck && this.examReady(deck);
     const fee = this.examFeeOf(deck);
-    if (!ready || !purse.take('intellect', CERTIFY.examIntellect)) return null;
+    if (!ready || !purse.payIntellect(CERTIFY.examIntellect)) return null;
     if (!purse.spend(fee)) {
-      purse.add('intellect', CERTIFY.examIntellect);
+      purse.refundIntellect(CERTIFY.examIntellect);
       return null;
     }
     economy.tuition(NPC.teacher, fee, this.id);

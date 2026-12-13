@@ -25,6 +25,11 @@ export function netWorth(id, { ledger, bank, estate }) {
   return Math.floor(ledger.accounts[id]?.money ?? 0) + bank.deposited(id) - bank.debt(id) - Math.ceil(trade.debtOf(id)) + (estate.houseOf(id)?.price ?? 0);
 }
 
+export function intellectEarned(id, ledger) {
+  const account = ledger.accounts[id];
+  return (account?.items?.intellect ?? 0) + (account?.intellectSpent ?? 0);
+}
+
 const share = (value, [lo, hi]) => Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
 
 export function habitsOf(id, takesPart = true) {
