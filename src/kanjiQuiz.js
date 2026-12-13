@@ -443,7 +443,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
           }, lock * 1000);
         }
         const started = performance.now();
-        const total = ((seconds ?? quizSeconds(asked.kind, phrase)) + readSeconds(asked.lines)) * 1000;
+        const total = ((asked.kind === 'order' ? PHRASE_QUIZ.orderSeconds : seconds ?? quizSeconds(asked.kind, phrase)) + readSeconds(asked.lines)) * 1000;
         Object.assign(pending, { started, total });
         ui.bar.style.transform = 'scaleX(1)';
         pending.tick = setInterval(() => {
