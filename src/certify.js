@@ -215,7 +215,12 @@ function fill(actor, state, deck) {
   state.counts = Object.fromEntries(Object.entries(state.counts).filter(([key]) => state.batch.includes(key)));
 }
 
-const dailyForgets = (count) => Math.floor(count / CERTIFY.forgetPer);
+function dailyForgets(count) {
+  if (!count) return 0;
+  let forgets = 1;
+  while (forgets < CERTIFY.forgetMax && count >= (CERTIFY.forgetStep * forgets * (forgets + 1)) / 2) forgets += 1;
+  return forgets;
+}
 
 function forgetDays(state, days) {
   let lost = 0;
