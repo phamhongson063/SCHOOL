@@ -1,8 +1,12 @@
 const MUSIC_KEY = 'langsch.music';
 const MUSIC_FADE = 0.15;
+const HUSH_FADE = 0.15;
+const RETURN_FADE = 0.8;
 
 let ctx = null;
 let musicOut = null;
+let hush = null;
+let hushed = false;
 let musicOn = readMusic();
 const waiting = [];
 const STREAM_POOL = 6;
@@ -76,11 +80,24 @@ export function onAudio(fn) {
 
 export function musicBus(context) {
   if (!musicOut) {
+    hush = context.createGain();
+    hush.gain.value = hushed ? 0 : 1;
+    hush.connect(context.destination);
     musicOut = context.createGain();
     musicOut.gain.value = musicOn ? 1 : 0;
-    musicOut.connect(context.destination);
+    musicOut.connect(hush);
   }
   return musicOut;
+}
+
+export function hushMusic(on) {
+  hushed = on;
+  if (!hush) return;
+  const now = hush.context.currentTime;
+  const level = hush.gain;
+  level.cancelScheduledValues(now);
+  level.setValueAtTime(level.value, now);
+  level.linearRampToValueAtTime(on ? 0 : 1, now + (on ? HUSH_FADE : RETURN_FADE));
 }
 
 export const musicEnabled = () => musicOn;

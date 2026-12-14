@@ -1,4 +1,4 @@
-import { onAudio } from './audio.js';
+import { hushMusic, onAudio } from './audio.js';
 import { loadSound } from './cloud.js';
 
 const clips = new Map();
@@ -22,6 +22,7 @@ export function stopVoice() {
   current = null;
   playing.onended = null;
   playing.stop();
+  hushMusic(false);
   playing.done();
 }
 
@@ -44,8 +45,10 @@ export async function playVoice(name, done = () => {}) {
   source.onended = () => {
     if (current !== source) return;
     current = null;
+    hushMusic(false);
     done();
   };
+  hushMusic(true);
   source.start();
   current = source;
   return true;
