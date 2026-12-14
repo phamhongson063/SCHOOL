@@ -490,6 +490,7 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, room, slots);
     if (!member.payReading(room)) return AWAY.walk;
     quests.note(member.id, 'read', ctx.day, simulateReading(member.id, room, CERTIFY.sitSeconds).passages, room);
+    member.drillOver(room, 'read', CERTIFY.sitSeconds);
     studyTime.add(member.id, room, SIT);
     memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;
     return AWAY.walk + SIT;

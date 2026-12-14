@@ -12,6 +12,7 @@ import { blessingSlots } from './economy.js';
 import { blessingOnDuty } from './keeperShift.js';
 import { arcSlots, claimHold, createSlotClaims, inSector, lineSlots } from './blessingSpots.js';
 import { LACQUER, STONE, STONE_DARK, TIMBER_DARK } from './palette.js';
+import { setRich } from './goldArt.js';
 
 const STONE_LIGHT = 0xcfc6b2;
 const BRONZE = 0x6e8577;
@@ -955,7 +956,7 @@ export function createBlessingDialog({ blessing, minutes, onJoin, onStart }) {
   });
 
   function show(message, { accept = null, label = 'OK' } = {}) {
-    text.textContent = message;
+    setRich(text, message);
     confirmed = accept;
     no.hidden = !accept;
     yes.textContent = label;

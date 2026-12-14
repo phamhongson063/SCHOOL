@@ -233,7 +233,7 @@ export function createRegen({ scene, camera, purse }) {
     pops.append(el);
   }
 
-  function flyToBag(center) {
+  function flyToBag(center, icon, className) {
     screen.set(center.x, center.y + HEAD_LIFT, center.z).project(camera);
     if (screen.z > 1) return;
     const bag = document.getElementById('bagBtn');
@@ -243,8 +243,8 @@ export function createRegen({ scene, camera, purse }) {
     const dx = target.left + target.width / 2 - x0;
     const dy = target.top + target.height / 2 - y0;
     const el = document.createElement('span');
-    el.className = 'intellect-fly';
-    el.textContent = '💡';
+    el.className = className;
+    el.textContent = icon;
     el.style.left = `${x0}px`;
     el.style.top = `${y0}px`;
     pops.append(el);
@@ -286,7 +286,14 @@ export function createRegen({ scene, camera, purse }) {
       bulb.className = 'regen-bulb';
       bulb.textContent = '💡';
       floatUp([`+${gained}`, bulb], center, HEAD_LIFT);
-      flyToBag(center);
+      flyToBag(center, '💡', 'intellect-fly');
+    },
+    diamond(gained, center) {
+      const gem = document.createElement('span');
+      gem.className = 'regen-bulb regen-gem';
+      gem.textContent = '💎';
+      floatUp([`+${gained}`, gem], center, HEAD_LIFT);
+      flyToBag(center, '💎', 'intellect-fly diamond-fly');
     },
     update(dt, t, center, amount, resting, minutes) {
       if (!resting || amount < 1) mark = null;

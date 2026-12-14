@@ -35,6 +35,7 @@ ITEMS.rod = { icon: '🎣', name: 'Cần câu tre', kind: 'gear', unit: 'cái' }
 ITEMS.bait = { icon: '🪱', name: 'Mồi giun', kind: 'gear', unit: 'lần' };
 ITEMS.firefly = { icon: '✨', name: 'Đom đóm', kind: 'gear', unit: 'con' };
 ITEMS.intellect = { icon: '💡', name: 'Trí lực', kind: 'gear', unit: 'điểm' };
+ITEMS.diamond = { icon: '💎', name: 'Kim cương xanh', kind: 'gear', unit: 'viên' };
 ITEMS.energy = { icon: '⚡', name: 'Năng lượng', kind: 'energy', unit: 'điểm' };
 
 const GIFTS = ['fishing', 'intellect'];
@@ -81,6 +82,8 @@ function clean(raw) {
   if (legacyIntellect > 0) account.items.intellect = (account.items.intellect ?? 0) + legacyIntellect;
   const intellectSpent = Math.floor(Number(raw.intellectSpent) || 0);
   if (intellectSpent > 0) account.intellectSpent = intellectSpent;
+  const diamondsSpent = Math.floor(Number(raw.diamondsSpent) || 0);
+  if (diamondsSpent > 0) account.diamondsSpent = diamondsSpent;
   return account;
 }
 
@@ -161,6 +164,24 @@ export class Purse {
   refundIntellect(amount) {
     this.data.intellectSpent = Math.max(0, this.intellectSpent - amount);
     this.add('intellect', amount);
+  }
+
+  get diamonds() {
+    return this.count('diamond');
+  }
+
+  get diamondsSpent() {
+    return this.data.diamondsSpent ?? 0;
+  }
+
+  addDiamonds(amount) {
+    this.add('diamond', Math.floor(amount));
+  }
+
+  payDiamonds(amount) {
+    if (!(amount > 0) || this.diamonds < amount) return false;
+    this.data.diamondsSpent = this.diamondsSpent + amount;
+    return this.take('diamond', amount);
   }
 
   get full() {

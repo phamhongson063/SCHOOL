@@ -14,7 +14,7 @@ import { NPC, classTeacherOf } from './npcIds.js';
 import { applySpeech, planSpeech } from './speaking.js';
 import { TRAINING_SPAN, payTraining, trainingIntellect, trainingThink, trainingTriesLeft } from './training.js';
 import { realSeconds } from './clock.js';
-import { browseSeconds, drillIntellect } from './drillRules.js';
+import { browseSeconds, drillDiamonds, drillIntellect } from './drillRules.js';
 
 const INTERNAL_SEAT_RETRY = 1;
 
@@ -83,7 +83,8 @@ function sample(list, count) {
 
 export class SchoolBehavior {
   learnLeftOf(deck) {
-    return deck === RELEARN.id ? certify.relearnLeft(this.id) : certify.learnLeft(this.id, deck);
+    if (deck !== RELEARN.id) return certify.learnLeft(this.id, deck);
+    return certify.relearnDiamondsDue(this.id) <= this.purse.diamonds ? certify.relearnLeft(this.id) : [];
   }
 
   canTakeInternal(deck) {
@@ -403,8 +404,10 @@ export class SchoolBehavior {
     if (!this.readingResult || (t < this.readingUntil && !this.breakSit(this.town.context))) return;
     const { right, total, passages } = this.readingResult;
     this.readingResult = null;
+    const seconds = Math.min(t, this.readingUntil) - (this.readingUntil - CERTIFY.sitSeconds);
     quests.note(this.id, 'read', this.town.context.day, passages, this.seatRef.deck);
-    studyTime.add(this.id, this.seatRef.deck, (Math.min(t, this.readingUntil) - (this.readingUntil - CERTIFY.sitSeconds)) / 60);
+    studyTime.add(this.id, this.seatRef.deck, seconds / 60);
+    this.drillOver(this.seatRef.deck, 'read', seconds);
     this.town.studySeats.rest(this.seatRef, this, t + CERTIFY.seatRest);
     this.studyRestAt = t + SELF_STUDY.cooldown;
     if (total) this.say(`📖 ${right}/${total}`, 2.4);
@@ -709,10 +712,11 @@ export class SchoolBehavior {
   }
 
   drillOver(deck, mode, seconds) {
+    const diamonds = drillDiamonds(deck, mode, seconds);
+    if (diamonds > 0) this.purse.addDiamonds(diamonds);
     const gained = drillIntellect(deck, mode, seconds);
-    if (!(gained > 0)) return;
-    this.purse.addIntellect(gained);
-    this.say('💡', 1.6);
+    if (gained > 0) this.purse.addIntellect(gained);
+    if (gained > 0 || diamonds > 0) this.say(gained > 0 ? '💡' : '💎', 1.6);
   }
 
   selfStudyUpdate(t) {
@@ -834,7 +838,9 @@ export class SchoolBehavior {
 
   payStudy(deck) {
     const fee = certify.studyFee(deck, 'learn');
-    if (!this.purse.spend(fee)) return false;
+    const gems = deck === RELEARN.id ? certify.relearnDiamondsDue(this.id) : 0;
+    if (this.purse.diamonds < gems || !this.purse.spend(fee)) return false;
+    if (gems) certify.payRelearnGroup(this.id, this.purse);
     economy.tuition(classTeacherOf(deck), fee, this.id);
     return true;
   }

@@ -101,7 +101,7 @@ function restoreSkipped(state, deck, actor) {
   return state;
 }
 
-const blankRelearn = () => ({ day: null, tries: 0, examDay: null, examPassed: false, group: [] });
+const blankRelearn = () => ({ day: null, tries: 0, examDay: null, examPassed: false, group: [], paid: false });
 
 function cleanRelearn(raw) {
   const state = blankRelearn();
@@ -113,6 +113,7 @@ function cleanRelearn(raw) {
   state.examDay = pastDay(raw.examDay) ? raw.examDay : null;
   state.examPassed = raw.examPassed === true;
   state.group = Array.isArray(raw.group) ? [...new Set(raw.group.filter((key) => typeof key === 'string'))] : [];
+  state.paid = raw.paid === undefined ? state.group.length > 0 : raw.paid === true;
   return state;
 }
 
@@ -292,13 +293,16 @@ function trainingState(actor) {
 function openGroup(actor, lost) {
   const record = relearnState(actor);
   let group = record.group.filter((key) => lost.has(key));
-  if (!group.length) {
+  const fresh = !group.length;
+  if (fresh) {
     const started = [...lost.keys()].filter((key) => lost.get(key) !== STAGE.lost);
     const waiting = [...lost.keys()].filter((key) => lost.get(key) === STAGE.lost);
     group = lost.size >= CERTIFY.relearnGroup ? [...started, ...waiting].slice(0, Math.max(CERTIFY.relearnGroup, started.length)) : started;
   }
-  if (group.length !== record.group.length || group.some((key, i) => key !== record.group[i])) {
+  const moved = group.length !== record.group.length || group.some((key, i) => key !== record.group[i]);
+  if (moved || (fresh && record.paid)) {
     record.group = group;
+    if (fresh) record.paid = false;
     store.save();
   }
   return group;
@@ -687,6 +691,19 @@ export const certify = {
   },
   relearnWaiting(actor) {
     return relearnSplit(actor).waiting;
+  },
+  relearnDiamondsDue(actor) {
+    relearnSplit(actor);
+    const record = relearnState(actor);
+    return record.paid ? 0 : record.group.length * CERTIFY.relearnDiamonds;
+  },
+  payRelearnGroup(actor, purse) {
+    const due = this.relearnDiamondsDue(actor);
+    if (!due) return true;
+    if (!purse.payDiamonds(due)) return false;
+    relearnState(actor).paid = true;
+    changed(actor);
+    return true;
   },
   trainingsToday(actor) {
     return trainingState(actor).tries;

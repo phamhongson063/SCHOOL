@@ -4,7 +4,7 @@ import { certify } from './certify.js';
 import { studyTime } from './studyTime.js';
 import { japanese, spokenOf } from './ruby.js';
 import { CERTIFY, SPEAK } from './config.js';
-import { drillIntellect } from './drillRules.js';
+import { drillDiamonds, drillIntellect } from './drillRules.js';
 import { coins, notEnough } from './format.js';
 import { economy } from './economy.js';
 import { PLAYER } from './inventory.js';
@@ -50,7 +50,7 @@ function speakerLine(speaker, words, className = 'study-line') {
 
 const translationLine = (speaker, text) => el('span', 'study-line', speaker ? `${speaker}: ${text}` : text);
 
-export function createStudy({ purse, music = null, sounds = null, exams, onQualified = null, onSitOver = null, onPaid = null, onLearn = null, onSitMinute = null, onRead = null, onDrillIntellect = null, arenaClash = () => null }) {
+export function createStudy({ purse, music = null, sounds = null, exams, onQualified = null, onSitOver = null, onPaid = null, onLearn = null, onSitMinute = null, onRead = null, onDrillIntellect = null, onDrillDiamond = null, arenaClash = () => null }) {
   const panel = document.getElementById('study');
   const reopen = document.getElementById('studyOpen');
   const start = document.getElementById('studyStart');
@@ -122,6 +122,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   let practicing = false;
   let sitSeconds = 0;
   let drill = null;
+  let heldDiamonds = 0;
   let sitWords = 0;
   let speakRun = 0;
   let speakLines = [];
@@ -155,6 +156,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       if (waiting) return `Đã quên ${waiting}/${CERTIFY.relearnGroup} ${RELEARN.unit}. Đủ ${CERTIFY.relearnGroup} ${RELEARN.unit} mới được học lại.`;
       return 'Bạn không có chứng chỉ nào bị quên.';
     }
+    const due = certify.relearnDiamondsDue(PLAYER);
+    if (left && due) return `Còn ${left} ${RELEARN.unit} cần học lại. Mở nhóm cần ${due} 💎.`;
     if (left) return `Còn ${left} ${RELEARN.unit} cần học lại.`;
     if (certify.relearnLearned(PLAYER).length) {
       if (!certify.relearnTriesLeft(PLAYER)) return `Hôm nay bạn đã thi nội bộ đủ ${CERTIFY.relearnTries} lần. Mai quay lại thi tiếp nhé.`;
@@ -234,10 +237,16 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   function pay(name) {
     if (paid.has(name)) return true;
     const fee = name === 'read' ? certify.fee(deckId, readingFee()) : certify.studyFee(deckId, name);
+    const gems = name === 'learn' && relearning() ? certify.relearnDiamondsDue(PLAYER) : 0;
+    if (purse.diamonds < gems) {
+      showNotice(`Không đủ kim cương xanh! Cần ${gems} 💎.`);
+      return false;
+    }
     if (!purse.spend(fee)) {
       showNotice(notEnough(fee));
       return false;
     }
+    if (gems) certify.payRelearnGroup(PLAYER, purse);
     economy.tuition(classTeacherOf(deckId), fee);
     paid.add(name);
     onPaid?.(name, deckId);
@@ -253,10 +262,17 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function startDrill(name) {
     endDrill();
-    drill = { deck: deckId, name, from: sitSeconds };
+    drill = { deck: deckId, name, from: sitSeconds, diamonds: 0 };
+  }
+
+  function showDiamonds() {
+    if (!heldDiamonds) return;
+    onDrillDiamond?.(heldDiamonds);
+    heldDiamonds = 0;
   }
 
   function endDrill() {
+    showDiamonds();
     if (!drill) return;
     const gained = drillIntellect(drill.deck, drill.name, sitSeconds - drill.from);
     drill = null;
@@ -665,6 +681,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function beginRead() {
     if (!room || exams.running || !openPassages(PLAYER, deckId).length || !pay('read')) return;
+    startDrill('read');
     mode = 'read';
     music?.start();
     setStudying(true);
@@ -1108,6 +1125,12 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   setInterval(() => {
     if (!seated || document.visibilityState !== 'visible') return;
     sitSeconds += 1;
+    if (drill && drillDiamonds(drill.deck, drill.name, sitSeconds - drill.from) > drill.diamonds) {
+      drill.diamonds += 1;
+      purse.addDiamonds(1);
+      heldDiamonds += 1;
+    }
+    if (!exams.running && mode !== 'speak') showDiamonds();
     if (paid.size && sitSeconds % 60 === 0) {
       studyTime.add(PLAYER, deckId, 1);
       if (!room && !relearning()) onSitMinute?.(deckId);

@@ -1312,6 +1312,10 @@ const study = createStudy({
     regen.intellect(amount, player.position);
     uiSounds.correct();
   },
+  onDrillDiamond(amount) {
+    regen.diamond(amount, player.position);
+    uiSounds.correct();
+  },
   onSitOver() {
     const seat = player.seat;
     if (!seat?.study) return;

@@ -4763,12 +4763,20 @@ dialog.loto-sheet {
   filter: drop-shadow(0 0 6px rgba(255, 230, 120, 0.95));
 }
 
+.regen-bulb.regen-gem {
+  filter: drop-shadow(0 0 6px rgba(110, 190, 255, 0.95));
+}
+
 .intellect-fly {
   position: absolute;
   font-size: 34px;
   line-height: 1;
   filter: drop-shadow(0 0 10px rgba(255, 226, 110, 0.95)) drop-shadow(0 0 3px #fff6c8);
   will-change: transform, opacity;
+}
+
+.intellect-fly.diamond-fly {
+  filter: drop-shadow(0 0 10px rgba(110, 190, 255, 0.95)) drop-shadow(0 0 3px #e0f2ff);
 }
 
 #bagBtn.bag-glint {
@@ -7985,7 +7993,7 @@ body.in-duel > :not(#app):not(#duelDialog) {
 }
 
 #rankDialog .bank-tabs {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
 #lanternBtn {

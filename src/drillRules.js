@@ -4,8 +4,12 @@ import { between } from './random.js';
 
 const DRILL_MODES = new Set(['review', 'speak', 'practice']);
 
+const DIAMOND_MODES = new Set(['review', 'speak', 'practice', 'read']);
+
 const drillCounts = (deck, mode) => DRILL_MODES.has(mode) || (deck === RELEARN.id && mode === 'learn');
 
 export const browseSeconds = (left, diligence, rand = Math.random) => Math.max(0, left) * Math.min(1, diligence * between(...SELF_STUDY.browseStay, rand));
 
 export const drillIntellect = (deck, mode, seconds) => (drillCounts(deck, mode) && seconds >= CERTIFY.drillMinutes * 60 ? CERTIFY.drillIntellect : 0);
+
+export const drillDiamonds = (deck, mode, seconds) => (DIAMOND_MODES.has(mode) && deck !== RELEARN.id ? Math.floor(Math.max(0, seconds) / (CERTIFY.diamondMinutes * 60)) : 0);

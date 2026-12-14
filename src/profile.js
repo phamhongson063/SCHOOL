@@ -206,6 +206,7 @@ export function createProfile({ ledger, bank, estate, arena, people, portraitOf,
       { icon: '🏦', title: 'Tiền gửi ngân hàng', detail: coins(bank.deposited(id)) },
       { icon: '📉', title: 'Nợ ngân hàng', detail: coins(bank.debt(id)) },
       { icon: '💡', title: 'Trí lực', detail: `${amount(account?.items?.intellect ?? 0)} điểm` },
+      { icon: '💎', title: 'Kim cương xanh', detail: `${amount(account?.items?.diamond ?? 0)} viên` },
     ];
   }
 
