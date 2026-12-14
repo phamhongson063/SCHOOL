@@ -12,4 +12,12 @@ export const browseSeconds = (left, diligence, rand = Math.random) => Math.max(0
 
 export const drillIntellect = (deck, mode, seconds) => (drillCounts(deck, mode) && seconds >= CERTIFY.drillMinutes * 60 ? CERTIFY.drillIntellect : 0);
 
-export const drillDiamonds = (deck, mode, seconds) => (DIAMOND_MODES.has(mode) && deck !== RELEARN.id ? Math.floor(Math.max(0, seconds) / (CERTIFY.diamondMinutes * 60)) : 0);
+export const sitStartAt = (paidAt) => (paidAt === null ? 0 : Math.min(paidAt, CERTIFY.pickSeconds));
+
+export const practiceFits = (used, limit) => limit - used >= CERTIFY.examMinutes * 60;
+
+export const diamondDrill = (deck, mode) => DIAMOND_MODES.has(mode) && deck !== RELEARN.id;
+
+export const diamondsFor = (seconds) => Math.floor(Math.max(0, seconds) / (CERTIFY.diamondMinutes * 60));
+
+export const drillDiamonds = (deck, mode, seconds) => (diamondDrill(deck, mode) ? diamondsFor(seconds) : 0);

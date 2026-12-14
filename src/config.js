@@ -206,6 +206,7 @@ export const CERTIFY = {
   practiceFee: 10,
   relearnFee: 15,
   sitSeconds: 15 * 60,
+  pickSeconds: 60,
   relearnSitSeconds: 30 * 60,
   sitWords: 3,
   seatRest: 5 * 60,

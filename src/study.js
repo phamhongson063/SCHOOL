@@ -4,7 +4,7 @@ import { certify } from './certify.js';
 import { studyTime } from './studyTime.js';
 import { japanese, spokenOf } from './ruby.js';
 import { CERTIFY, SPEAK } from './config.js';
-import { drillDiamonds, drillIntellect } from './drillRules.js';
+import { diamondDrill, diamondsFor, drillIntellect, practiceFits, sitStartAt } from './drillRules.js';
 import { coins, notEnough } from './format.js';
 import { economy } from './economy.js';
 import { PLAYER } from './inventory.js';
@@ -121,7 +121,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   let weakDrilled = false;
   let practicing = false;
   let sitSeconds = 0;
+  let paidAt = null;
   let drill = null;
+  let diamondSeconds = 0;
+  let sitDiamonds = 0;
   let heldDiamonds = 0;
   let sitWords = 0;
   let speakRun = 0;
@@ -231,7 +234,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     speakInfo.textContent = `🎓 ${certified}/${total}`;
     speakPick.disabled = certified === 0;
     practiceInfo.textContent = `${CERTIFY.examMinutes} phút`;
-    practicePick.disabled = !certify.canPractice(PLAYER, deckId);
+    practicePick.disabled = !certify.canPractice(PLAYER, deckId) || !practiceRoom();
   }
 
   function pay(name) {
@@ -248,11 +251,16 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     }
     if (gems) certify.payRelearnGroup(PLAYER, purse);
     economy.tuition(classTeacherOf(deckId), fee);
+    if (!paid.size) paidAt = sitSeconds;
     paid.add(name);
     onPaid?.(name, deckId);
     showNotice(null);
     return true;
   }
+
+  const sitUsed = () => sitSeconds - sitStartAt(paidAt);
+
+  const practiceRoom = () => practiceFits(sitSeconds - sitStartAt(paidAt ?? sitSeconds), certify.sitSeconds(deckId));
 
   function endSit() {
     if (!seated) return;
@@ -262,7 +270,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function startDrill(name) {
     endDrill();
-    drill = { deck: deckId, name, from: sitSeconds, diamonds: 0 };
+    drill = { deck: deckId, name, from: sitSeconds };
   }
 
   function showDiamonds() {
@@ -571,6 +579,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       showNotice(ARENA_CLASH[clash]);
       return;
     }
+    if (!practiceRoom()) {
+      showNotice(`Lượt ngồi không còn đủ ${CERTIFY.examMinutes} phút để luyện thi.`);
+      return;
+    }
     if (!pay('practice')) return;
     const id = deckId;
     practicing = true;
@@ -594,7 +606,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       if (!mode) music?.stop();
     }
     const text = practiceText(certify.gradePractice(PLAYER, id, results));
-    if (sitSeconds >= certify.sitSeconds(id)) endSit();
+    if (sitUsed() >= certify.sitSeconds(id)) endSit();
     if (seated && deckId === id) showNotice(text);
   }
 
@@ -663,7 +675,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   }
 
   function nextPassage() {
-    if (sitSeconds >= CERTIFY.sitSeconds) {
+    if (sitUsed() >= CERTIFY.sitSeconds) {
       endSit();
       return;
     }
@@ -1125,17 +1137,21 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   setInterval(() => {
     if (!seated || document.visibilityState !== 'visible') return;
     sitSeconds += 1;
-    if (drill && drillDiamonds(drill.deck, drill.name, sitSeconds - drill.from) > drill.diamonds) {
-      drill.diamonds += 1;
-      purse.addDiamonds(1);
-      heldDiamonds += 1;
+    if (drill && diamondDrill(drill.deck, drill.name) && diamondSeconds < certify.sitSeconds(drill.deck)) {
+      diamondSeconds += 1;
+      const earned = diamondsFor(diamondSeconds) - sitDiamonds;
+      if (earned > 0) {
+        sitDiamonds += earned;
+        purse.addDiamonds(earned);
+        heldDiamonds += earned;
+      }
     }
     if (!exams.running && mode !== 'speak') showDiamonds();
-    if (paid.size && sitSeconds % 60 === 0) {
+    if (paid.size && sitUsed() % 60 === 0) {
       studyTime.add(PLAYER, deckId, 1);
       if (!room && !relearning()) onSitMinute?.(deckId);
     }
-    if (sitSeconds >= certify.sitSeconds(deckId) && !practicing && mode !== 'read') endSit();
+    if (sitUsed() >= certify.sitSeconds(deckId) && !practicing && mode !== 'read') endSit();
   }, 1000);
 
   setInterval(() => {
@@ -1223,6 +1239,9 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       paid = new Set();
       weakDrilled = false;
       sitSeconds = 0;
+      paidAt = null;
+      diamondSeconds = 0;
+      sitDiamonds = 0;
       sitWords = 0;
       showNotice(null);
       showStart();
