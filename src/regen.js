@@ -22,7 +22,7 @@ function glowTexture(paint) {
   paint(canvas.getContext('2d'), 256);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return keepCanvas(texture, (ctx) => paint(ctx, 256));
+  return keepCanvas(texture, (ctx) => paint(ctx, 256), { release: true });
 }
 
 function auraTexture() {

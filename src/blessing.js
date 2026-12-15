@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pooledLight } from './lightPool.js';
+import { napWhenHidden } from './canvasRestore.js';
 import { Batch, freeze, paintedTexture, shapes, toonMaterial, SERIF, GLYPHS } from './toon.js';
 import { makeRandom } from './random.js';
 import { clockText, dayOf, minuteOfDay } from './clock.js';
@@ -633,6 +634,7 @@ function createAura(statueMaterial) {
 
   group.add(floor, ringSpin, glow, ...bursts, halo, crown.orbit, sky.orbit, sparks);
   group.visible = false;
+  const nap = napWhenHidden(group);
   const lamp = pooledLight(AURA_GOLD, 0, LAMP.distance, 2);
   lamp.position.set(0, LAMP.y, LAMP.ahead);
   let clock = 0;
@@ -644,6 +646,7 @@ function createAura(statueMaterial) {
     update(dt, visible, k, { toward, night }) {
       const on = Math.max(k, night);
       group.visible = visible && on > 0.01;
+      nap(group.visible, dt);
       if (!group.visible) {
         lamp.intensity = 0;
         statueMaterial.emissiveIntensity = 0;

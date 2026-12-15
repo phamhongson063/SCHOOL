@@ -178,7 +178,7 @@ function poolTexture() {
   paint(canvas.getContext('2d'));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return keepCanvas(texture, paint);
+  return keepCanvas(texture, paint, { release: true });
 }
 
 const reflectionVertex = /* glsl */ `

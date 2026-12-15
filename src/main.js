@@ -244,7 +244,7 @@ const sky = createSky(scene, { renderer });
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.05, 500);
 
 const sun = sky.light;
-const shadowSize = LOW_POWER ? 1024 : renderer.capabilities.maxTextureSize >= 8192 ? 4096 : 2048;
+const shadowSize = LOW_POWER ? 1024 : 2048;
 sun.shadow.mapSize.set(shadowSize, shadowSize);
 Object.assign(sun.shadow.camera, { left: -SHADOW_SPAN, right: SHADOW_SPAN, top: SHADOW_SPAN, bottom: -SHADOW_SPAN, near: 1, far: 140 });
 sun.shadow.camera.updateProjectionMatrix();

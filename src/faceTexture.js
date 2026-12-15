@@ -204,7 +204,7 @@ export function faceTexture(options) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
-  keepCanvas(texture, (ctx) => draw(ctx, options));
+  keepCanvas(texture, (ctx) => draw(ctx, options), { release: true });
   cache.set(key, texture);
   return texture;
 }

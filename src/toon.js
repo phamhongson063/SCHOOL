@@ -208,7 +208,7 @@ export function paintedTexture(width, height, paint, { keep = true } = {}) {
   paint(canvas.getContext('2d'), width, height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return keep ? keepCanvas(texture, (ctx) => paint(ctx, width, height)) : texture;
+  return keep ? keepCanvas(texture, (ctx) => paint(ctx, width, height), { release: true }) : texture;
 }
 
 export function glowPoolTexture(stops, size = 128) {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Batch, labelBox, shapes, shade, toonMaterial, vertexMaterial } from './toon.js';
 import { makeRandom } from './random.js';
-import { keepCanvas } from './canvasRestore.js';
+import { keepCanvas, repaintCanvas } from './canvasRestore.js';
 import { GOLD } from './palette.js';
 
 const OUTLINE = 0.01;
@@ -308,11 +308,8 @@ export function textBoard({ lines, width, height, depth, bg, fg, border, seal = 
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
 
-  const paint = () => {
-    drawBoard(canvas.getContext('2d'), canvas.width, canvas.height, { lines, bg, fg, border, seal, plain: plainWords });
-    texture.needsUpdate = true;
-  };
-  keepCanvas(texture, (ctx) => drawBoard(ctx, canvas.width, canvas.height, { lines, bg, fg, border, seal, plain: plainWords }));
+  keepCanvas(texture, (ctx) => drawBoard(ctx, canvas.width, canvas.height, { lines, bg, fg, border, seal, plain: plainWords }), { release: true });
+  const paint = () => repaintCanvas(texture);
   paint();
   document.fonts?.load(`64px "Water Brush"`, lines.join(' ')).then(paint, () => {});
 

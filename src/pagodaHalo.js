@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { paintedTexture } from './toon.js';
+import { napWhenHidden } from './canvasRestore.js';
 
 const GOLD = 'rgba(255,214,110,1)';
 const RING = { inner: 4.3, outer: 5.5, symbols: 8, spin: 0.06 };
@@ -139,12 +140,14 @@ export function createPagodaHalo({ x, z, ground }) {
   });
 
   group.add(ringSpin, aura, orbit);
+  const nap = napWhenHidden(group);
   let clock = 0;
 
   return {
     group,
     update(dt, { camera, night }) {
       group.visible = camera.position.distanceTo(group.position) < VIEW_DISTANCE;
+      nap(group.visible, dt);
       if (!group.visible) return;
       clock += dt;
       const strength = 0.55 + 0.45 * night;

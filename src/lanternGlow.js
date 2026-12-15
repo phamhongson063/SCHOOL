@@ -39,7 +39,7 @@ function haloTexture(rayed) {
   paintHalo(canvas.getContext('2d'), size, rayed);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return keepCanvas(texture, (ctx) => paintHalo(ctx, size, rayed));
+  return keepCanvas(texture, (ctx) => paintHalo(ctx, size, rayed), { release: true });
 }
 
 const vertexShader = /* glsl */ `

@@ -16,7 +16,7 @@ function texture(width, height, paint) {
   paint(canvas.getContext('2d'), width, height);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  return keepCanvas(map, (ctx) => paint(ctx, width, height));
+  return keepCanvas(map, (ctx) => paint(ctx, width, height), { release: true });
 }
 
 function paintGlyph(ctx, size, glyph) {

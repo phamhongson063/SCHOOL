@@ -657,7 +657,7 @@ function flowTexture() {
   canvas.width = 64;
   canvas.height = 128;
   paintFlow(canvas.getContext('2d'));
-  const texture = keepCanvas(new THREE.CanvasTexture(canvas), paintFlow);
+  const texture = keepCanvas(new THREE.CanvasTexture(canvas), paintFlow, { release: true });
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Batch, shapes, shade, toonMaterial, vertexMaterial, canvasTexture, indexedGeometry, texturedBox } from './toon.js';
 import { between, makeRandom } from './random.js';
-import { keepCanvas } from './canvasRestore.js';
+import { keepCanvas, repaintCanvas } from './canvasRestore.js';
 import { VIEW_SHELL } from './config.js';
 
 const PAL = {
@@ -751,11 +751,8 @@ function textSign(kit, x, y, z, w, h, { text, across = false, vertical = false, 
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   const options = { lines: Array.isArray(text) ? text : [text], vertical, bg, fg, font: brush ? BRUSH_FONT : LATIN_FONT };
-  keepCanvas(texture, (ctx) => paintSign(ctx, canvas.width, canvas.height, options));
-  const paint = () => {
-    paintSign(canvas.getContext('2d'), canvas.width, canvas.height, options);
-    texture.needsUpdate = true;
-  };
+  keepCanvas(texture, (ctx) => paintSign(ctx, canvas.width, canvas.height, options), { release: true });
+  const paint = () => repaintCanvas(texture);
   paint();
   document.fonts?.load(`700 64px ${options.font}`, options.lines.join(' ')).then(paint, () => {});
   const mesh = new THREE.Mesh(signGeometry(w, h, 0.07, across), toonMaterial({ map: texture }));
@@ -952,11 +949,8 @@ function paintedPanel(kit, w, h, paint, { glow = 0, p = [0, 0, 0], r = [0, 0, 0]
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   const draw = (ctx) => paint(ctx, canvas.width, canvas.height);
-  keepCanvas(texture, draw);
-  const redraw = () => {
-    draw(canvas.getContext('2d'));
-    texture.needsUpdate = true;
-  };
+  keepCanvas(texture, draw, { release: true });
+  const redraw = () => repaintCanvas(texture);
   redraw();
   document.fonts?.load(`700 64px ${LATIN_FONT}`).then(redraw, () => {});
   const material = toonMaterial(glow ? { map: texture, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0 } : { map: texture });

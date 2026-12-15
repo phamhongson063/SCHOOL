@@ -9,7 +9,7 @@ function badgeTexture(emoji) {
   paintBadge(canvas.getContext('2d'), size, emoji);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return keepCanvas(texture, (ctx) => paintBadge(ctx, size, emoji));
+  return keepCanvas(texture, (ctx) => paintBadge(ctx, size, emoji), { release: true });
 }
 
 export function badgeMaterial(emoji) {
