@@ -3,7 +3,6 @@ import { shade } from './toon.js';
 import { keepCanvas } from './canvasRestore.js';
 
 const SIZE = 256;
-const LINE = '#3a2016';
 const MOUTH = '#6e2a20';
 const cache = new Map();
 
@@ -89,19 +88,14 @@ function smile(ctx, bottom) {
   stroke(ctx, 3, MOUTH, path);
 }
 
-function closedEye(ctx, cx, cy, old) {
-  const r = old ? 11 : 14;
-  stroke(ctx, 5, LINE, () => ctx.arc(cx, cy - r * 0.45, r, Math.PI * 0.18, Math.PI * 0.82));
-}
-
-function brows(ctx, eyes, color, { old, stern }) {
+function brows(ctx, eyes, color, old) {
   for (const cx of eyes) {
     const side = Math.sign(cx - 128);
     const inner = cx - side * 12;
     const outer = cx + side * 13;
     const y = old ? 78 : 74;
-    const innerY = stern ? y + 8 : y + 1;
-    const outerY = stern ? y - 3 : y + 2;
+    const innerY = y + 1;
+    const outerY = y + 2;
     if (old) {
       stroke(ctx, 10, 'rgba(150,140,130,0.9)', () => {
         ctx.moveTo(inner, innerY);
@@ -133,32 +127,11 @@ function cheeks(ctx, strength) {
   }
 }
 
-function mouth(ctx, state) {
-  if (state === 'talk') {
-    ctx.beginPath();
-    ctx.moveTo(117, 160);
-    ctx.lineTo(139, 160);
-    ctx.quadraticCurveTo(139, 180, 128, 180);
-    ctx.quadraticCurveTo(117, 180, 117, 160);
-    ctx.closePath();
-    ctx.fillStyle = '#7a2a24';
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ellipse(ctx, 128, 180, 9, 6, '#f08a8a');
-    ctx.restore();
-    stroke(ctx, 3, MOUTH, () => {
-      ctx.moveTo(117, 160);
-      ctx.lineTo(139, 160);
-      ctx.quadraticCurveTo(139, 180, 128, 180);
-      ctx.quadraticCurveTo(117, 180, 117, 160);
-    });
-    return;
-  }
+function mouth(ctx) {
   stroke(ctx, 3.5, MOUTH, () => ctx.arc(128, 154, 9, Math.PI * 0.2, Math.PI * 0.8));
 }
 
-function drawHero(ctx, { iris, brow, state }) {
+function drawHero(ctx, { iris, brow }) {
   const eyes = [84, 172];
   const cy = 108;
   cheeks(ctx, 1.15);
@@ -168,33 +141,29 @@ function drawHero(ctx, { iris, brow, state }) {
       ctx.moveTo(cx - side * 14, 72);
       ctx.quadraticCurveTo(cx, 63, cx + side * 15, 69);
     });
-    if (state === 'blink') stroke(ctx, 5, '#1e120c', () => ctx.arc(cx, cy - 6, 16, Math.PI * 0.15, Math.PI * 0.85));
-    else heroEye(ctx, cx, cy, iris);
+    heroEye(ctx, cx, cy, iris);
   }
   ellipse(ctx, 128, 137, 3.5, 2.5, 'rgba(190,100,80,0.55)');
-  if (state === 'stern') stroke(ctx, 3.5, MOUTH, () => ctx.arc(128, 160, 8, Math.PI * 1.15, Math.PI * 1.85));
-  else smile(ctx, state === 'talk' ? 180 : 168);
+  smile(ctx, 168);
 }
 
-function draw(ctx, { iris, brow, old, beard, state, hero }) {
+function draw(ctx, { iris, brow, old, beard, hero }) {
   ctx.clearRect(0, 0, SIZE, SIZE);
   if (hero) {
-    drawHero(ctx, { iris, brow, state });
+    drawHero(ctx, { iris, brow });
     return;
   }
   const eyes = [86, 170];
   const cy = old ? 114 : 112;
   cheeks(ctx, old ? 0.55 : 1);
-  brows(ctx, eyes, brow, { old, stern: state === 'stern' });
-  for (const cx of eyes) {
-    if (state === 'blink') closedEye(ctx, cx, cy, old);
-    else openEye(ctx, cx, cy, iris, old);
-  }
+  brows(ctx, eyes, brow, old);
+  for (const cx of eyes) openEye(ctx, cx, cy, iris, old);
   ellipse(ctx, 128, 138, 3.5, 2.5, 'rgba(190,100,80,0.55)');
-  if (!beard) mouth(ctx, state);
+  if (!beard) mouth(ctx);
 }
 
-export function faceTexture(options) {
+export function faceTexture({ iris, brow, old = false, beard = false, hero = false }) {
+  const options = { iris, brow, old, beard, hero };
   const key = JSON.stringify(options);
   if (cache.has(key)) return cache.get(key);
   const canvas = document.createElement('canvas');
@@ -207,9 +176,4 @@ export function faceTexture(options) {
   keepCanvas(texture, (ctx) => draw(ctx, options), { release: true });
   cache.set(key, texture);
   return texture;
-}
-
-export function faceSet({ iris, brow, old = false, beard = false, hero = false }) {
-  const states = ['open', 'blink', 'talk', 'stern'];
-  return Object.fromEntries(states.map((state) => [state, faceTexture({ iris, brow, old, beard, state, hero })]));
 }

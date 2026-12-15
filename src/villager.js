@@ -668,14 +668,12 @@ export class Villager {
       s.head.rotation.x = 0.3 + Math.sin(t * 1.3 + this.seatPhase) * 0.04;
       s.rightArm.rotation.x = -(0.03 + (Math.sin(t * 6 + this.seatPhase) * 0.5 + 0.5) * 0.06);
       s.rightArm.rotation.y = Math.sin(t * 3 + this.seatPhase) * 0.06;
-      s.face.update(t, 'open');
       if (this.town.posing) s.pose?.();
       return;
     }
     s.rightArm.rotation.x = 0;
     s.head.rotation.x = -0.05 + Math.sin(t * 2.4 + this.seatPhase) * 0.08;
     s.head.rotation.y = Math.sin(t * 0.5 + this.seatPhase) * (learning ? 0.12 : 0.4);
-    s.face.update(t, !learning && Math.sin(t * 9 + this.seatPhase) > 0.1 ? 'talk' : 'open');
     if (this.town.posing) s.pose?.();
   }
 
@@ -798,7 +796,6 @@ export class Villager {
       this.restClock += dt;
       layDown(w, pos, this.facing, restEase(this.restBlend), this.restClock);
       w.group.scale.setScalar(1);
-      w.face.update(t, this.bubble.visible && Math.sin(t * 11) > 0 ? 'talk' : 'open');
       this.shadow.place(pos.x, pos.y, pos.z, 0);
       return;
     }
@@ -811,7 +808,6 @@ export class Villager {
     w.group.rotation.set(g.lean, this.facing + squeezeTurn(this, dt), Math.sin(t * LOTO_SWAY.speed + this.wobbleP) * LOTO_SWAY.roll * sway);
     if (this.pop > 0) this.pop = Math.max(0, this.pop - dt);
     w.group.scale.setScalar(this.pop > 0 ? 1 + Math.sin((1 - this.pop / 0.25) * Math.PI) * 0.08 : 1);
-    w.face.update(t, this.bubble.visible && Math.sin(t * 11) > 0 ? 'talk' : 'open');
     this.shadow.place(pos.x, pos.y, pos.z, hop);
     if (g.step && this.roaming) this.town.dust?.step(pos.x, pos.y, pos.z, this.facing, this.velocity > (this.walkSpeed + this.runSpeed) / 2);
     if (g.step) this.town.stepSound?.play(this.velocity > (this.walkSpeed + this.runSpeed) / 2, pos.x, pos.y, pos.z, true);

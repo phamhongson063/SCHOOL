@@ -3122,9 +3122,7 @@ function stepFrame(time) {
   hudMotion.update(t);
   showCoords();
   playerBubble.setMood(moodOf(purse.energy));
-  avatar.face.update(t, player.restAmount > 0.6 ? 'blink' : 'open');
   if (seatedAvatar.group.visible) {
-    seatedAvatar.face.update(t);
     seatedAvatar.head.rotation.x = 0.12 + Math.sin(t * 1.1) * 0.05;
     seatedAvatar.head.rotation.y = Math.sin(t * 0.4) * 0.2;
     seatedAvatar.pose?.();

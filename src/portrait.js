@@ -40,7 +40,6 @@ function snapshot(renderer, scene, camera) {
 
 export function paintPortrait(renderer, model, img) {
   model.pose?.();
-  model.face?.update?.(0, 'open');
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb8a888, 1));
   scene.add(new THREE.AmbientLight(0xffffff, 0.45));

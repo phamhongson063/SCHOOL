@@ -217,5 +217,5 @@ export function createModel(look, { seated = false } = {}) {
   }
   pose();
 
-  return { group, ...parts, face: { update() {} }, pose, model: true };
+  return { group, ...parts, pose, model: true };
 }

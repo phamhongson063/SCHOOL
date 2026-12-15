@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Batch, shapes, shade, toonMaterial, characterMaterial, characterGradient } from './toon.js';
-import { faceSet } from './faceTexture.js';
+import { faceTexture } from './faceTexture.js';
 import { GOLD } from './palette.js';
 
 const OUTLINE = 0.008;
@@ -18,30 +18,12 @@ function part(parent, pivot, build, outline = OUTLINE) {
   return mesh;
 }
 
-class Face {
-  constructor(material, set) {
-    this.material = material;
-    this.set = set;
-    this.nextBlink = 1 + Math.random() * 3;
-    this.blinkUntil = 0;
-  }
-
-  update(t, mood = 'open') {
-    if (t > this.nextBlink) {
-      this.blinkUntil = t + 0.13;
-      this.nextBlink = t + 2 + Math.random() * 3.5;
-    }
-    const map = (t < this.blinkUntil ? this.set.blink : this.set[mood]) ?? this.set.open;
-    if (this.material.map !== map) this.material.map = map;
-  }
-}
-
-function attachFace(head, c, R, set) {
+function attachFace(head, c, R, map) {
   const geometry = new THREE.SphereGeometry(R * 1.008, 36, 24, Math.PI / 2 - 0.95, 1.9, Math.PI * 0.36, Math.PI * 0.44);
   geometry.scale(...HEAD_SCALE);
   geometry.translate(0, c, 0);
   const material = toonMaterial({
-    map: set.open,
+    map,
     gradientMap: characterGradient(),
     transparent: true,
     depthWrite: false,
@@ -53,7 +35,6 @@ function attachFace(head, c, R, set) {
   mesh.raycast = () => {};
   mesh.renderOrder = 1;
   head.add(mesh);
-  return new Face(material, set);
 }
 
 function skull(b, c, R, skin) {
@@ -331,7 +312,7 @@ export function createStudent(options) {
     if (options.beardColor) beard(b, c, R, options.beardColor);
   });
   part(head, [0, 0, 0], (b) => hair(b, c, R, { ...options, color: hairColor }), HAIR_OUTLINE);
-  const face = attachFace(head, c, R, faceSet({ iris: options.iris ?? IRIS[0], brow: browOf(hairColor), old: !!options.old, beard: !!options.beardColor, hero: !!options.hero }));
+  attachFace(head, c, R, faceTexture({ iris: options.iris ?? IRIS[0], brow: browOf(hairColor), old: !!options.old, beard: !!options.beardColor, hero: !!options.hero }));
 
   const arm = (side, extra) =>
     part(group, [side * 0.17, 0.43, 0], (b) => {
@@ -347,7 +328,7 @@ export function createStudent(options) {
     b.add(shapes.cone(0.016, 0.045, 6), 0x111111, { p: [0.05, -0.14, 0.32], r: [Math.PI, 0, 0] });
   });
 
-  return { group, head, leftArm, rightArm, face };
+  return { group, head, leftArm, rightArm };
 }
 
 export function createTeacher() {
@@ -384,7 +365,7 @@ export function createTeacher() {
     beard(b, c, R, BEARD);
     glasses(b, c, R);
   });
-  const face = attachFace(head, c, R, faceSet({ iris: 0x3a2a20, brow: BEARD, old: true, beard: true }));
+  attachFace(head, c, R, faceTexture({ iris: 0x3a2a20, brow: BEARD, old: true, beard: true }));
 
   const arm = (side, extra) =>
     part(group, [side * 0.21, 0.48, 0], (b) => {
@@ -399,7 +380,7 @@ export function createTeacher() {
     b.limb([0.04, -0.13, 0.33], [0.1, 0.3, 1.1], 0.015, 0xc39a5a, { capsule: false, seg: 6 });
   });
 
-  return { group, head, leftArm, rightArm, face };
+  return { group, head, leftArm, rightArm };
 }
 
 function conicalHat(b, c, R, color) {
@@ -462,7 +443,7 @@ export function createWalker({
     if (hat) conicalHat(b, c, R, hat);
   });
   part(head, [0, 0, 0], (b) => hair(b, c, R, { style, khan, color: hairColor }), HAIR_OUTLINE);
-  const face = attachFace(head, c, R, faceSet({ iris, brow: browOf(hairColor), old, beard: !!beardColor }));
+  attachFace(head, c, R, faceTexture({ iris, brow: browOf(hairColor), old, beard: !!beardColor }));
 
   const leg = (side) =>
     part(group, [side * 0.075, 0.42, 0], (b) => {
@@ -483,7 +464,7 @@ export function createWalker({
   const leftArm = arm(1);
   const rightArm = arm(-1);
 
-  return { group, body, head, leftLeg, rightLeg, leftArm, rightArm, face };
+  return { group, body, head, leftLeg, rightLeg, leftArm, rightArm };
 }
 
 const PLAYER_LOOK = {
@@ -572,7 +553,7 @@ export function createPlayer() {
   const c = R * 0.95;
   const head = part(group, [0, 0.9, 0], (b) => skull(b, c, R, look.skin));
   part(head, [0, 0, 0], (b) => hair(b, c, R, { style: 'hero', color: look.hair }), HAIR_OUTLINE);
-  const face = attachFace(head, c, R, faceSet({ iris: look.iris, brow: look.hair, hero: true }));
+  attachFace(head, c, R, faceTexture({ iris: look.iris, brow: look.hair, hero: true }));
 
   const leg = (side) =>
     part(group, [side * 0.075, 0.42, 0], (b) => {
@@ -593,7 +574,7 @@ export function createPlayer() {
   const leftArm = arm(1);
   const rightArm = arm(-1);
 
-  return { group, body, head, leftLeg, rightLeg, leftArm, rightArm, face };
+  return { group, body, head, leftLeg, rightLeg, leftArm, rightArm };
 }
 
 export function createSeatedPlayer() {

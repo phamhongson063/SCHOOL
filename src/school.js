@@ -383,7 +383,6 @@ export function populate(scene) {
       if (!teacher.group.visible) return;
       teacher.head.rotation.y = Math.sin(t * 0.45) * 0.5;
       teacher.head.rotation.x = 0.08 + Math.sin(t * 0.9) * 0.04;
-      teacher.face.update(t, 'open');
       teacher.pose?.();
     },
   };

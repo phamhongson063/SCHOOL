@@ -299,7 +299,6 @@ export function idleKeeper(npc, t) {
   npc.bubble.update(t);
   npc.walker.head.rotation.y = Math.sin(t * 0.5 + npc.phase) * 0.45;
   npc.walker.head.rotation.x = Math.sin(t * 0.9 + npc.phase) * 0.05;
-  npc.walker.face?.update(t, npc.bubble.visible && Math.sin(t * 11) > 0 ? 'talk' : 'open');
   npc.walker.pose?.();
 }
 
