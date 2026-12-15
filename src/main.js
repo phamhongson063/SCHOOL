@@ -1879,8 +1879,8 @@ function sceneClick(clientX, clientY, run) {
     const { teacher } = studyHalls[classroom];
     const reading = READINGS[deck];
     const gems = diamondRoom(deck) && purse.roomDiamondsLeft(deck, dayOf(gameNow())) > 0;
-    const options = reading ? TEACHER_MENU.filter((option) => option.id !== 'internal') : TEACHER_MENU.map((option) => (option.id === 'internal' && gems ? { ...option, name: `${option.name} 💎` } : option));
-    picker.open({ title: `Lớp ${(reading ?? DECKS[deck] ?? RELEARN).label}`, options, x: clientX, y: clientY, menu: true }, (option) => {
+    const options = reading ? TEACHER_MENU.filter((option) => option.id !== 'internal') : TEACHER_MENU;
+    picker.open({ title: `${gems ? '💎 ' : ''}${(reading ?? DECKS[deck] ?? RELEARN).title}`, options, x: clientX, y: clientY, menu: true }, (option) => {
       if (option.id === 'book') {
         bookSeat(deck, teacher);
         return;

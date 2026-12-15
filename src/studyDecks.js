@@ -270,7 +270,7 @@ function vaultDecks() {
 
 export const DECKS = {
   n2: {
-    title: 'N2',
+    title: '単語 N2',
     label: 'Từ vựng N2',
     teacher: 'Aiko',
     level: '単語 N2',
