@@ -711,9 +711,9 @@ export class SchoolBehavior {
     studyTime.add(this.id, deck, minutes);
   }
 
-  drillOver(deck, mode, seconds) {
-    const diamonds = drillDiamonds(deck, mode, seconds);
-    if (diamonds > 0) this.purse.addDiamonds(diamonds);
+  drillOver(deck, mode, seconds, day = this.town.context.day) {
+    const due = drillDiamonds(deck, mode, seconds);
+    const diamonds = due > 0 ? this.purse.earnRoomDiamonds(deck, due, day) : 0;
     const gained = drillIntellect(deck, mode, seconds);
     if (gained > 0) this.purse.addIntellect(gained);
     if (gained > 0 || diamonds > 0) this.say(gained > 0 ? '💡' : '💎', 1.6);

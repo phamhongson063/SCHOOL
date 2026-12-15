@@ -1142,8 +1142,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       const earned = diamondsFor(diamondSeconds) - sitDiamonds;
       if (earned > 0) {
         sitDiamonds += earned;
-        purse.addDiamonds(earned);
-        heldDiamonds += earned;
+        heldDiamonds += purse.earnRoomDiamonds(drill.deck, earned, dayOf(gameNow()));
       }
     }
     if (!exams.running && mode !== 'speak') showDiamonds();

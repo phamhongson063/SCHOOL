@@ -55,6 +55,14 @@ function fitWord(node) {
   node.classList.remove('measure');
 }
 
+function fitOptions(node) {
+  if (!node.classList.contains('pairs')) return;
+  node.classList.add('measure');
+  const spills = [...node.children].some((button) => button.scrollWidth > button.clientWidth);
+  node.classList.remove('measure');
+  if (spills) node.classList.remove('pairs');
+}
+
 const textWidth = (text) => [...plain(text)].reduce((sum, char) => sum + (WIDE_CHAR.test(char) ? 2 : 1), 0);
 const fitsPairs = (values) => values.length === PAIR_COUNT && values.every((value) => textWidth(value) <= PAIR_WIDTH);
 
@@ -453,6 +461,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
         }, 100);
         if (!ui.dialog.open) ui.dialog.showModal();
         if (ui === views.kanji) fitWord(ui.text);
+        fitOptions(ui.options);
         ui.dialog.focus({ preventScroll: true });
         showVoice(ui, pending.audio);
       });

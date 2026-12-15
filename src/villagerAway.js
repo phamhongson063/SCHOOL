@@ -453,7 +453,7 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, deck, slots);
     if (!member.payReview(deck)) return AWAY.walk;
     member.drillWeak(deck, CERTIFY.sitSeconds);
-    member.drillOver(deck, 'review', CERTIFY.sitSeconds);
+    member.drillOver(deck, 'review', CERTIFY.sitSeconds, ctx.day);
     quests.note(member.id, 'review', ctx.day, 1, deck);
     quests.note(member.id, 'sit', ctx.day, SIT, deck);
     studyTime.add(member.id, deck, SIT);
@@ -472,7 +472,7 @@ export function createAwaySim({ town, contextAt }) {
     if (!member.payReview(deck, 'speak')) return AWAY.walk;
     const run = planSpeech(member.id, deck, CERTIFY.sitSeconds, ctx.day);
     applySpeech(member.id, deck, run.done, run.seconds, ctx.day);
-    member.drillOver(deck, 'speak', run.seconds);
+    member.drillOver(deck, 'speak', run.seconds, ctx.day);
     const sit = run.seconds / 60;
     quests.note(member.id, 'sit', ctx.day, sit, deck);
     studyTime.add(member.id, deck, sit);
@@ -490,7 +490,7 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, room, slots);
     if (!member.payReading(room)) return AWAY.walk;
     quests.note(member.id, 'read', ctx.day, simulateReading(member.id, room, CERTIFY.sitSeconds).passages, room);
-    member.drillOver(room, 'read', CERTIFY.sitSeconds);
+    member.drillOver(room, 'read', CERTIFY.sitSeconds, ctx.day);
     studyTime.add(member.id, room, SIT);
     memoOf(member).studyAt = ctx.minutes + SIT + COOLDOWN;
     return AWAY.walk + SIT;
@@ -506,7 +506,7 @@ export function createAwaySim({ town, contextAt }) {
     takeSeat(member, deck, slots);
     if (!member.payReview(deck)) return AWAY.walk;
     member.drillCertified(deck, CERTIFY.sitSeconds);
-    member.drillOver(deck, 'review', CERTIFY.sitSeconds);
+    member.drillOver(deck, 'review', CERTIFY.sitSeconds, ctx.day);
     quests.note(member.id, 'review', ctx.day, 1, deck);
     quests.note(member.id, 'sit', ctx.day, SIT, deck);
     studyTime.add(member.id, deck, SIT);
@@ -530,7 +530,7 @@ export function createAwaySim({ town, contextAt }) {
       }
       if (member.learnWord(deck, left) && ++words >= certify.sitWords(deck)) stay = at + browseSeconds((sit - at) * 60, member.diligence) / 60;
     }
-    member.drillOver(deck, 'learn', Math.min(spent, stay) * 60);
+    member.drillOver(deck, 'learn', Math.min(spent, stay) * 60, ctx.day);
     quests.note(member.id, 'sit', ctx.day, stay, deck);
     studyTime.add(member.id, deck, stay);
     if (stay < sit || Math.random() >= member.diligence) memoOf(member).studyAt = ctx.minutes + stay + COOLDOWN;

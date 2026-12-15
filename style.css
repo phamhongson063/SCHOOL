@@ -2451,7 +2451,9 @@ dialog.paper.kanji {
   letter-spacing: 0.02em;
 }
 
-.kanji-word.measure {
+.kanji-word.measure,
+.kanji-options.measure button,
+.phrase-options.measure button {
   white-space: nowrap;
 }
 
@@ -7560,6 +7562,12 @@ dialog.duel::backdrop {
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.07);
   font-size: 12px;
+}
+
+.cast-list li:not(.champion):last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - 2px);
 }
 
 .cast-list li.mine {

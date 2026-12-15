@@ -147,6 +147,7 @@ import { arenaLines, arenaMenu, createArenaDesk } from './arenaDesk.js';
 import { NPC } from './npcIds.js';
 import { stashPopups } from './popupStash.js';
 import { quests } from './quests.js';
+import { diamondRoom } from './drillRules.js';
 
 const FRAME_RATE = LOW_POWER ? 30 : 60;
 const IDLE_FRAME_RATE = 10;
@@ -1877,7 +1878,8 @@ function sceneClick(clientX, clientY, run) {
     const { deck } = STUDY_HALLS[classroom];
     const { teacher } = studyHalls[classroom];
     const reading = READINGS[deck];
-    const options = reading ? TEACHER_MENU.filter((option) => option.id !== 'internal') : TEACHER_MENU;
+    const gems = diamondRoom(deck) && purse.roomDiamondsLeft(deck, dayOf(gameNow())) > 0;
+    const options = reading ? TEACHER_MENU.filter((option) => option.id !== 'internal') : TEACHER_MENU.map((option) => (option.id === 'internal' && gems ? { ...option, name: `${option.name} 💎` } : option));
     picker.open({ title: `Lớp ${(reading ?? DECKS[deck] ?? RELEARN).label}`, options, x: clientX, y: clientY, menu: true }, (option) => {
       if (option.id === 'book') {
         bookSeat(deck, teacher);

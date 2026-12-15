@@ -197,7 +197,7 @@ export const FOODS = {
 };
 
 export const CERTIFY = {
-  batch: 8,
+  batch: 6,
   remember: 1,
   viewSeconds: 4 * 60,
   learnFee: 1,
@@ -228,6 +228,7 @@ export const CERTIFY = {
   drillMinutes: 10,
   drillIntellect: 1,
   diamondMinutes: 3,
+  roomDiamonds: 5,
   relearnDiamonds: 1,
   pass: 0.9,
   seconds: { n2: 30, sugu1: 60, kanjiN2: 40, kanjiN3: 40, grammarN2: 60, goiN3: 40 },

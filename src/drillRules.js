@@ -16,7 +16,9 @@ export const sitStartAt = (paidAt) => (paidAt === null ? 0 : Math.min(paidAt, CE
 
 export const practiceFits = (used, limit) => limit - used >= CERTIFY.examMinutes * 60;
 
-export const diamondDrill = (deck, mode) => DIAMOND_MODES.has(mode) && deck !== RELEARN.id;
+export const diamondRoom = (deck) => deck !== RELEARN.id;
+
+export const diamondDrill = (deck, mode) => DIAMOND_MODES.has(mode) && diamondRoom(deck);
 
 export const diamondsFor = (seconds) => Math.floor(Math.max(0, seconds) / (CERTIFY.diamondMinutes * 60));
 

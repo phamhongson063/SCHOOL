@@ -84,6 +84,10 @@ function clean(raw) {
   if (intellectSpent > 0) account.intellectSpent = intellectSpent;
   const diamondsSpent = Math.floor(Number(raw.diamondsSpent) || 0);
   if (diamondsSpent > 0) account.diamondsSpent = diamondsSpent;
+  if (Number.isInteger(raw.diamondLog?.day) && raw.diamondLog.rooms && typeof raw.diamondLog.rooms === 'object') {
+    const rooms = Object.fromEntries(Object.entries(raw.diamondLog.rooms).filter(([, count]) => Number.isInteger(count) && count > 0));
+    account.diamondLog = { day: raw.diamondLog.day, rooms };
+  }
   return account;
 }
 
@@ -176,6 +180,21 @@ export class Purse {
 
   addDiamonds(amount) {
     this.add('diamond', Math.floor(amount));
+  }
+
+  roomDiamondsLeft(room, day) {
+    const log = this.data.diamondLog;
+    const taken = log?.day === day ? (log.rooms[room] ?? 0) : 0;
+    return Math.max(0, CERTIFY.roomDiamonds - taken);
+  }
+
+  earnRoomDiamonds(room, amount, day) {
+    const granted = Math.min(Math.floor(amount), this.roomDiamondsLeft(room, day));
+    if (!(granted > 0)) return 0;
+    if (this.data.diamondLog?.day !== day) this.data.diamondLog = { day, rooms: {} };
+    this.data.diamondLog.rooms[room] = (this.data.diamondLog.rooms[room] ?? 0) + granted;
+    this.addDiamonds(granted);
+    return granted;
   }
 
   payDiamonds(amount) {
