@@ -404,8 +404,8 @@ function gradeOld(state, key, correct) {
   return true;
 }
 
-function totalQuestions(deck) {
-  return Math.floor((CERTIFY.examMinutes * 60) / CERTIFY.seconds[deck]);
+function totalQuestions(deck, minutes = CERTIFY.examMinutes) {
+  return Math.floor((minutes * 60) / CERTIFY.seconds[deck]);
 }
 
 function oldKeys(state, count) {
@@ -618,7 +618,7 @@ export const certify = {
   practiceQuestions(actor, deck) {
     const state = deckState(actor, deck);
     const fresh = practiceFresh(state);
-    return shuffle([...fresh, ...oldKeys(state, totalQuestions(deck) - fresh.length)]);
+    return shuffle([...fresh, ...oldKeys(state, totalQuestions(deck, CERTIFY.practiceMinutes) - fresh.length)]);
   },
   practiceExtra(actor, deck, last = null) {
     const state = deckState(actor, deck);

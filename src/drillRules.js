@@ -14,7 +14,7 @@ export const drillIntellect = (deck, mode, seconds) => (drillCounts(deck, mode) 
 
 export const sitStartAt = (paidAt) => (paidAt === null ? 0 : Math.min(paidAt, CERTIFY.pickSeconds));
 
-export const practiceFits = (used, limit) => limit - used >= CERTIFY.examMinutes * 60;
+export const practiceFits = (used, limit) => limit - used >= CERTIFY.practiceMinutes * 60;
 
 export const diamondRoom = (deck) => deck !== RELEARN.id;
 

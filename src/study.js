@@ -9,7 +9,7 @@ import { coins, notEnough } from './format.js';
 import { economy } from './economy.js';
 import { PLAYER } from './inventory.js';
 import { paintIcon } from './itemArt.js';
-import { EXAM_SPAN, INTERNAL_SPAN } from './examRules.js';
+import { INTERNAL_SPAN, PRACTICE_SPAN } from './examRules.js';
 import { unitLabel } from './examHall.js';
 import { classTeacherOf } from './npcIds.js';
 import { dayOf, gameNow } from './clock.js';
@@ -233,7 +233,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     speakPick.hidden = !Recognition;
     speakInfo.textContent = `🎓 ${certified}/${total}`;
     speakPick.disabled = certified === 0;
-    practiceInfo.textContent = `${CERTIFY.examMinutes} phút`;
+    practiceInfo.textContent = `${CERTIFY.practiceMinutes} phút`;
     practicePick.disabled = !certify.canPractice(PLAYER, deckId) || !practiceRoom();
   }
 
@@ -574,13 +574,13 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   async function beginPractice() {
     if (exams.running || !certify.canPractice(PLAYER, deckId)) return;
-    const clash = arenaClash(EXAM_SPAN);
+    const clash = arenaClash(PRACTICE_SPAN);
     if (clash) {
       showNotice(ARENA_CLASH[clash]);
       return;
     }
     if (!practiceRoom()) {
-      showNotice(`Lượt ngồi không còn đủ ${CERTIFY.examMinutes} phút để luyện thi.`);
+      showNotice(`Lượt ngồi không còn đủ ${CERTIFY.practiceMinutes} phút để luyện thi.`);
       return;
     }
     if (!pay('practice')) return;
@@ -595,7 +595,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
         deck: id,
         keys: certify.practiceQuestions(PLAYER, id),
         icon: '📝',
-        minSeconds: CERTIFY.examMinutes * 60,
+        minSeconds: CERTIFY.practiceMinutes * 60,
         more: (last) => certify.practiceExtra(PLAYER, id, last),
         stops: (result) => certify.practiceStops(PLAYER, id, result),
         cardOnly: true,

@@ -220,6 +220,7 @@ export const CERTIFY = {
   examIntellect: 20,
   starterIntellect: 20,
   examMinutes: 10,
+  practiceMinutes: 15,
   examQuickCut: [
     [0.75, 3],
     [0.5, 2],
