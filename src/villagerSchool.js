@@ -620,6 +620,13 @@ export class SchoolBehavior {
     return !this.frugal() && this.purse.money >= fee + certify.fee(deck, CERTIFY.retakeReserve);
   }
 
+  examSeatOpen() {
+    const seats = this.town.seats;
+    const free = seats.list.filter((seat) => seats.isFreeFor(seat, this)).length;
+    const waiting = this.town.queues.exam.members.filter((member) => member !== this).length;
+    return free > waiting;
+  }
+
   goExam() {
     const deck = this.examDeckWanted(this.town.context);
     this.cancel();

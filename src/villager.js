@@ -233,7 +233,7 @@ export class Villager {
     if (this.wantsVendor()) return this.goVendor();
     if (this.wantsFood(ctx)) return this.goEat();
     if (ctx.martOpen && this.wantsMart()) return this.goMart();
-    if (this.examDeckWanted(ctx)) return this.goExam();
+    if (this.examDeckWanted(ctx) && this.examSeatOpen()) return this.goExam();
     const money = this.moneyErrand(ctx);
     if (money) return this.goMoney(money);
     if (this.wantsArena()) return this.goArena();
