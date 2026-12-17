@@ -1,4 +1,4 @@
-import { AWAY, BLESSING, CERTIFY, ECONOMY, FIREWORKS, ENERGY_PRICE, QUEST, QUIZ, STIPEND, VILLAGER } from './config.js';
+import { ARENA, AWAY, BLESSING, CERTIFY, ECONOMY, FIREWORKS, ENERGY_PRICE, QUEST, QUIZ, STIPEND, VILLAGER } from './config.js';
 import { atGameTime, dayOf, gameMinutesOf, gameNow, DAY_MINUTES } from './clock.js';
 import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
@@ -569,6 +569,12 @@ export const economy = {
     return grantIntellect('harvest', id, day, 1, CERTIFY.harvestIntellectCap) > 0 ? 'intellect' : 'coin';
   },
   blessingIntellectLeft,
+  arenaIntellectLeft(id, day = today()) {
+    return Math.max(0, ARENA.intellectCap - intellectGiven('arena', id, day));
+  },
+  grantArenaIntellect(id, day, amount) {
+    return grantIntellect('arena', id, day, amount, ARENA.intellectCap);
+  },
   payBlessing(id, session, score) {
     const reward = blessingReward(score, state.blessingCarry[id]);
     if (!ctx) return { money: 0, intellect: Math.min(reward.intellect, blessingIntellectLeft(id, session)) };

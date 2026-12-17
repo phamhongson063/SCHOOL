@@ -1,7 +1,6 @@
 import { ARENA } from './config.js';
-import { capacityOf, exitOf, nextStart, roundName } from './arena.js';
-import { END_REASONS } from './arenaBoard.js';
-import { coins } from './format.js';
+import { capacityOf, nextStart } from './arena.js';
+import { amount, coins } from './format.js';
 import { clockText } from './clock.js';
 import { PLAYER } from './inventory.js';
 
@@ -32,15 +31,9 @@ function refusal(arena, reason, now) {
 export function arenaLines(event, nameOf) {
   const lines = [];
   const place = event.places.find((item) => item.id === PLAYER);
-  const exit = exitOf(event, PLAYER);
   const gifts = [place?.money > 0 ? coins(place.money) : '', place?.intellect > 0 ? `+${place.intellect} 💡 trí lực` : ''].filter(Boolean).join(' · ');
   const prize = gifts ? `, nhận ${gifts}` : '';
-  if (place && place.rank <= 3) {
-    lines.push(`Lôi đài ${clockText(event.at)}: ngươi đạt hạng ${place.rank}${prize}.`);
-  } else if (exit) {
-    const reason = END_REASONS[exit.reason];
-    lines.push(`Lôi đài ${clockText(event.at)}: ngươi dừng bước ở ${roundName(exit.round)}${reason ? ` (${reason.toLowerCase()})` : ''}${prize}.`);
-  }
+  if (place) lines.push(`Lôi đài ${clockText(event.at)}: ngươi đạt hạng ${place.rank}/${event.places.length} · thắng ${place.wins} trận · ⚔️ ${amount(place.damage)}${prize}.`);
   const champion = event.places.find((item) => item.rank === 1);
   if (champion && champion.id !== PLAYER) lines.push(`🏆 Vô địch: ${nameOf(champion.id)}.`);
   return lines;

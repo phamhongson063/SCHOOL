@@ -102,7 +102,7 @@ export function createArenaTrip({ arena, player, town, busy = () => false, say =
     const event = arena.event;
     const live = arena.liveMatch(PLAYER);
     const round = event?.rounds[event.round];
-    const stage = live && round ? roundName(round.length) : event?.round < 0 ? roundName(event.rounds[0].length) : 'Lôi đài';
+    const stage = live && round ? roundName(event, event.round) : event?.round < 0 ? roundName(event, 0) : 'Lôi đài';
     return ['Triệu tập Bạn lên Lôi Đài', `${event ? `Lôi đài ${clockText(event.at)} · ` : ''}${stage}`, live ? 'Tới lượt ngươi xuất chiến!' : 'Khai mạc tranh tài, chớ chậm trễ!'];
   }
 

@@ -14,7 +14,6 @@ const STRIKE_MS = 1900;
 const END_MS = 2200;
 const CHOICE_MS = 20000;
 const SHOT = { back: 9, rise: 2.4, aim: -1.55 };
-const SET_MS = 1800;
 
 function cardView(root) {
   return {
@@ -68,10 +67,6 @@ export function createArenaDuel({ arena, nameOf, portraitOf, now, sounds = null,
     view.fill.classList.toggle('low', share <= 0.25);
     view.hp.textContent = `${Math.max(0, hp)}/${ARENA.hp}`;
     view.root.classList.toggle('rage', enraged(hp));
-  }
-
-  function setSets(view, won, need) {
-    view.name.textContent = need > 1 ? `${label(view.id)} ${'●'.repeat(won)}${'○'.repeat(need - won)}` : label(view.id);
   }
 
   function setState(view, text, tone = '') {
@@ -216,12 +211,10 @@ export function createArenaDuel({ arena, nameOf, portraitOf, now, sounds = null,
     });
   }
 
-  async function playTurn(asked, match) {
+  async function playTurn(asked) {
     const quiz = buildQuestion(asked.key, asked.tier);
     const foeId = asked.opponent;
     const sides = { me: asked.side, foe: asked.side === 'a' ? 'b' : 'a' };
-    setSets(cards.me, asked.sets[sides.me], asked.need);
-    setSets(cards.foe, asked.sets[sides.foe], asked.need);
     kind.textContent = KIND_LABELS[quiz.kind];
     setHard(asked.tier === 'hard');
     word.textContent = quiz.word;
@@ -270,15 +263,6 @@ export function createArenaDuel({ arena, nameOf, portraitOf, now, sounds = null,
     setHp(cards.me, turn.hp[sides.me]);
     setHp(cards.foe, turn.hp[sides.foe]);
     await wait(STRIKE_MS);
-    if (turn.setWinner && !match.winner) {
-      const sets = match.sets;
-      setSets(cards.me, sets[sides.me], asked.need);
-      setSets(cards.foe, sets[sides.foe], asked.need);
-      await shout(`Hiệp ${turn.set}: ${turn.setWinner === sides.me ? 'Bạn' : label(foeId)} thắng`, SET_MS);
-      setHp(cards.me, ARENA.hp);
-      setHp(cards.foe, ARENA.hp);
-      await shout(`Hiệp ${turn.set + 1}`, SET_MS);
-    }
     return turn;
   }
 
@@ -311,7 +295,7 @@ export function createArenaDuel({ arena, nameOf, portraitOf, now, sounds = null,
       try {
         setFighter(cards.me, PLAYER, match.hp[side]);
         setFighter(cards.foe, match[foe], match.hp[foe]);
-        roundLabel.textContent = roundName(size);
+        roundLabel.textContent = roundName(event, event.round);
         kind.textContent = '';
         setHard(false);
         clock.textContent = '';
@@ -322,7 +306,7 @@ export function createArenaDuel({ arena, nameOf, portraitOf, now, sounds = null,
         setOpen(true);
         for (const text of COUNTDOWN) await shout(text);
         for (let asked = arena.question(PLAYER, now()); asked; asked = arena.question(PLAYER, now())) {
-          if (!(await playTurn(asked, match))) break;
+          if (!(await playTurn(asked))) break;
         }
         if (match.winner) await ending(match, match.winner === PLAYER);
       } finally {

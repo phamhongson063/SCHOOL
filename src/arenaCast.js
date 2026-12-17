@@ -1,4 +1,4 @@
-import { nextAt, roundName } from './arena.js';
+import { nextAt, roundName, standingsOf } from './arena.js';
 import { onStage, pairsAhead } from './arenaReplay.js';
 import { PLAYER } from './inventory.js';
 
@@ -21,9 +21,9 @@ function castInfo(event, now) {
   if (event.round >= 0 && event.rounds[event.round].some((match) => onStage(match, now))) return null;
   const left = (next - now) * 60;
   const pairs = pairsAhead(event);
-  if (event.round < 0) return { stage: 'Khai mạc', title: roundName(pairs.length), left, pairs };
-  if (!pairs) return { stage: 'Chung kết đã xong', title: 'Trao thưởng', left, pairs: [], champion: event.rounds[event.round][0].winner };
-  return { stage: 'Sắp diễn ra', title: roundName(pairs.length), left, pairs };
+  if (event.round < 0) return { stage: 'Khai mạc', title: roundName(event, 0), left, pairs };
+  if (!pairs) return { stage: 'Đã đấu xong', title: 'Trao thưởng', left, pairs: [], champion: standingsOf(event)[0]?.id ?? null };
+  return { stage: 'Sắp diễn ra', title: roundName(event, event.round + 1), left, pairs };
 }
 
 export function createArenaCast({ nameOf }) {

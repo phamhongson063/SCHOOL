@@ -55,7 +55,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   let board = load();
   let tab = 'worth';
 
-  const titlesOf = (id) => arena.titlesOf(id);
+  const damageOf = (id) => arena.totalDamage(id);
   const learnerIds = people.map(({ id }) => id).filter((id) => learners.has(id));
   const worthOf = (id) => netWorth(id, { ledger, bank, estate });
   const intellectOf = (id) => intellectEarned(id, ledger);
@@ -109,7 +109,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     if (dailyFresh(previous)) return { arena: previous.arena, arenaVersion: previous.arenaVersion, dailyDay: previous.dailyDay, dailyAt: previous.dailyAt };
     const checkpoint = dailyCheckpoint(now());
     return {
-      arena: standings(titlesOf, previous?.arenaVersion === arena.version ? previous?.arena : null, learnerIds),
+      arena: standings(damageOf, previous?.arenaVersion === arena.version ? previous?.arena : null, learnerIds),
       arenaVersion: arena.version,
       dailyDay: checkpoint.day,
       dailyAt: checkpoint.at,
@@ -143,7 +143,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     certs: (count) => el('span', 'rank-worth', `🎓 ${amount(count)}`),
     intellect: (count) => el('span', 'rank-worth', `💡 ${amount(count)}`),
     diamond: (count) => el('span', 'rank-worth', `💎 ${amount(count)}`),
-    arena: (count) => el('span', 'rank-worth', `🏆 ${amount(count)}`),
+    arena: (count) => el('span', 'rank-worth', `⚔️ ${amount(count)}`),
     lantern: (count) => el('span', 'rank-worth', `🏮 ${amount(count)}`),
     fireworks: (count) => el('span', 'rank-worth', `🎆 ${amount(count)}`),
   };

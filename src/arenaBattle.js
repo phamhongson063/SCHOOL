@@ -159,7 +159,7 @@ export function createArenaBattle({ arena, fx, nameOf, portraitOf, here, cast, h
   }
 
   function render(focus, now) {
-    const { key, match, size } = focus;
+    const { key, match } = focus;
     const state = replayState(match, now);
     for (const side of SIDES) {
       const view = views[side];
@@ -172,11 +172,9 @@ export function createArenaBattle({ arena, fx, nameOf, portraitOf, here, cast, h
       setText(view.hp, `${hp}`);
       setText(view.note, state.index >= 0 ? noteOf(key, match, state.index, side, state) : '');
     }
-    const shown = match.turns[Math.max(0, state.index)];
-    const set = state.live ? match.set ?? 1 : shown?.set ?? 1;
-    const inSet = state.live ? match.turns.filter((item) => (item.set ?? 1) === set).length + (match.pending ? 1 : 0) : match.turns.slice(0, state.index + 1).filter((item) => (item.set ?? 1) === set).length;
-    setText(round, roundName(size));
-    setText(turnLabel, `${(match.need ?? 1) > 1 ? `Hiệp ${set} · ` : ''}Lượt ${Math.max(1, inSet)}`);
+    const turnNo = state.live ? match.turns.length + (match.pending ? 1 : 0) : state.index + 1;
+    setText(round, roundName(arena.event, arena.event.round));
+    setText(turnLabel, `Lượt ${Math.max(1, turnNo)}`);
     const question = showQuiz(focus, state);
     setText(word, question ? question.word : state.live ? wordOf(match.pending ?? match.turns.at(-1)?.key) : wordOf(match.turns[state.index]?.key));
   }

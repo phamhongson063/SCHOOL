@@ -431,7 +431,7 @@ export const ABSORB = {
 
 export const ARENA = {
   deck: 'n2',
-  size: 16,
+  size: 8,
   stages: 8,
   schedule: [
     { weekdays: [1, 2, 3, 4, 5], hours: [5, 9, 13, 15, 21] },
@@ -442,7 +442,7 @@ export const ARENA = {
   breather: 15,
   rush: 2,
   pause: 1.5,
-  setPause: 4,
+  endPause: 4,
   grace: 2,
   fee: 2,
   draftCut: 0.3,
@@ -453,15 +453,14 @@ export const ARENA = {
   hardSeconds: 10,
   read: 5,
   turns: 12,
-  finalSets: 1,
   tiers: { easy: 2, hard: 6 },
   combo: { step: 0.15, max: 3 },
   rage: { below: 0.3, boost: 1.5 },
   guard: 0.5,
   reward: { base: 1, perWin: 1, champion: 1 },
   intellectPerWin: 1,
+  intellectCap: 20,
   champions: 30,
-  rounds: { 4: 'Tứ kết', 2: 'Bán kết', 1: 'Chung kết' },
   npc: { reserve: 10, eager: 0.15, rethink: 5, quicken: 0.15 },
   prep: { before: 120, minCards: 5 },
 };

@@ -34,10 +34,8 @@ export function onStage(match, now) {
 
 export function pairsAhead(event) {
   if (event?.phase !== 'running') return null;
-  if (event.round < 0) return event.rounds[0].map((match) => [match.a, match.b]);
-  const round = event.rounds[event.round];
-  if (round.length === 1) return null;
-  return Array.from({ length: round.length / 2 }, (_, i) => [round[2 * i].winner, round[2 * i + 1].winner]);
+  const round = event.rounds[event.round + 1];
+  return round ? round.map((match) => [match.a, match.b]) : null;
 }
 
 export function calledUp(event, now) {
@@ -64,7 +62,6 @@ export function replayState(match, now) {
   let hp = { a: ARENA.hp, b: ARENA.hp };
   for (let i = 0; i < match.turns.length; i++) {
     const turn = match.turns[i];
-    if (i > 0 && (turn.set ?? 1) !== (match.turns[i - 1].set ?? 1)) hp = { a: ARENA.hp, b: ARENA.hp };
     const span = turnSeconds(turn);
     const hit = hitSeconds(turn);
     if (clock < span) {

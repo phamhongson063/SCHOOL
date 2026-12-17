@@ -1,5 +1,6 @@
 import { ARENA } from './config.js';
-import { capacityOf, nextAt, nextStart, roundName } from './arena.js';
+import { amount } from './format.js';
+import { capacityOf, nextAt, nextStart, roundName, standingsOf } from './arena.js';
 import { onStage } from './arenaReplay.js';
 import { closable } from './dialog.js';
 import { clockText } from './clock.js';
@@ -31,8 +32,7 @@ export function waitText(event, now) {
   const next = nextAt(event);
   if (next === null) return null;
   if (event.round < 0) return `Khai mạc sau ${countdown(next - now)}`;
-  const round = event.rounds[event.round];
-  return round.length === 1 ? `Trao thưởng sau ${countdown(next - now)}` : `${roundName(round.length / 2)} sau ${countdown(next - now)}`;
+  return event.round === event.rounds.length - 1 ? `Trao thưởng sau ${countdown(next - now)}` : `${roundName(event, event.round + 1)} sau ${countdown(next - now)}`;
 }
 
 export function bracketKey(event, now) {
@@ -40,21 +40,6 @@ export function bracketKey(event, now) {
   const parts = [event.at, event.phase, event.round, event.entrants.length, waitText(event, now)];
   for (const round of event.rounds) for (const match of round) parts.push(`${match.a}|${match.b}|${match.winner ?? ''}|${onStage(match, now) ? 1 : 0}`);
   return parts.join(';');
-}
-
-function slotOf(event, column, index, now) {
-  const rounds = event.rounds;
-  const last = Math.log2(rounds[0].length) + 1;
-  if (column === last) {
-    const final = rounds[last - 1]?.[0];
-    return { id: final?.winner ?? null, state: final?.winner ? 'win' : 'pending' };
-  }
-  const match = rounds[column]?.[Math.floor(index / 2)];
-  const side = index % 2 ? 'b' : 'a';
-  const id = match ? match[side] : (rounds[column - 1]?.[index]?.winner ?? null);
-  if (!match) return { id, state: 'pending' };
-  if (match.winner) return { id, state: id === match.winner ? 'win' : 'lose', forfeit: match.forfeit === id };
-  return { id, state: onStage(match, now) ? 'live' : 'pending' };
 }
 
 function fit(ctx, text, width) {
@@ -69,7 +54,7 @@ function headline(event, now) {
   const time = `Lôi đài ${clockText(event.at)}`;
   if (event.phase === 'open') return `${time} · Ghi danh ${event.entrants.length}/${capacityOf(event)}`;
   if (event.phase === 'done') return `${time} · Đã kết thúc`;
-  return `${time} · ${waitText(event, now) ?? roundName(event.rounds[event.round].length)}`;
+  return `${time} · ${waitText(event, now) ?? roundName(event, event.round)}`;
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -145,71 +130,85 @@ export function drawBracket(ctx, { width, height }, event, { nameOf, now, palett
   ctx.fillText(headline(event, now), width / 2, (palette.ornate ? 66 : 40) * s);
   ctx.restore();
   if (!event?.rounds.length) return;
-  const first = event.rounds[0].length;
-  const columns = Math.log2(first) + 2;
-  const margin = (palette.ornate ? 56 : 24) * s;
-  const boxW = Math.min(220 * s, (width - margin * 2) / columns - 18 * s);
-  const top = (palette.ornate ? 150 : 110) * s;
-  const area = height - top - (palette.ornate ? 50 : 20) * s;
-  const boxH = Math.min(42 * s, (area / (first * 2)) * 0.84);
-  const nameSize = Math.min(22 * s, boxH * 0.52);
-  const colX = (k) => margin + (k * (width - margin * 2 - boxW)) / (columns - 1);
-  const ys = [];
-  for (let k = 0; k < columns; k++) {
-    const count = (first * 2) / 2 ** k;
-    ys[k] = Array.from({ length: count }, (_, j) => (k === 0 ? top + ((j + 0.5) * area) / count : (ys[k - 1][2 * j] + ys[k - 1][2 * j + 1]) / 2));
-  }
+  const counted = (match) => !!match.winner && !onStage(match, now);
+  const rows = standingsOf(event, counted);
+  const index = Math.max(0, event.round);
+  const round = event.rounds[index];
+  const live = new Set(round.filter((match) => onStage(match, now)).flatMap((match) => [match.a, match.b]));
+  const label = (id) => (id === PLAYER ? 'Bạn' : id ? nameOf(id) : '—');
+  const margin = (palette.ornate ? 64 : 28) * s;
+  const top = (palette.ornate ? 130 : 96) * s;
+  const bottom = height - (palette.ornate ? 60 : 24) * s;
+  const gap = 36 * s;
+  const tableW = (width - margin * 2 - gap) * 0.6;
+  const pairX = margin + tableW + gap;
+  const pairW = width - margin - pairX;
+  const headH = 40 * s;
+  const rowH = Math.min(58 * s, (bottom - top - headH) / Math.max(1, rows.length));
+  const textSize = Math.min(24 * s, rowH * 0.5);
+  const cols = { rank: margin + 34 * s, name: margin + 70 * s, wins: margin + tableW * 0.62, losses: margin + tableW * 0.76, damage: margin + tableW * 0.91 };
   ctx.font = `bold ${20 * s}px ${font}`;
   ctx.fillStyle = palette.dim;
-  for (let k = 0; k < columns; k++) ctx.fillText(k === columns - 1 ? 'Vô địch' : roundName(first / 2 ** k), colX(k) + boxW / 2, top - 30 * s);
-  ctx.save();
-  if (palette.glow) {
-    ctx.shadowColor = palette.glow;
-    ctx.shadowBlur = 6 * s;
-  }
-  ctx.lineWidth = 3 * s;
-  ctx.strokeStyle = palette.line;
-  for (let k = 0; k < columns - 1; k++) {
-    for (let j = 0; j < ys[k].length; j += 2) {
-      const x0 = colX(k) + boxW;
-      const x1 = colX(k + 1);
-      const mid = (x0 + x1) / 2;
-      const target = ys[k + 1][j / 2];
-      ctx.beginPath();
-      ctx.moveTo(x0, ys[k][j]);
-      ctx.lineTo(mid, ys[k][j]);
-      ctx.lineTo(mid, ys[k][j + 1]);
-      ctx.moveTo(x0, ys[k][j + 1]);
-      ctx.lineTo(mid, ys[k][j + 1]);
-      ctx.moveTo(mid, target);
-      ctx.lineTo(x1, target);
+  ctx.fillText('Hạng', cols.rank, top + headH / 2);
+  ctx.textAlign = 'left';
+  ctx.fillText('Đấu thủ', cols.name, top + headH / 2);
+  ctx.textAlign = 'center';
+  ctx.fillText('Thắng', cols.wins, top + headH / 2);
+  ctx.fillText('Thua', cols.losses, top + headH / 2);
+  ctx.fillText('⚔️', cols.damage, top + headH / 2);
+  rows.forEach((row, i) => {
+    const y = top + headH + i * rowH;
+    const mid = y + rowH / 2;
+    const leader = row.rank === 1 && row.wins > 0;
+    ctx.fillStyle = leader && palette.winBox ? palette.winBox : palette.box;
+    roundRect(ctx, margin, y + 3 * s, tableW, rowH - 6 * s, 8 * s);
+    ctx.fill();
+    const playing = live.has(row.id);
+    if (playing || row.id === PLAYER) {
+      ctx.strokeStyle = playing ? palette.live : palette.you;
+      ctx.lineWidth = 2.5 * s;
+      roundRect(ctx, margin + 1.5 * s, y + 4.5 * s, tableW - 3 * s, rowH - 9 * s, 7 * s);
       ctx.stroke();
     }
-  }
-  ctx.restore();
-  for (let k = 0; k < columns; k++) {
-    ys[k].forEach((y, j) => {
-      const slot = slotOf(event, k, j, now);
-      const x = colX(k);
-      ctx.fillStyle = slot.state === 'win' && palette.winBox ? palette.winBox : palette.box;
-      roundRect(ctx, x, y - boxH / 2, boxW, boxH, 8 * s);
-      ctx.fill();
-      if (slot.state === 'live' || slot.id === PLAYER) {
-        ctx.strokeStyle = slot.state === 'live' ? palette.live : palette.you;
-        ctx.lineWidth = 2.5 * s;
-        roundRect(ctx, x + 1.5 * s, y - boxH / 2 + 1.5 * s, boxW - 3 * s, boxH - 3 * s, 7 * s);
-        ctx.stroke();
-      }
-      const name = slot.id ? nameOf(slot.id) : '';
-      const label = slot.id === PLAYER ? 'Bạn' : name;
-      ctx.font = `${slot.state === 'win' ? 'bold ' : ''}${nameSize}px ${font}`;
-      ctx.fillStyle = slot.state === 'win' ? palette.win : slot.state === 'lose' ? palette.dim : slot.state === 'live' ? palette.live : palette.text;
+    ctx.fillStyle = leader ? palette.win : playing ? palette.live : palette.text;
+    ctx.font = `${leader ? 'bold ' : ''}${textSize}px ${font}`;
+    ctx.fillText(String(row.rank), cols.rank, mid);
+    ctx.textAlign = 'left';
+    ctx.fillText(fit(ctx, label(row.id), cols.wins - cols.name - 40 * s), cols.name, mid);
+    ctx.textAlign = 'center';
+    ctx.fillText(String(row.wins), cols.wins, mid);
+    ctx.fillText(String(row.losses), cols.losses, mid);
+    ctx.fillText(amount(row.damage), cols.damage, mid);
+  });
+  ctx.font = `bold ${20 * s}px ${font}`;
+  ctx.fillStyle = palette.dim;
+  ctx.fillText(roundName(event, index), pairX + pairW / 2, top + headH / 2);
+  const pairH = Math.min(96 * s, (bottom - top - headH) / Math.max(1, round.length));
+  const nameSize = Math.min(24 * s, pairH * 0.26);
+  round.forEach((match, i) => {
+    const y = top + headH + i * pairH;
+    const done = counted(match);
+    const playing = onStage(match, now);
+    ctx.fillStyle = palette.box;
+    roundRect(ctx, pairX, y + 4 * s, pairW, pairH - 8 * s, 8 * s);
+    ctx.fill();
+    if (playing || match.a === PLAYER || match.b === PLAYER) {
+      ctx.strokeStyle = playing ? palette.live : palette.you;
+      ctx.lineWidth = 2.5 * s;
+      roundRect(ctx, pairX + 1.5 * s, y + 5.5 * s, pairW - 3 * s, pairH - 11 * s, 7 * s);
+      ctx.stroke();
+    }
+    [['a', 0.32], ['b', 0.68]].forEach(([side, at]) => {
+      const id = match[side];
+      const won = done && match.a && match.b && match.winner === id;
+      const lost = done && match.a && match.b && match.winner !== id;
+      ctx.font = `${won ? 'bold ' : ''}${nameSize}px ${font}`;
+      ctx.fillStyle = won ? palette.win : lost ? palette.dim : playing ? palette.live : palette.text;
       ctx.textAlign = 'left';
-      const shown = fit(ctx, `${label}${slot.forfeit ? ' (vắng)' : ''}`, boxW - 20 * s);
-      ctx.fillText(slot.id ? shown : '—', x + 10 * s, y + 1 * s);
-      ctx.textAlign = 'center';
+      ctx.fillText(fit(ctx, `${label(id)}${done && match.forfeit === id ? ' (vắng)' : ''}`, pairW - 24 * s), pairX + 14 * s, y + pairH * at);
     });
-  }
+    ctx.textAlign = 'center';
+  });
 }
 
 export function createBracketDialog({ arena, nameOf, now }) {
