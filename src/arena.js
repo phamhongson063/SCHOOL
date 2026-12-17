@@ -133,7 +133,22 @@ export const turnSeconds = (turn) => ARENA.read + Math.max(turn.a.seconds, turn.
 
 export const matchMinutes = (match) => match.turns.reduce((sum, turn) => sum + turnSeconds(turn), 0) / 60;
 
-const endOf = (match) => match.endAt ?? match.startAt + matchMinutes(match);
+const slowMinutes = (match) => Math.max(0, (match.rushAt ?? Infinity) - match.startAt);
+
+export function replayMinutes(match, now) {
+  const slow = slowMinutes(match);
+  const elapsed = now - match.startAt;
+  return elapsed <= slow ? elapsed : slow + (elapsed - slow) * ARENA.rush;
+}
+
+export function replayTime(match, minutes) {
+  const slow = slowMinutes(match);
+  return match.startAt + (minutes <= slow ? minutes : slow + (minutes - slow) / ARENA.rush);
+}
+
+export const replayEnd = (match) => replayTime(match, matchMinutes(match));
+
+const endOf = (match) => match.endAt ?? replayEnd(match);
 
 const freeAt = (match) => (match.reason === 'bye' ? match.endAt : endOf(match) + ARENA.breather / 60);
 
@@ -309,7 +324,16 @@ function startMatch(match, at, present, deck) {
     return;
   }
   simulate(match, deck, at);
-  match.endAt = at + matchMinutes(match);
+  match.endAt = replayEnd(match);
+}
+
+function rush(event, at) {
+  for (const match of event.rounds[event.round] ?? []) {
+    if (!match.a || !match.b || match.live || match.forfeit || match.rushAt != null || [match.a, match.b].some(isHuman)) continue;
+    if (match.startAt !== null && match.endAt <= at) continue;
+    match.rushAt = at;
+    if (match.startAt !== null) match.endAt = replayEnd(match);
+  }
 }
 
 function startRound(event, at, present) {
@@ -427,7 +451,12 @@ export function createArena({ ledger, roster = () => [] }) {
     }
     while (event.phase === 'running') {
       const round = event.rounds[event.round];
-      for (const match of round) if (match.live && now >= match.startAt + LIVE_MINUTES) forfeit(match, [match.a, match.b].find(isHuman), Number.isFinite(now) ? now : match.startAt + LIVE_MINUTES);
+      for (const match of round) {
+        if (!match.live || now < match.startAt + LIVE_MINUTES) continue;
+        const at = Number.isFinite(now) ? now : match.startAt + LIVE_MINUTES;
+        forfeit(match, [match.a, match.b].find(isHuman), at);
+        rush(event, at);
+      }
       startWaiting(event, now, present);
       const next = nextAt(event);
       if (next === null || now < next) return;
@@ -552,7 +581,10 @@ export function createArena({ ledger, roster = () => [] }) {
       event.away ??= [];
       if (!event.away.includes(id)) event.away.push(id);
       const match = liveMatch(id);
-      if (match) forfeit(match, id, now);
+      if (match) {
+        forfeit(match, id, now);
+        rush(event, now);
+      }
       store.save();
     },
     back(id) {
@@ -572,6 +604,7 @@ export function createArena({ ledger, roster = () => [] }) {
         if (!match.pending) {
           decide(match, 'empty');
           match.endAt = now;
+          rush(state.event, now);
           store.save();
           return null;
         }
@@ -604,7 +637,10 @@ export function createArena({ ledger, roster = () => [] }) {
       const key = match.pending;
       const tier = match.tier ?? tierOf(match);
       const turn = resolveTurn(match, key, { [side]: answer, [rival]: match.rival ?? npcAnswer(match[rival], key, limitOf(tier), now) }, tier);
-      if (match.winner) match.endAt = now;
+      if (match.winner) {
+        match.endAt = now;
+        rush(state.event, now);
+      }
       store.save();
       return turn;
     },

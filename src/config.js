@@ -440,6 +440,7 @@ export const ARENA = {
   lead: 30,
   opening: 0.25,
   breather: 15,
+  rush: 2,
   pause: 1.5,
   setPause: 4,
   grace: 2,

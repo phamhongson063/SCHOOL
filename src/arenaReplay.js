@@ -1,6 +1,6 @@
 import { ARENA } from './config.js';
 import { PLAYER } from './inventory.js';
-import { matchMinutes, nextAt, turnSeconds } from './arena.js';
+import { nextAt, replayEnd, replayMinutes, replayTime, turnSeconds } from './arena.js';
 
 export const SKILLS = [
   { name: 'Kiếm khí', icon: '🗡️', color: 0x4f8dff },
@@ -29,7 +29,7 @@ export function onStage(match, now) {
   if (!match.a || !match.b || match.forfeit) return false;
   if (match.live || match.a === PLAYER || match.b === PLAYER) return match.live;
   if (!match.turns.length || match.startAt === null) return false;
-  return now >= match.startAt && now < match.startAt + matchMinutes(match);
+  return now >= match.startAt && now < replayEnd(match);
 }
 
 export function pairsAhead(event) {
@@ -59,7 +59,7 @@ export function replayState(match, now) {
     const last = match.turns.length - 1;
     return { index: last, elapsed: Infinity, resolved: match.turns.length, hp: { ...match.hp }, live: true };
   }
-  let clock = (now - match.startAt) * 60;
+  let clock = replayMinutes(match, now) * 60;
   let resolved = 0;
   let hp = { a: ARENA.hp, b: ARENA.hp };
   for (let i = 0; i < match.turns.length; i++) {
@@ -84,5 +84,5 @@ export function replayState(match, now) {
 export function resolveAt(match, index) {
   let seconds = 0;
   for (let i = 0; i < index; i++) seconds += turnSeconds(match.turns[i]);
-  return match.startAt + (seconds + hitSeconds(match.turns[index])) / 60;
+  return replayTime(match, (seconds + hitSeconds(match.turns[index])) / 60);
 }
