@@ -189,7 +189,7 @@ export class ErrandBehavior {
   }
 
   bankClient() {
-    return { id: this.id, purse: this.purse, thrift: this.thrift, roll: this.bankRoll, income: economy.dailyFlow(this.id) };
+    return { id: this.id, purse: this.purse, thrift: this.thrift, roll: this.bankRoll, income: economy.dailyFlow(this.id), farm: this.farmCash() };
   }
 
   nearestAtm() {

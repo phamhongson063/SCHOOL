@@ -107,6 +107,13 @@ export function createBank({ ledger, estate, now }) {
     return Math.floor(savings + sum(account.terms, (term) => termValue(term, t)));
   }
 
+  function savingsOf(owner) {
+    const account = state.accounts[owner];
+    if (!account) return 0;
+    const since = account.savingsAt === null ? 0 : Math.max(0, now() - account.savingsAt);
+    return Math.floor(account.savings * (1 + (state.deposit * since) / DAY_MINUTES));
+  }
+
   function overdue(owner) {
     const t = now();
     return (state.accounts[owner]?.loans ?? []).some((loan) => dueOf(loan) <= t);
@@ -401,7 +408,7 @@ export function createBank({ ledger, estate, now }) {
     return best;
   }
 
-  function npcPlan({ id, purse, thrift, roll, income = null, keep: reserve = null }) {
+  function npcPlan({ id, purse, thrift, roll, income = null, keep: reserve = null, farm = 0 }) {
     const t = now();
     tick(t);
     const account = state.accounts[id] ?? null;
@@ -418,7 +425,9 @@ export function createBank({ ledger, estate, now }) {
     if (!loans.length && liquid > 0 && estate.affordableFor(id, money + liquid - VILLAGER.houseReserve) && !estate.affordableFor(id, money - VILLAGER.houseReserve)) {
       return { kind: 'withdraw', amount: liquid, urgent: true };
     }
-    if (money < keep * 0.4 && liquid > 0) return { kind: 'withdraw', amount: Math.min(liquid, Math.ceil(keep - money)), urgent: true };
+    if (money < keep * 0.4 && liquid > 0) return { kind: 'withdraw', amount: Math.min(liquid, Math.ceil(keep + farm - money)), urgent: true };
+    const farmGap = Math.min(liquid, Math.ceil(keep + farm - money));
+    if (!loans.length && farm > 0 && farmGap >= BANK.npc.farmMin) return { kind: 'withdraw', amount: farmGap, urgent: false };
     if (money < (merchant ? reserve * BANK.npc.merchantBroke : BANK.npc.broke) && !loans.some((loan) => dueOf(loan) <= t)) {
       if (loans.length >= BANK.maxLoans) return null;
       const appetite = merchant ? 1 : Math.min(1, ((1 - thrift) * (BANK.deposit.base + BANK.loan.spread)) / state.loan);
@@ -428,7 +437,7 @@ export function createBank({ ledger, estate, now }) {
       const loan = npcLoan(account ?? blankAccount(), room, need, income);
       return loan ? { kind: 'borrow', amount: loan.amount, term: loan.term, urgent: true } : null;
     }
-    const surplus = Math.floor(money - keep);
+    const surplus = Math.floor(money - keep - farm);
     if (surplus < Math.max(BANK.minDeposit, keep)) return null;
     const appeal = ((0.3 + 0.6 * thrift) * state.deposit) / BANK.deposit.base;
     if (roll >= appeal) return null;
@@ -462,6 +471,7 @@ export function createBank({ ledger, estate, now }) {
     mature,
     debt,
     deposited,
+    savingsOf,
     overdue,
     rates,
     summary,

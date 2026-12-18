@@ -2,11 +2,17 @@ import { CERTIFY, CROP_ECONOMY, FARMING, VILLAGER } from './config.js';
 
 export const holesWanted = (money) => Math.min(FARMING.villagerHolesMax, FARMING.villagerHoles + Math.floor(Math.max(0, money) / FARMING.holesPerCoins));
 
-export const cheapestSeed = () => Math.min(...Object.values(CROP_ECONOMY).map((economy) => economy.seed));
+const seedPrices = () => Object.values(CROP_ECONOMY).map((economy) => economy.seed);
+
+export const cheapestSeed = () => Math.min(...seedPrices());
+
+export const priciestSeed = () => Math.max(...seedPrices());
 
 export const studyReserve = (seated) => (seated ? (CERTIFY.learnFee + CERTIFY.internalFee + CERTIFY.examFee) * VILLAGER.studyReserve : 0);
 
-export const seedGoal = ({ want, owned, open }) => Math.max(0, Math.min(want - owned, open + VILLAGER.seedStock));
+export const netFunds = ({ money, savings = 0, debt = 0 }) => money + savings - debt;
+
+export const seedGoal = ({ want, owned, open }) => open + (owned + open < want ? VILLAGER.seedStock : 0);
 
 export function seedRefill(held, goal) {
   if (held >= goal) return 0;

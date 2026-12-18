@@ -111,7 +111,7 @@ export const VILLAGER = {
   studyReserve: 2,
   leaseReserve: 20,
   leaseCycles: 3,
-  renewBefore: 0.5,
+  renewBefore: 1.5,
   lodgeNights: 3,
   frugalFull: 0.5,
   nightAwakeHours: 1,
@@ -647,7 +647,7 @@ export const BANK = {
   maxLoans: 3,
   maxTerms: 5,
   catchUpDays: 60,
-  npc: { keepBase: 40, keepSpread: 60, broke: 15, merchantBroke: 0.25, need: 40, repayShare: 0.5, repayMin: 10, dueSoon: 1, maxLine: 3, urgentGap: 60, restGap: 8 * 60 },
+  npc: { keepBase: 40, keepSpread: 60, broke: 15, merchantBroke: 0.25, need: 40, repayShare: 0.5, repayMin: 10, dueSoon: 1, maxLine: 3, urgentGap: 60, restGap: 8 * 60, farmMin: 10 },
 };
 
 export const ATM = {

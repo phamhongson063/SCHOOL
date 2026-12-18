@@ -1,5 +1,6 @@
 import { closable } from './dialog.js';
 import { musicEnabled, setMusicEnabled } from './audio.js';
+import { darkEnabled, setDarkEnabled } from './darkSky.js';
 import { gameKeys } from './saveKeys.js';
 import { account, cloudEnabled, listBackups, signOut } from './cloud.js';
 import { RELEASE, VERSION } from './version.js';
@@ -135,6 +136,7 @@ export function createSettings({ onRestoreBackup = () => {} } = {}) {
   const button = document.getElementById('settingsBtn');
   const dialog = document.getElementById('settingsDialog');
   const music = document.getElementById('musicBtn');
+  const dark = document.getElementById('darkBtn');
   const accountGroup = document.getElementById('accountGroup');
   const accountInfo = document.getElementById('accountInfo');
   const accountName = accountInfo.querySelector('.account-name');
@@ -162,6 +164,13 @@ export function createSettings({ onRestoreBackup = () => {} } = {}) {
   music.addEventListener('click', () => {
     setMusicEnabled(!musicEnabled());
     paintMusic();
+  });
+
+  const paintDark = () => dark.setAttribute('aria-checked', String(darkEnabled()));
+  paintDark();
+  dark.addEventListener('click', () => {
+    setDarkEnabled(!darkEnabled());
+    paintDark();
   });
 
   const paintBackups = createBackups(onRestoreBackup);

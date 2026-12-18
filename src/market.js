@@ -1,7 +1,7 @@
 import { CROPS } from './cropData.js';
 import { ITEMS, seedId } from './inventory.js';
 import { CROP_ECONOMY, SHOP, VILLAGER, FISHING, FISH_SHOP, MART, growDays } from './config.js';
-import { cheapestSeed, holesWanted, seedGoal, seedRefill, studyReserve } from './holdings.js';
+import { cheapestSeed, holesWanted, priciestSeed, seedGoal, seedRefill, studyReserve } from './holdings.js';
 import { isOpenAt, hoursText } from './clock.js';
 import { coins } from './format.js';
 import { iconTag } from './itemArt.js';
@@ -38,8 +38,10 @@ export const fishShopHours = () => hoursText(FISH_SHOP);
 function seedsWanted(villager) {
   const purse = villager.purse;
   const plots = villager.town.farm.plots(villager.id);
-  return seedRefill(purse.total('seed'), seedGoal({ want: holesWanted(purse.money), owned: plots.owned, open: plots.open }));
+  return seedRefill(purse.total('seed'), seedGoal({ want: holesWanted(villager.farmFunds()), owned: plots.owned, open: plots.open }));
 }
+
+export const seedCash = (villager) => seedsWanted(villager) * priciestSeed();
 
 const reserveOf = (villager) => studyReserve(!!villager.seated);
 

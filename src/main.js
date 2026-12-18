@@ -77,6 +77,7 @@ import { book, heldTonight, leaveRoom, lodgeNightOf, release } from './lodging.j
 import { MOUNTAIN, terrainHeight, terrainFloor, navSurface, nearShelter } from './terrain.js';
 import { createNoticeBoard } from './notice.js';
 import { createSettings, wipeGame } from './settings.js';
+import { skyMinutes } from './darkSky.js';
 import { watchUpdates, updateOffered } from './updates.js';
 import { createFullscreenToggle } from './fullscreen.js';
 import { createRiver } from './river.js';
@@ -3032,7 +3033,7 @@ function stepFrame(time) {
   }
   const covered = study.dimmed || sitDimmed;
   if (mapCapture && !covered) stepMapCapture(MAP_TILES_PER_FRAME);
-  const night = sky.update(fireworksSkyMinutes(context.minutes), camera, player.position, SHADOW_SPAN);
+  const night = sky.update(skyMinutes(fireworksSkyMinutes(context.minutes)), camera, player.position, SHADOW_SPAN);
   tuning.refreshShadows(t);
   if (Math.abs(night - shownNight) > 0.01 || (night === 0 && shownNight !== 0)) {
     shownNight = night;

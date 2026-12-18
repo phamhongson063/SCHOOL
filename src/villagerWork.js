@@ -10,6 +10,8 @@ import { traits } from './traits.js';
 import { quests } from './quests.js';
 import { dayOf } from './clock.js';
 import { economy } from './economy.js';
+import { netFunds } from './holdings.js';
+import { seedCash } from './market.js';
 
 const SIGN_SECONDS = 2.4;
 const SWAT_POLL = 0.25;
@@ -19,6 +21,15 @@ export class WorkBehavior {
     const a = Math.random() * Math.PI * 2;
     const r = between(1.5, radius);
     return new THREE.Vector3(this.position.x + Math.cos(a) * r, 0, this.position.z + Math.sin(a) * r);
+  }
+
+  farmFunds() {
+    const bank = this.town.bank;
+    return netFunds({ money: this.purse.money, savings: bank?.savingsOf(this.id) ?? 0, debt: bank?.debt(this.id) ?? 0 });
+  }
+
+  farmCash() {
+    return this.town.farm.leaseCash(this) + seedCash(this);
   }
 
   seedChoice() {
