@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Batch, freeze, shade, shapes } from './toon.js';
+import { Batch, freeze, holdStill, shade, shapes } from './toon.js';
 import { makeRandom } from './random.js';
 import { earthMaterial, groundDecal, GROUND_LAYER, roundedRectGeometry, roundTree } from './scenery.js';
 import { ROAD } from './road.js';
@@ -360,7 +360,7 @@ export function createRiverIsle({ visitHost, now }) {
       clearOfCastle: (x, z) => clearOfCastle(x, z, CASTLE.clear),
     });
     lights.setNight(night);
-    const root = new THREE.Group();
+    const root = holdStill(new THREE.Group());
     root.add(group, lights.group, host.group);
     const update = (t, dt) => {
       host.update(t, fireworksOnDuty(now()));

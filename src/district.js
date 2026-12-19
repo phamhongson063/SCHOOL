@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Batch, freeze } from './toon.js';
+import { Batch, freeze, holdStill } from './toon.js';
 import { makeRandom } from './random.js';
 import { groundDecal, roundedRectGeometry } from './scenery.js';
 import { createShophouse, createBank, createArenaCompound, createLanternPavilion, createTownHall, shophousePots } from './architecture.js';
@@ -392,7 +392,7 @@ export function createDistrict() {
   };
   lift(group);
   freeze(group);
-  const root = new THREE.Group();
+  const root = holdStill(new THREE.Group());
   root.add(group);
   if (bank) root.add(bank.teller.walker.group);
   if (arena) root.add(arena.registrar.walker.group, arena.lamps.group);

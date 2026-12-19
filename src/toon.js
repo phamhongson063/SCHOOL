@@ -376,6 +376,12 @@ export function settleFrozen() {
   }
 }
 
+export function holdStill(group) {
+  group.updateMatrix();
+  group.matrixAutoUpdate = false;
+  return group;
+}
+
 export function freeze(object) {
   object.updateMatrixWorld(true);
   object.traverse((node) => {

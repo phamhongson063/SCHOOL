@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pooledLight } from './lightPool.js';
-import { Batch, freeze, paintedTexture, shapes, toonMaterial, SERIF, GLYPHS } from './toon.js';
+import { Batch, freeze, holdStill, paintedTexture, shapes, toonMaterial, SERIF, GLYPHS } from './toon.js';
 import { makeRandom } from './random.js';
 import { createArenaSky } from './arenaSky.js';
 import { GILT, STONE_DARK, STONE_DEEP, MARBLE, LACQUER } from './palette.js';
@@ -609,7 +609,7 @@ export function createArenaIsland({ onPortal, onBoard, boardSize, camera, night 
         return null;
       },
       load() {
-        const group = new THREE.Group();
+        const group = holdStill(new THREE.Group());
         const scenery = new THREE.Group();
         const ground = islandMesh();
         scenery.add(ground, glowMesh());

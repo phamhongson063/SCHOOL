@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pooledLight } from './lightPool.js';
-import { Batch, canvasTexture, freeze, labelBox, shade, shapes, toonMaterial } from './toon.js';
+import { Batch, canvasTexture, freeze, holdStill, labelBox, shade, shapes, toonMaterial } from './toon.js';
 import { makeRandom } from './random.js';
 import { groundDecal, GROUND_LAYER, roundedRectGeometry, roundTree } from './scenery.js';
 import { createShophouse, createMarket, createChiefHouse, createFishShop, setNightGlow } from './architecture.js';
@@ -348,7 +348,7 @@ function zoneIndex(x) {
 }
 
 export function createVillage() {
-  const zones = ZONES.map(() => ({ group: new THREE.Group(), clickables: [] }));
+  const zones = ZONES.map(() => ({ group: holdStill(new THREE.Group()), clickables: [] }));
   const obstacles = [];
   const buildings = [];
   const doors = new Map();
