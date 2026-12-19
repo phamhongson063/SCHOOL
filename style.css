@@ -1808,6 +1808,8 @@ dialog.paper::backdrop {
   background: none;
   color: #c2287e;
   font-weight: 700;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .study-example-ja mark rt {
@@ -4033,7 +4035,6 @@ dialog.loto-sheet {
   color: var(--ink);
   font: 500 16px/1.9 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-break: strict;
-  word-break: auto-phrase;
 }
 
 .study-example-ja mark.follow {
