@@ -1,4 +1,19 @@
 const PASSABLE = new Set(['water']);
+const XZ_SPAN = 1 << 16;
+const XZ_HALF = XZ_SPAN / 2;
+const Y_SPAN = 1 << 10;
+const Y_HALF = Y_SPAN / 2;
+
+function cellKey(x, y, z) {
+  const packable =
+    Number.isInteger(x) &&
+    Number.isInteger(y) &&
+    Number.isInteger(z) &&
+    Math.abs(x) < XZ_HALF &&
+    Math.abs(z) < XZ_HALF &&
+    Math.abs(y) < Y_HALF;
+  return packable ? ((x + XZ_HALF) * XZ_SPAN + (z + XZ_HALF)) * Y_SPAN + (y + Y_HALF) : `${x},${y},${z}`;
+}
 
 export class VoxelWorld {
   constructor() {
@@ -7,7 +22,7 @@ export class VoxelWorld {
   }
 
   set(x, y, z, type, layer = 'main') {
-    const key = `${x},${y},${z}`;
+    const key = cellKey(x, y, z);
     if (!type) {
       this.cells.delete(key);
       this.layers.delete(key);
@@ -19,7 +34,7 @@ export class VoxelWorld {
   }
 
   get(x, y, z) {
-    return this.cells.get(`${x},${y},${z}`);
+    return this.cells.get(cellKey(x, y, z));
   }
 
   fill(x0, y0, z0, x1, y1, z1, type, layer) {
@@ -37,7 +52,7 @@ export class VoxelWorld {
   }
 
   blocksView(x, y, z, hiddenLayers) {
-    const key = `${x},${y},${z}`;
+    const key = cellKey(x, y, z);
     const type = this.cells.get(key);
     if (type === undefined) return y < 0;
     if (PASSABLE.has(type)) return false;

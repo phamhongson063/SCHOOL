@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { skipUnchangedMatrices } from './steadyMatrix.js';
 import { VoxelWorld } from './world.js';
 import { buildWorld, populate, stairHeight, CX, HOUSE, EXAM_QUEUE, TEACHER_STAND, TEACHER_Z } from './school.js';
 import { createScenery } from './scenery.js';
@@ -46,7 +45,7 @@ import { createBag } from './bag.js';
 import { createMailbox, RECORD_DAYS } from './mailbox.js';
 import { createAtms, createAtmUI } from './atm.js';
 import { LOW_POWER } from './quality.js';
-import { freeze, X_AXIS } from './toon.js';
+import { freeze, settleFrozen, X_AXIS } from './toon.js';
 import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, hoursText, clockText, dateText } from './clock.js';
 import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, QUIZ, BLESSING, CERTIFY, LANTERN, LOTO, TRAINING } from './config.js';
 import { trainingIntellect } from './training.js';
@@ -150,8 +149,6 @@ import { NPC } from './npcIds.js';
 import { stashPopups } from './popupStash.js';
 import { quests } from './quests.js';
 import { diamondRoom } from './drillRules.js';
-
-skipUnchangedMatrices();
 
 const FRAME_RATE = LOW_POWER ? 30 : 60;
 const IDLE_FRAME_RATE = 10;
@@ -3160,7 +3157,10 @@ function stepFrame(time) {
   if (avatar.group.visible) avatar.pose?.();
   marker.update(t);
   lightPool.update(dt, camera);
-  if (!covered) renderer.render(scene, camera);
+  if (!covered) {
+    renderer.render(scene, camera);
+    settleFrozen();
+  }
   if (framesShown < 2 && ++framesShown === 2) {
     loadingDone();
     if (mapRestored) warmRegions();

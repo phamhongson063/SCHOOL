@@ -103,6 +103,84 @@ export const X_AXIS = new THREE.Vector3(1, 0, 0);
 export const GLYPHS = ['文', '智', '福', '學', '道', '神', '靈', '光', '德', '明', '聖', '仁'];
 export const SERIF = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif';
 const KEEP = new Set(['position', 'normal', 'uv']);
+const partMatrix = new THREE.Matrix4();
+const normalMatrix = new THREE.Matrix3();
+
+function isPlainFloat(attribute) {
+  return !attribute.isInterleavedBufferAttribute && !attribute.normalized && attribute.array instanceof Float32Array;
+}
+
+function canCopyDirect(geometry) {
+  if (Object.keys(geometry.morphAttributes).length > 0) return false;
+  for (const name of KEEP) {
+    const attribute = geometry.attributes[name];
+    if (attribute && !isPlainFloat(attribute)) return false;
+  }
+  return true;
+}
+
+function copyKeptDirect(geometry) {
+  const copy = new THREE.BufferGeometry();
+  const index = geometry.index?.array;
+  for (const name of KEEP) {
+    const attribute = geometry.attributes[name];
+    if (!attribute) continue;
+    const size = attribute.itemSize;
+    const source = attribute.array;
+    if (!index) {
+      copy.setAttribute(name, new THREE.BufferAttribute(source.slice(), size));
+      continue;
+    }
+    const target = new Float32Array(index.length * size);
+    for (let i = 0; i < index.length; i++) {
+      const from = index[i] * size;
+      for (let k = 0; k < size; k++) target[i * size + k] = source[from + k];
+    }
+    copy.setAttribute(name, new THREE.BufferAttribute(target, size));
+  }
+  return copy;
+}
+
+function copyKeptWithThree(geometry) {
+  const copy = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  for (const name of Object.keys(copy.attributes)) {
+    if (!KEEP.has(name)) copy.deleteAttribute(name);
+  }
+  return copy;
+}
+
+function transformPositions(array, e) {
+  for (let i = 0; i < array.length; i += 3) {
+    const x = array[i];
+    const y = array[i + 1];
+    const z = array[i + 2];
+    const w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+    array[i] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w;
+    array[i + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
+    array[i + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
+  }
+}
+
+function transformNormals(array, e) {
+  for (let i = 0; i < array.length; i += 3) {
+    const x = array[i];
+    const y = array[i + 1];
+    const z = array[i + 2];
+    const nx = e[0] * x + e[3] * y + e[6] * z;
+    const ny = e[1] * x + e[4] * y + e[7] * z;
+    const nz = e[2] * x + e[5] * y + e[8] * z;
+    const scale = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+    array[i] = nx * scale;
+    array[i + 1] = ny * scale;
+    array[i + 2] = nz * scale;
+  }
+}
+
+function transformDirect(geometry, matrix) {
+  transformPositions(geometry.attributes.position.array, matrix.elements);
+  const normal = geometry.attributes.normal;
+  if (normal) transformNormals(normal.array, normalMatrix.getNormalMatrix(matrix).elements);
+}
 
 export class Batch {
   constructor() {
@@ -111,13 +189,11 @@ export class Batch {
   }
 
   add(geometry, hex, t = {}) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    const direct = canCopyDirect(geometry);
+    const g = direct ? copyKeptDirect(geometry) : copyKeptWithThree(geometry);
     geometry.dispose();
-    for (const name of Object.keys(g.attributes)) {
-      if (!KEEP.has(name)) g.deleteAttribute(name);
-    }
     if (!g.attributes.uv) {
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     }
     if (t.flat || !g.attributes.normal) g.computeVertexNormals();
 
@@ -142,7 +218,9 @@ export class Batch {
       colors[i * 3 + 1] = color.g;
       colors[i * 3 + 2] = color.b;
     }
-    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(this.base, dummy.matrix));
+    partMatrix.multiplyMatrices(this.base, dummy.matrix);
+    if (direct) transformDirect(g, partMatrix);
+    else g.applyMatrix4(partMatrix);
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.parts.push(g);
     return this;
@@ -269,9 +347,43 @@ export function labelBox(w, h, d, edge = [0.01, 0.01]) {
   return geometry;
 }
 
+const unsettled = new Set();
+const watched = new WeakSet();
+
+function unsettle(object) {
+  for (let node = object; node; node = node.parent) {
+    if (node.matrixWorldAutoUpdate) continue;
+    node.matrixWorldAutoUpdate = true;
+    unsettled.add(node);
+  }
+  object.matrixWorldNeedsUpdate = true;
+  unsettled.add(object);
+}
+
+function isStill(object) {
+  let still = true;
+  object.traverse((node) => {
+    if (node.matrixAutoUpdate) still = false;
+  });
+  return still;
+}
+
+export function settleFrozen() {
+  for (const object of unsettled) {
+    if (object.matrixWorldNeedsUpdate) continue;
+    unsettled.delete(object);
+    if (isStill(object)) object.matrixWorldAutoUpdate = false;
+  }
+}
+
 export function freeze(object) {
   object.updateMatrixWorld(true);
   object.traverse((node) => {
     node.matrixAutoUpdate = false;
   });
+  unsettle(object);
+  if (watched.has(object)) return;
+  watched.add(object);
+  object.addEventListener('added', () => unsettle(object));
+  object.addEventListener('removed', () => unsettled.delete(object));
 }
