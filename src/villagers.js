@@ -44,7 +44,12 @@ export class Town {
       shop: new ServiceQueue(places.shop.line, places.shop.look),
       chief: new ServiceQueue(places.chief.line, places.chief.look),
       fish: new ServiceQueue(places.fish.line, places.fish.look),
-      exam: new ServiceQueue(examDesk.line, examDesk.look),
+      exam: new ServiceQueue(examDesk.line, examDesk.look, examDesk.step, {
+        turns: true,
+        capped: true,
+        serveIf: (member) => seats.anyFree(member),
+        stayIf: (member) => !!member.examDeckWanted(this.context),
+      }),
     };
     this.eateries = (places.eateries ?? [places.eatery]).map((place) => {
       const key = place === places.eatery ? 'eatery' : `eatery:${place.id}`;

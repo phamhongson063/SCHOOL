@@ -55,6 +55,10 @@ export class ErrandBehavior {
     const queue = this.queue;
     if (!queue) return;
     if (queue.reached(this.position)) {
+      if (!queue.hasRoom(this)) {
+        this.finishService();
+        return;
+      }
       queue.join(this);
       this.followQueue();
       return;
@@ -127,6 +131,10 @@ export class ErrandBehavior {
     if (index === 0) {
       this.facing = this.queue.facingAt(0);
       this.lookAt = this.queue.look;
+      if (!this.queue.canServe(this)) {
+        this.state = 'queued';
+        return;
+      }
       const serve = this.serve;
       this.serve = null;
       this.state = 'idle';

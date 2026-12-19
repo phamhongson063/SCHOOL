@@ -26,6 +26,10 @@ export class Seats {
     return this.canTake(seat, who) && (!seat.reservedBy || seat.reservedBy === who);
   }
 
+  anyFree(who) {
+    return this.list.some((seat) => this.isFreeFor(seat, who));
+  }
+
   nearestFree(position, who, accept = () => true) {
     let best = null;
     let bestD = Infinity;

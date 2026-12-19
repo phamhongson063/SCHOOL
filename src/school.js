@@ -7,7 +7,7 @@ import { createTeacher } from './characters.js';
 import { hasModel, createModel } from './characterModels.js';
 import { createLanternGlow } from './lanternGlow.js';
 import { createAttention } from './attention.js';
-import { QUEUE_GAP } from './queue.js';
+import { QUEUE_GAP, WAIT_STEP } from './queue.js';
 import {
   studentFurniture,
   teacherPlatform,
@@ -66,6 +66,7 @@ export const EXAM_QUEUE = {
     { x: EXAM_LANE_X, z: HOUSE.front - 1 },
   ],
   look: { x: CX, z: TEACHER_Z },
+  step: WAIT_STEP,
 };
 
 function terrain(world) {

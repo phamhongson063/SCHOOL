@@ -1638,7 +1638,8 @@ function bookSeat(deck, teacher) {
 
 function updateBookIcon() {
   bookTurn = bookIconOn ? seatWait.turnOf('player') || bookTurn || 1 : 0;
-  playerBubble.setTurn(bookTurn || null);
+  const lineTurn = playerLine?.joined && !playerLine.served ? playerLine.queue.turnOf(player) : 0;
+  playerBubble.setTurn(bookTurn || lineTurn || null);
 }
 
 function updateBooking() {
@@ -1740,6 +1741,7 @@ const innDesk = {
 };
 
 let playerLine = null;
+const EXAM_LINE_FULL = 'Hàng chờ khảo thí kín rồi, lát quay lại nhé.';
 
 function stepInLine() {
   const index = playerLine.queue.indexOf(player);
@@ -1759,7 +1761,7 @@ function leaveLine() {
   playerLine = null;
 }
 
-function joinLine(kind, open, dialog, ready = null) {
+function joinLine(kind, open, dialog, { serveIf = null, fullText = null } = {}) {
   const queue = town.queues[kind];
   if (playerLine?.queue === queue) {
     if (playerLine.joined) stepInLine();
@@ -1767,7 +1769,7 @@ function joinLine(kind, open, dialog, ready = null) {
     return;
   }
   leaveLine();
-  playerLine = { queue, open, dialog, ready, index: -1, joined: false, served: false, retries: 0, retryAt: 0 };
+  playerLine = { queue, open, dialog, serveIf, fullText, index: -1, joined: false, served: false, retries: 0, retryAt: 0 };
   approachLine();
 }
 
@@ -1787,6 +1789,11 @@ function updateLine() {
   }
   if (!line.joined) {
     if (line.queue.reached(player.position)) {
+      if (!line.queue.hasRoom(player)) {
+        leaveLine();
+        if (line.fullText) sayPlayer(line.fullText, 2.4);
+        return;
+      }
       line.joined = true;
       line.retries = 0;
       line.queue.join(player);
@@ -1814,7 +1821,7 @@ function updateLine() {
   const look = index === 0 ? line.queue.look : line.queue.slot(index - 1);
   player.faceToward(look.x, look.z);
   if (index > 0) return;
-  if (line.ready && !line.ready()) return;
+  if (line.serveIf && !line.serveIf()) return;
   line.served = true;
   line.open();
 }
@@ -1830,6 +1837,10 @@ function goTeacher(run = false) {
     goDo(teacherDesk, { stand: TEACHER_STAND, x: CX, z: TEACHER_Z }, 'teacher', run);
     return;
   }
+  if (!town.queues.exam.hasRoom(player)) {
+    sayPlayer(EXAM_LINE_FULL, 2.4);
+    return;
+  }
   joinLine(
     'exam',
     () => {
@@ -1837,6 +1848,7 @@ function goTeacher(run = false) {
       if (reply) sayPlayer(reply, 2.4);
     },
     examHall,
+    { serveIf: () => seats.anyFree('player') || trainingSeats.anyFree('player'), fullText: EXAM_LINE_FULL },
   );
 }
 
@@ -1893,7 +1905,7 @@ function sceneClick(clientX, clientY, run) {
         return;
       }
       endBooking();
-      joinLine(`teacher:${deck}`, () => serveInternal(deck, teacher), examSitting, () => internalReady(deck));
+      joinLine(`teacher:${deck}`, () => serveInternal(deck, teacher), examSitting, { serveIf: () => internalReady(deck) });
     });
     return true;
   }

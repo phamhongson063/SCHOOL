@@ -32,6 +32,7 @@ import { FireworksBehavior } from './villagerFireworks.js';
 
 const LOTO_SWAY = { speed: 1.8, roll: 0.07, tiltSpeed: 0.8, tilt: 0.16, turnSpeed: 0.45, turn: 0.3, ease: 3 };
 const QUEST_TEND_SECONDS = 60;
+const QUEUE_STAY_SECONDS = 1;
 const FLAGLESS_TASKS = new Set(['blessing', 'loto', 'fireworks']);
 
 export class Villager {
@@ -118,6 +119,7 @@ export class Villager {
     this.restBlend = 0;
     this.restClock = 0;
     this.queue = null;
+    this.stayCheckAt = 0;
     this.queueIndex = -1;
     this.serve = null;
     this.now = 0;
@@ -233,7 +235,7 @@ export class Villager {
     if (this.wantsVendor()) return this.goVendor();
     if (this.wantsFood(ctx)) return this.goEat();
     if (ctx.martOpen && this.wantsMart()) return this.goMart();
-    if (this.examDeckWanted(ctx) && this.examSeatOpen()) return this.goExam();
+    if (this.examDeckWanted(ctx) && this.town.queues.exam.hasRoom(this)) return this.goExam();
     const money = this.moneyErrand(ctx);
     if (money) return this.goMoney(money);
     if (this.wantsArena()) return this.goArena();
@@ -681,6 +683,37 @@ export class Villager {
     this.bubble.setTurn(turn > 0 ? turn : null);
   }
 
+  holdQueue(t, dt) {
+    this.slowDown();
+    if (this.fishing && !this.town.river.hasFish(this.fishing.spot)) {
+      this.endFishing();
+      return;
+    }
+    if (this.queue && t >= this.stayCheckAt) {
+      this.stayCheckAt = t + QUEUE_STAY_SECONDS;
+      if (!this.queue.canStay(this)) {
+        this.finishService();
+        return;
+      }
+    }
+    if (!this.queue || this.queue.indexOf(this) !== this.queueIndex) {
+      this.queued();
+      return;
+    }
+    const slot = this.queue.slot(this.queueIndex);
+    if (this.blocked) {
+      const p = this.town.player?.position;
+      if (p) this.turnTo(Math.atan2(p.x - this.position.x, p.z - this.position.z), 4, dt);
+      this.followQueue();
+    } else if (Math.hypot(slot.x - this.position.x, slot.z - this.position.z) > QUEUE_DRIFT) this.followQueue();
+    else if (this.queueIndex === 0 && this.serve && this.queue.canServe(this)) this.queued();
+    else this.turnTo(this.queue.facingAt(this.queueIndex), 4, dt);
+  }
+
+  waitTurn() {
+    return this.town.seatWait?.turnOf(this) || this.queue?.turnOf(this);
+  }
+
   update(t, dt) {
     this.now = t;
     this.bubble.update(t);
@@ -688,7 +721,7 @@ export class Villager {
     this.bubble.setFlag(flagged);
     this.seatBubble?.setFlag(flagged);
     if (this.seatBubble && this.state !== 'seated') this.seatBubble.setStudy(false);
-    this.showTurn(this.state === 'away' ? 0 : this.town.seatWait?.turnOf(this) ?? 0);
+    this.showTurn(this.state === 'away' ? 0 : this.waitTurn());
     switch (this.state) {
       case 'away':
         if (this.wakeAt !== null && t >= this.wakeAt) {
@@ -753,21 +786,7 @@ export class Villager {
         break;
       }
       case 'queued':
-        this.slowDown();
-        if (this.fishing && !this.town.river.hasFish(this.fishing.spot)) {
-          this.endFishing();
-          break;
-        }
-        if (!this.queue || this.queue.indexOf(this) !== this.queueIndex) this.queued();
-        else {
-          const slot = this.queue.slot(this.queueIndex);
-          if (this.blocked) {
-            const p = this.town.player?.position;
-            if (p) this.turnTo(Math.atan2(p.x - this.position.x, p.z - this.position.z), 4, dt);
-            this.followQueue();
-          } else if (Math.hypot(slot.x - this.position.x, slot.z - this.position.z) > QUEUE_DRIFT) this.followQueue();
-          else this.turnTo(this.queue.facingAt(this.queueIndex), 4, dt);
-        }
+        this.holdQueue(t, dt);
         break;
     }
     if (this.state !== 'seated' && this.state !== 'away') this.animate(t, dt);

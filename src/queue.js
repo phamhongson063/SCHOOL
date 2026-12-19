@@ -1,14 +1,41 @@
 export const QUEUE_STEP = 1.3;
 export const QUEUE_GAP = 0.6;
+export const WAIT_STEP = 2.6;
 export const JOIN_RADIUS = 2.5;
 
+function lineLength(line) {
+  let length = 0;
+  for (let i = 0; i < line.length - 1; i++) length += Math.hypot(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z);
+  return length;
+}
+
 export class ServiceQueue {
-  constructor(line, look, step = QUEUE_STEP) {
+  constructor(line, look, step = QUEUE_STEP, { serveIf = null, stayIf = null, turns = false, capped = false } = {}) {
     this.line = line;
     this.look = look;
     this.step = step;
+    this.serveIf = serveIf;
+    this.stayIf = stayIf;
+    this.turns = turns;
+    this.capacity = capped ? Math.max(1, Math.floor((lineLength(line) - QUEUE_GAP) / step) + 1) : Infinity;
     this.members = [];
     this.snap = null;
+  }
+
+  canServe(member) {
+    return !this.serveIf || this.serveIf(member);
+  }
+
+  canStay(member) {
+    return !this.stayIf || this.stayIf(member);
+  }
+
+  turnOf(member) {
+    return this.turns ? this.members.indexOf(member) + 1 : 0;
+  }
+
+  hasRoom(member = null) {
+    return this.members.includes(member) || this.members.length < this.capacity;
   }
 
   join(member) {

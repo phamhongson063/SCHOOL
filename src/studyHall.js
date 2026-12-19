@@ -11,6 +11,7 @@ import { brickMaterial, idleKeeper, keeperNPC, showKeeper } from './village.js';
 import { createAttention } from './attention.js';
 import { DECKS, READINGS, RELEARN } from './studyDecks.js';
 import { STONE, STONE_DARK } from './palette.js';
+import { WAIT_STEP } from './queue.js';
 
 export const HALL_SIZE = { width: 10, depth: 12, door: 3.2, doorHeight: 3.2, height: 4.2 };
 export const STUDY_HALLS = [
@@ -33,10 +34,10 @@ const FLOOR_TILE = 0x9c624a;
 const DESK_ROWS = [3, 6.2];
 const INTERNAL_ROW = 9.4;
 const WAIT_SPOTS = [
-  [-1.3, 4.6],
-  [1.3, 4.6],
-  [-1.3, 7.8],
-  [1.3, 7.8],
+  [-WAIT_STEP / 2, 4.6],
+  [WAIT_STEP / 2, 4.6],
+  [-WAIT_STEP / 2, 7.8],
+  [WAIT_STEP / 2, 7.8],
 ];
 const ENTRY_DEPTH = 1.5;
 const ROOF = { overhang: 0.9, porch: 2, ridge: 3.6, lift: 0.1, rise: 3.4 };
