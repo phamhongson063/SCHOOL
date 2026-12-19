@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skipUnchangedMatrices } from './steadyMatrix.js';
 import { VoxelWorld } from './world.js';
 import { buildWorld, populate, stairHeight, CX, HOUSE, EXAM_QUEUE, TEACHER_STAND, TEACHER_Z } from './school.js';
 import { createScenery } from './scenery.js';
@@ -149,6 +150,8 @@ import { NPC } from './npcIds.js';
 import { stashPopups } from './popupStash.js';
 import { quests } from './quests.js';
 import { diamondRoom } from './drillRules.js';
+
+skipUnchangedMatrices();
 
 const FRAME_RATE = LOW_POWER ? 30 : 60;
 const IDLE_FRAME_RATE = 10;

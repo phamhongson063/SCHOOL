@@ -4,6 +4,7 @@ import { countdownText } from './clock.js';
 import { setRich } from './goldArt.js';
 
 const HOVER_INTERVAL = 0.1;
+const CAMERA_HOVER_INTERVAL = 0.5;
 
 export function createHoverTip({ renderer, camera, regions, player, working }) {
   const tip = document.getElementById('hoverTip');
@@ -20,6 +21,7 @@ export function createHoverTip({ renderer, camera, regions, player, working }) {
   let tipSize = null;
   let shownRegion = null;
   let nextAt = 0;
+  let pickedAt = -Infinity;
   let text = null;
   let anchor = null;
   let progress = null;
@@ -78,8 +80,10 @@ export function createHoverTip({ renderer, camera, regions, player, working }) {
     let region = null;
     let target = null;
     if (hovering) {
-      if (dirty || !lastCamera.equals(camera.matrixWorld)) {
+      const cameraDue = t - pickedAt >= CAMERA_HOVER_INTERVAL && !lastCamera.equals(camera.matrixWorld);
+      if (dirty || cameraDue) {
         dirty = false;
+        pickedAt = t;
         lastCamera.copy(camera.matrixWorld);
         raycaster.setFromCamera(pointer, camera);
         const hit = raycaster.intersectObjects(regions.clickables, true)[0];
