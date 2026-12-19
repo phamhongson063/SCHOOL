@@ -339,6 +339,13 @@ function poolKeys(actor) {
   });
 }
 
+const lostTotal = (actor) =>
+  memo(actor, 'lost', () => {
+    let count = 0;
+    for (const deck of DECK_IDS) count += Object.keys(knownDeck(actor, deck)?.lost ?? {}).length;
+    return count;
+  });
+
 const weakCount = (actor, deck) =>
   memo(actor, `weak:${deck}`, () => {
     const state = deckState(actor, deck);
@@ -691,6 +698,9 @@ export const certify = {
   },
   relearnWaiting(actor) {
     return relearnSplit(actor).waiting;
+  },
+  lostTotal(actor) {
+    return lostTotal(actor);
   },
   relearnDiamondsDue(actor) {
     relearnSplit(actor);

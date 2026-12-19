@@ -2526,6 +2526,19 @@ function announceLotoPlaces(now) {
   lotoCourt.say(`Kinh! Giải ${LOTO_RANKS[rank]}: ${lotoNames(places[rank].ids)}`, LOTO.callSeconds - 0.5);
 }
 
+const LOST_CALL = 'lostWords';
+let lostMailed = mailbox.hasTag(LOST_CALL);
+function remindLost() {
+  if (!hasEntered()) return;
+  const many = certify.lostTotal(PLAYER) >= CERTIFY.lostMail;
+  if (many === lostMailed) return;
+  lostMailed = many;
+  mailbox.removeTag(LOST_CALL);
+  if (!many) return;
+  const hall = HALL_PLACES.get(RELEARN.id);
+  mailbox.notify({ icon: '🍂', lines: [`Bạn đã quên ít nhất ${CERTIFY.lostMail} từ. Hãy tới ${hall.name} ôn lại nhé.`], place: hall.name, point: hall.point, keep: true, tag: LOST_CALL });
+}
+
 function updateLoto() {
   const now = context.minutes;
   const day = dayOf(now);
@@ -3103,6 +3116,7 @@ function stepFrame(time) {
   blessing.update(dt, context.minutes, camera, night);
   lotoCourt.update(t, camera, night, context.minutes);
   updateLoto();
+  remindLost();
   updateFireworks(dt, t);
   updateBlessingQuiz(dt);
   updateBlessingRewards();

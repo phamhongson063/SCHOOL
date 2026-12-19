@@ -240,6 +240,7 @@ export const CERTIFY = {
   forgetTiers: [100, 300, 600, 900, 1000],
   relearnTries: 5,
   relearnGroup: 10,
+  lostMail: 10,
   relearnViewSeconds: 2 * 60,
   harvestQuiz: 0.25,
   harvestQuizIcons: { harvest: '🧺', water: '💧' },
