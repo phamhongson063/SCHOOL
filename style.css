@@ -4400,8 +4400,8 @@ dialog.loto-sheet {
 .study-kanji-tag {
   display: inline-grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: calc(18px * var(--font-scale));
+  height: calc(18px * var(--font-scale));
   flex: none;
   border-radius: 50%;
   background: var(--wood);
