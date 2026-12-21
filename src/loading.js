@@ -12,6 +12,16 @@ let gameStarted = false;
 let timing = true;
 const marks = [['Tải trang', 0]];
 
+export const MODE_KEY = 'langsch.mode';
+export const MODES = ['game', 'practice'];
+
+export function relaunch(mode) {
+  try {
+    sessionStorage.setItem(MODE_KEY, mode);
+  } catch {}
+  location.reload();
+}
+
 export const hasEntered = () => entered;
 export const hasGameStarted = () => gameStarted;
 

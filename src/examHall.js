@@ -5,7 +5,7 @@ import { closable } from './dialog.js';
 import { coins } from './format.js';
 import { setRich } from './goldArt.js';
 import { economy } from './economy.js';
-import { hoursText, dayOf } from './clock.js';
+import { hoursText, dayOf, DAY_MINUTES } from './clock.js';
 import { EXAM_HOURS, EXAM_SPAN, examOpen } from './examRules.js';
 import { traits } from './traits.js';
 import { PLAYER } from './inventory.js';
@@ -24,6 +24,24 @@ export function unitLabel(key) {
 }
 
 export const qualifyTag = (deck) => `qualify:${deck}`;
+
+export const passedInternalReason = (deck) => `Bạn đã đậu thi nội bộ lớp ${(DECKS[deck] ?? RELEARN).label}, đủ điều kiện dự khảo thí hôm nay.`;
+
+export function retakeReason(deck) {
+  const { label, unit } = DECKS[deck];
+  return `Bạn rớt khảo thí lớp ${label} nhưng không có ${unit} mới nào cần học lại, được thi lại ngay hôm nay với lệ phí ${coins(certify.fee(deck, CERTIFY.retakeFee))} + ${CERTIFY.examIntellect} 💡 trí lực.`;
+}
+
+export function qualifyMail(deck, reason, minutes) {
+  return {
+    icon: '📝',
+    lines: [`${reason} Hãy tới Trường khảo thí (${hoursText(EXAM_HOURS)}) gặp quan coi thi để đăng ký.`],
+    place: 'Trường khảo thí',
+    keep: true,
+    expires: (dayOf(minutes) + 1) * DAY_MINUTES,
+    tag: qualifyTag(deck),
+  };
+}
 
 function examLines(info, result) {
   const pct = Math.round(result.score * 100);
@@ -153,7 +171,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
         return row;
       }),
       ...(certify.relearnCount(PLAYER) ? [relearnRow(now)] : []),
-      trainingRow(now),
+      ...(onTrain ? [trainingRow(now)] : []),
     );
   }
 

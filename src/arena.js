@@ -533,9 +533,9 @@ export function createArena({ ledger, roster = () => [] }) {
     liveMatch,
     clash(id, now, span) {
       const event = state.event;
-      if (!event?.entrants.includes(id)) return null;
+      if (!event?.entrants.includes(id) || event.away?.includes(id)) return null;
       if (event.phase === 'open') return now + span > event.at ? 'soon' : null;
-      if (event.phase === 'running' && !event.away?.includes(id)) return 'running';
+      if (event.phase === 'running') return 'running';
       return null;
     },
     mayEnter(id) {
@@ -547,9 +547,11 @@ export function createArena({ ledger, roster = () => [] }) {
     },
     leave(id, now) {
       const event = state.event;
-      if (event?.phase !== 'running' || !event.entrants.includes(id)) return;
+      const started = event?.phase === 'running' || (event?.phase === 'open' && now >= event.at);
+      if (!started || !event.entrants.includes(id)) return;
       event.away ??= [];
-      if (!event.away.includes(id)) event.away.push(id);
+      if (event.away.includes(id)) return;
+      event.away.push(id);
       const match = liveMatch(id);
       if (match) {
         forfeit(match, id, now);

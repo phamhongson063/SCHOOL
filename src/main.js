@@ -100,7 +100,7 @@ import { VERSION } from './version.js';
 import { createInn, INN, INN_STAND, INN_DOOR } from './inn.js';
 import { createStudy } from './study.js';
 import { createExams } from './exams.js';
-import { createExamHall, qualifyTag } from './examHall.js';
+import { createExamHall, passedInternalReason, qualifyMail, qualifyTag, retakeReason } from './examHall.js';
 import { examOpen } from './examRules.js';
 import { createInternalDialog } from './internalDialog.js';
 import { certify } from './certify.js';
@@ -1275,24 +1275,14 @@ const examHall = createExamHall({
   onRegister: (deck) => goExamSeat(deck),
   onTrain: () => goExamSeat(null, 'training'),
   onRetakeReady(deck) {
-    const { label, unit } = DECKS[deck];
-    sendQualifyMail(deck, `Bạn rớt khảo thí lớp ${label} nhưng không có ${unit} mới nào cần học lại, được thi lại ngay hôm nay với lệ phí ${coins(certify.fee(deck, CERTIFY.retakeFee))} + ${CERTIFY.examIntellect} 💡 trí lực.`);
+    sendQualifyMail(deck, retakeReason(deck));
   },
   arenaClash: (now, span) => arena.clash(PLAYER, now, span),
 });
 const endOfDay = () => (dayOf(context.minutes) + 1) * DAY_MINUTES;
 function sendQualifyMail(deck, reason) {
   mailbox.removeTag(qualifyTag(deck));
-  mailbox.notify({
-    icon: '📝',
-    lines: [`${reason} Hãy tới Trường khảo thí (${hoursText({ open: CERTIFY.open, close: CERTIFY.close })}) gặp quan coi thi để đăng ký.`],
-    place: 'Trường khảo thí',
-    point: TEACHER_STAND,
-    visit: 'teacher',
-    keep: true,
-    expires: endOfDay(),
-    tag: qualifyTag(deck),
-  });
+  mailbox.notify({ ...qualifyMail(deck, reason, context.minutes), point: TEACHER_STAND, visit: 'teacher' });
 }
 const study = createStudy({
   purse,
@@ -1306,7 +1296,7 @@ const study = createStudy({
     if (mode === 'review') playerQuest('review', deck);
   },
   onQualified(deck) {
-    sendQualifyMail(deck, `Bạn đã đậu thi nội bộ lớp ${(DECKS[deck] ?? RELEARN).label}, đủ điều kiện dự khảo thí hôm nay.`);
+    sendQualifyMail(deck, passedInternalReason(deck));
   },
   onLearn: (deck) => playerQuest('learn', deck),
   onSitMinute: (deck) => playerQuest('sit', deck),

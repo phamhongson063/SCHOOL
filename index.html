@@ -111,6 +111,10 @@
         </svg>
         <span>Đăng nhập bằng Google</span>
       </button>
+      <div class="loader-modes">
+        <button type="button" class="loader-mode" data-mode="game">Game</button>
+        <button type="button" class="loader-mode" data-mode="practice">Luyện</button>
+      </div>
     </div>
     <p class="loader-version"></p>
   </div>
@@ -123,6 +127,20 @@
       Promise.all([document.fonts.load('64px "Water Brush"'), document.fonts.load('600 20px "Dancing Script"')]).then(ready, ready);
     })();
   </script>
+  <main id="practice" class="practice" hidden>
+    <section class="practice-board">
+      <div class="paper-body">
+        <div class="sched-head">
+          <h2>Luyện</h2>
+          <span id="practiceClock" class="practice-clock"></span>
+        </div>
+        <p id="practiceStats" class="practice-stats"></p>
+        <p id="practiceNote" class="practice-note" role="status" hidden></p>
+        <div id="practiceRooms" class="exam-list"></div>
+        <button id="practiceGame" class="practice-game sched-primary" type="button">Vào game</button>
+      </div>
+    </section>
+  </main>
   <div id="app"></div>
   <div id="hud">
     <button id="vitals" class="vitals" type="button">

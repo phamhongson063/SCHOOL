@@ -12,18 +12,10 @@ import { createAttention } from './attention.js';
 import { DECKS, READINGS, RELEARN } from './studyDecks.js';
 import { STONE, STONE_DARK } from './palette.js';
 import { WAIT_STEP } from './queue.js';
+import { DESK_ROWS, HALL_SIDES, STUDY_HALLS } from './studyHallList.js';
 
 export const HALL_SIZE = { width: 10, depth: 12, door: 3.2, doorHeight: 3.2, height: 4.2 };
-export const STUDY_HALLS = [
-  { deck: 'n2', name: 'Từ vựng N2', x: 112, front: -2, turn: Math.PI, sign: ['Từ Vựng N2'], plain: ['N2'] },
-  { deck: 'sugu1', name: 'Lớp Sugu 1', x: 46, front: -2, turn: Math.PI, sign: ['すぐに使える①'], plain: ['すぐに使える①'] },
-  { deck: 'kanjiN2', name: 'Kanji N2', x: 134, front: -2, turn: Math.PI, sign: ['漢字 N2'], plain: ['漢字', 'N2'] },
-  { deck: 'kanjiN3', name: 'Kanji N3', x: 68, front: -2, turn: Math.PI, sign: ['漢字 N3'], plain: ['漢字', 'N3'] },
-  { deck: 'grammarN2', name: '文法 N2', x: 156, front: -2, turn: Math.PI, sign: ['文法 N2'], plain: ['文法', 'N2'], garden: true },
-  { deck: 'dokkaiN2', name: '読解', x: 178, front: -2, turn: Math.PI, sign: ['読解'], plain: ['読解'] },
-  { deck: RELEARN.id, name: 'Phòng học lại', x: -45, front: -2, turn: Math.PI, sign: ['復習'], plain: ['復習'] },
-  { deck: 'goiN3', name: 'Từ vựng N3', x: 90, front: -2, turn: Math.PI, sign: ['語彙 N3'], plain: ['語彙', 'N3'] },
-].filter((hall) => DECKS[hall.deck] || READINGS[hall.deck] || hall.deck === RELEARN.id);
+export { STUDY_HALLS };
 
 const classOf = (hall) => DECKS[hall.deck] ?? READINGS[hall.deck] ?? RELEARN;
 
@@ -31,7 +23,6 @@ const WALL = 0xd9b46a;
 const WOOD = 0x5e3a24;
 const WOOD_DARK = 0x4a2c1e;
 const FLOOR_TILE = 0x9c624a;
-const DESK_ROWS = [3, 6.2];
 const INTERNAL_ROW = 9.4;
 const WAIT_SPOTS = [
   [-WAIT_STEP / 2, 4.6],
@@ -363,7 +354,7 @@ export function createStudyHall(scene, hall) {
 
   const seats = [];
   const internalSeats = [];
-  for (const s of [-1, 1]) {
+  for (const s of HALL_SIDES) {
     for (const [i, sz] of DESK_ROWS.entries()) seats.push({ ...desk(s, sz, 900 + i * 7 + (s < 0 ? 0 : 50)), index: seats.length, study: true });
     if (!READINGS[hall.deck]) internalSeats.push({ ...desk(s, INTERNAL_ROW, 960 + (s < 0 ? 0 : 50)), internal: true });
   }

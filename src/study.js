@@ -1246,6 +1246,9 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       showStart();
       setVisible(true);
     },
+    show() {
+      if (seated) setVisible(true);
+    },
     close() {
       seated = false;
       stopMode();

@@ -488,6 +488,9 @@ export const economy = {
     await update(progress);
     setInterval(() => update(), CHECK_MS);
   },
+  attach({ ledger }) {
+    ctx ??= { ledger, bank: null, estate: null, staff: () => [], people: () => [], villagers: null, now: gameNow, paused: () => true, away: null };
+  },
   resume: () => (ctx ? update() : Promise.resolve()),
   tuition(collector, fee, payer = null) {
     if (!ctx || !(fee > 0)) return;

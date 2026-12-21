@@ -1,7 +1,7 @@
 import { cloudEnabled, connect, signedIn, signIn, signOut } from './cloud.js';
 import { RELEASE, VERSION } from './version.js';
 import { migrateSaves } from './saveMigrate.js';
-import { hasGameStarted, markLoad } from './loading.js';
+import { MODE_KEY, MODES, hasGameStarted, markLoad } from './loading.js';
 
 const worker = navigator.serviceWorker;
 const hadWorker = Boolean(worker?.controller);
@@ -60,13 +60,36 @@ async function enter() {
   }
 }
 
+function chooseMode() {
+  let asked = null;
+  try {
+    asked = sessionStorage.getItem(MODE_KEY);
+    sessionStorage.removeItem(MODE_KEY);
+  } catch {}
+  if (!loader || MODES.includes(asked)) return Promise.resolve(asked ?? 'game');
+  markLoad('Chọn chế độ');
+  loader.classList.add('choose');
+  const buttons = [...loader.querySelectorAll('.loader-mode')];
+  return new Promise((resolve) => {
+    for (const button of buttons) button.onclick = () => resolve(button.dataset.mode);
+  }).finally(() => {
+    for (const button of buttons) button.onclick = null;
+    loader.classList.remove('choose');
+  });
+}
+
 function launch() {
-  import('./characterModels.js')
-    .then((models) => models.loadCharacterModels())
-    .catch(() => {});
   enter()
     .then(migrateSaves)
-    .then(() => {
+    .then(chooseMode)
+    .then((mode) => {
+      if (mode === 'practice') {
+        markLoad('Tải chế độ luyện');
+        return import('./practice.js');
+      }
+      import('./characterModels.js')
+        .then((models) => models.loadCharacterModels())
+        .catch(() => {});
       markLoad('Tải mã game');
       return import('./main.js');
     });
