@@ -168,6 +168,7 @@
   --tone-fbefcf: #fbefcf;
   --tone-fbf3e0: #fbf3e0;
   --tone-fbf5e4: #fbf5e4;
+  --tone-fbf5e4-ink: #fbf5e4;
   --tone-fbf6e6: #fbf6e6;
   --tone-fde6c4: #fde6c4;
   --tone-fdf6e6: #fdf6e6;
@@ -217,6 +218,7 @@
   --tone-fffae1-rgb: 255 250 225;
   --tone-fffaf0: #fffaf0;
   --tone-fffaf0-rgb: 255 250 240;
+  --tone-fffaf0-ink: #fffaf0;
   --tone-fffceb: #fffceb;
   --tone-fffceb-rgb: 255 252 235;
   --tone-fffcf0: #fffcf0;
@@ -318,119 +320,119 @@ dialog.paper.theme-sage,
   --tone-a08a68: #77917f;
   --tone-a8742a: #4d855e;
   --tone-a89b7c: #889c8f;
-  --tone-b5835a: #739c7d;
+  --tone-b5835a: #7c8c80;
   --tone-b5842a: #508f65;
-  --tone-b9a98a: #97ac9e;
+  --tone-b9a98a: #8f9892;
   --tone-c08a26: #509667;
-  --tone-c2287e: #2a6f86;
-  --tone-c2287e-rgb: 42 111 134;
   --tone-c2622a: #549862;
   --tone-c9962f: #599f71;
   --tone-c9962f-rgb: 89 159 113;
   --tone-c9a227: #549c6f;
   --tone-c9a227-rgb: 84 156 111;
   --tone-c9a86a: #84af92;
-  --tone-c9a96a: #84af92;
-  --tone-c9b07c: #91b49d;
+  --tone-c9a96a: #86988c;
+  --tone-c9b07c: #8d9c92;
   --tone-cbb98a: #9cb9a6;
   --tone-cbbf9f: #abbfb2;
-  --tone-d6a43c: #66ac7e;
-  --tone-d6a848: #6faf85;
-  --tone-d6a848-rgb: 111 175 133;
+  --tone-d6a43c: #789381;
+  --tone-d6a848: #7c9685;
+  --tone-d6a848-rgb: 124 150 133;
   --tone-d8c7a3: #b2c9ba;
-  --tone-d9a441: #6baf81;
-  --tone-d9c49a: #abc8b5;
-  --tone-e0a03c: #69b380;
-  --tone-e0c43a: #68b285;
-  --tone-e2b74e: #77b98e;
-  --tone-e2cfa4: #b5d1bf;
+  --tone-d9a441: #7a9583;
+  --tone-d9c49a: #9ba9a0;
+  --tone-e0a03c: #7a9783;
+  --tone-e0c43a: #799685;
+  --tone-e2b74e: #809c8a;
+  --tone-e2cfa4: #a0b0a6;
   --tone-e6d6b2: #c3d5c9;
-  --tone-e8b84a: #75bd8e;
-  --tone-e8bd55: #7dc095;
-  --tone-e8d8b4: #c4d7ca;
-  --tone-e9c39a: #b0d3b9;
-  --tone-ecdcb6: #c5d9cc;
-  --tone-efe3c2: #cbddd2;
+  --tone-e8b84a: #809e8a;
+  --tone-e8bd55: #84a08e;
+  --tone-e8d8b4: #a7b6ac;
+  --tone-e9c39a: #9eb1a3;
+  --tone-ecdcb6: #a9b8ae;
+  --tone-efe3c2: #aebcb3;
   --tone-f0c75a: #83c79b;
-  --tone-f1e3c2: #ccded2;
-  --tone-f2cf63: #8acba2;
-  --tone-f2cf63-rgb: 138 203 162;
-  --tone-f2d077: #99d0ad;
-  --tone-f2d58e: #a9d7b9;
-  --tone-f2e3bd: #c9ded0;
-  --tone-f3dcb2: #c4dccc;
-  --tone-f3e3cc: #d0e1d5;
+  --tone-f1e3c2: #aebdb3;
+  --tone-f2cf63: #8ba895;
+  --tone-f2cf63-rgb: 139 168 149;
+  --tone-f2d077: #92ad9b;
+  --tone-f2d58e: #9ab2a3;
+  --tone-f2e3bd: #acbdb2;
+  --tone-f3dcb2: #a8bbae;
+  --tone-f3e3cc: #b2c0b6;
   --tone-f3e9d2: #d3e2d8;
-  --tone-f4d2aa: #c1dbc8;
-  --tone-f4e6c8: #cfe1d5;
-  --tone-f4e7c8: #cfe1d5;
+  --tone-f4d2aa: #a5baab;
+  --tone-f4e6c8: #b0c0b6;
+  --tone-f4e7c8: #b0c0b6;
   --tone-f4ead2: #d3e3d9;
   --tone-f4ead2-rgb: 211 227 217;
-  --tone-f6ead0: #d2e4d8;
-  --tone-f8eed6: #d5e6db;
-  --tone-fbe0d4: #d4e7d8;
-  --tone-fbe7ab: #c2dfcd;
+  --tone-f6ead0: #b3c3b9;
+  --tone-f8eed6: #b6c5bb;
+  --tone-fbe0d4: #b5c7b8;
+  --tone-fbe7ab: #a6beae;
   --tone-fbe7b0: #c4e0ce;
   --tone-fbe7b0-rgb: 196 224 206;
-  --tone-fbefcf: #d2e7d9;
-  --tone-fbf3e0: #daeadf;
-  --tone-fbf5e4: #dceae1;
-  --tone-fbf6e6: #ddebe2;
+  --tone-fbefcf: #b3c6ba;
+  --tone-fbf3e0: #b9cabf;
+  --tone-fbf5e4: #bbcac1;
+  --tone-fbf5e4-ink: #dceae1;
+  --tone-fbf6e6: #bccbc1;
   --tone-fde6c4: #cde6d5;
-  --tone-fdf6e6: #dcece2;
-  --tone-ffdca0: #bddfc8;
-  --tone-ffdca0-rgb: 189 223 200;
-  --tone-ffe1be: #cae6d2;
-  --tone-ffe1be-rgb: 202 230 210;
-  --tone-ffe2a0: #bddfc9;
-  --tone-ffe2a0-rgb: 189 223 201;
-  --tone-ffe4a0: #bddfc9;
-  --tone-ffe4a0-rgb: 189 223 201;
-  --tone-ffe6aa: #c2e1cd;
-  --tone-ffe6aa-rgb: 194 225 205;
-  --tone-ffe6b0: #c4e3cf;
+  --tone-fdf6e6: #bbccc1;
+  --tone-ffdca0: #a2bdab;
+  --tone-ffdca0-rgb: 162 189 171;
+  --tone-ffe1be: #adc4b3;
+  --tone-ffe1be-rgb: 173 196 179;
+  --tone-ffe2a0: #a2bdab;
+  --tone-ffe2a0-rgb: 162 189 171;
+  --tone-ffe4a0: #a2bdac;
+  --tone-ffe4a0-rgb: 162 189 172;
+  --tone-ffe6aa: #a5c0af;
+  --tone-ffe6aa-rgb: 165 192 175;
+  --tone-ffe6b0: #a8c1b0;
   --tone-ffe9a8: #c1e1cd;
   --tone-ffe9b8: #c8e4d2;
-  --tone-ffecbe: #cae6d4;
-  --tone-ffecbe-rgb: 202 230 212;
-  --tone-ffecc8: #cfe8d7;
-  --tone-ffecc8-rgb: 207 232 215;
+  --tone-ffecbe: #adc4b5;
+  --tone-ffecbe-rgb: 173 196 181;
+  --tone-ffecc8: #b0c7b8;
+  --tone-ffecc8-rgb: 176 199 184;
   --tone-fff0aa: #c2e1ce;
   --tone-fff0c8: #cfe8d8;
   --tone-fff0c8-rgb: 207 232 216;
-  --tone-fff3c4: #cde7d7;
-  --tone-fff3d0: #d2e9db;
+  --tone-fff3c4: #afc6b8;
+  --tone-fff3d0: #b3c9bb;
   --tone-fff3d2: #d3eadb;
-  --tone-fff3df: #d9eddf;
-  --tone-fff3df-rgb: 217 237 223;
+  --tone-fff3df: #b8cdbf;
+  --tone-fff3df-rgb: 184 205 191;
   --tone-fff4c4: #cde7d7;
-  --tone-fff4cc: #d1e9da;
+  --tone-fff4cc: #b1c8ba;
   --tone-fff4e2: #daede0;
   --tone-fff4e2-rgb: 218 237 224;
-  --tone-fff4ec: #dfefe3;
+  --tone-fff4ec: #bdd0c1;
   --tone-fff6c8: #cfe8d9;
-  --tone-fff6dc: #d8ecdf;
+  --tone-fff6dc: #b7ccbf;
   --tone-fff6e0: #d9ede0;
-  --tone-fff6e8: #ddefe2;
-  --tone-fff6e8-rgb: 221 239 226;
-  --tone-fff6ea: #deefe3;
-  --tone-fff6ea-rgb: 222 239 227;
-  --tone-fff7e6: #dceee2;
+  --tone-fff6e8: #bbcfc1;
+  --tone-fff6e8-rgb: 187 207 193;
+  --tone-fff6ea: #bccfc2;
+  --tone-fff6ea-rgb: 188 207 194;
+  --tone-fff7e6: #bbcec1;
   --tone-fff8e8: #ddefe3;
   --tone-fff8e8-rgb: 221 239 227;
-  --tone-fff8ee: #dff0e4;
-  --tone-fff8ee-rgb: 223 240 228;
-  --tone-fffae1: #daede1;
-  --tone-fffae1-rgb: 218 237 225;
-  --tone-fffaf0: #e0f0e6;
-  --tone-fffaf0-rgb: 224 240 230;
-  --tone-fffceb: #deefe5;
-  --tone-fffceb-rgb: 222 239 229;
-  --tone-fffcf0: #e0f0e6;
-  --tone-fffcf0-rgb: 224 240 230;
-  --tone-fffcf2: #e1f1e7;
-  --tone-fffcf2-rgb: 225 241 231;
-  --tone-fffdf6: #e3f1e8;
+  --tone-fff8ee: #bdd0c3;
+  --tone-fff8ee-rgb: 189 208 195;
+  --tone-fffae1: #b9cdc1;
+  --tone-fffae1-rgb: 185 205 193;
+  --tone-fffaf0: #bed1c4;
+  --tone-fffaf0-rgb: 190 209 196;
+  --tone-fffaf0-ink: #e0f0e6;
+  --tone-fffceb: #bcd0c4;
+  --tone-fffceb-rgb: 188 208 196;
+  --tone-fffcf0: #bed1c5;
+  --tone-fffcf0-rgb: 190 209 197;
+  --tone-fffcf2: #bfd1c6;
+  --tone-fffcf2-rgb: 191 209 198;
+  --tone-fffdf6: #c0d2c7;
 }
 
 * {
@@ -2197,7 +2199,7 @@ dialog.paper::backdrop {
 .lesson-furigana[aria-pressed="true"],
 .lesson-translate[aria-pressed="true"] {
   background: var(--gold);
-  color: var(--tone-fffaf0);
+  color: var(--tone-fffaf0-ink);
 }
 
 @media (hover: hover) {
@@ -3566,6 +3568,7 @@ dialog.loto-sheet {
 
 .study-card {
   --study-mic-room: 0px;
+  --study-font: 1;
   position: fixed;
   left: 50%;
   bottom: calc(var(--panel-bottom) + var(--study-mic-room));
@@ -3977,14 +3980,31 @@ dialog.loto-sheet {
   gap: 6px;
 }
 
-.study-card:has(.study-body[hidden]) .study-tools {
+.study-card:has(.study-body[hidden]) .study-tools,
+.study-card:has(.study-body[hidden]) .study-zoom,
+.study-card:not(:has(.study-body[hidden])) .study-title {
   display: none;
+}
+
+.study-zoom {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.study-zoom .lesson-hint:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.study-card .passage-options button {
+  font-size: calc(clamp(15px, 4.2vw, 18px) * var(--study-font));
 }
 
 .study-reading {
   margin: 0;
   color: var(--tan);
-  font: 500 12px/1.3 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font: 500 calc(12px * var(--study-font))/1.3 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
   letter-spacing: 0.12em;
 }
 
@@ -4014,7 +4034,7 @@ dialog.loto-sheet {
 .study-word {
   margin: 0 0 4px;
   color: var(--ink);
-  font: 700 clamp(28px, 9vw, 40px)/1.25 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font: 700 calc(clamp(28px, 9vw, 40px) * var(--study-font))/1.25 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
   white-space: nowrap;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -4033,8 +4053,8 @@ dialog.loto-sheet {
   border-radius: 8px;
   background: var(--wood);
   box-shadow: 0 4px 12px rgb(var(--tone-28180a-rgb) / 0.25);
-  color: var(--tone-fbf5e4);
-  font: 700 13px/1.4 var(--font-ui);
+  color: var(--tone-fbf5e4-ink);
+  font: 700 calc(13px * var(--study-font))/1.4 var(--font-ui);
   letter-spacing: 0.12em;
   white-space: nowrap;
   opacity: 0;
@@ -4062,7 +4082,7 @@ dialog.loto-sheet {
   max-width: 340px;
   margin: 0 auto 14px;
   color: var(--wood);
-  font: 500 15px/1.5 var(--font-ui);
+  font: 500 calc(15px * var(--study-font))/1.5 var(--font-ui);
 }
 
 .study-nav[hidden] {
@@ -4203,7 +4223,7 @@ dialog.loto-sheet {
   max-width: 340px;
   margin: -8px auto 12px;
   color: var(--wood);
-  font: 500 13px/1.5 var(--font-ui);
+  font: 500 calc(13px * var(--study-font))/1.5 var(--font-ui);
 }
 
 .study-kanji-head,
@@ -4267,7 +4287,7 @@ dialog.loto-sheet {
   gap: 4px 6px;
   margin: 0 14px 14px;
   color: var(--tan);
-  font: 500 13px/1.5 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font: 500 calc(13px * var(--study-font))/1.5 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
   text-wrap: balance;
   word-break: auto-phrase;
 }
@@ -4287,7 +4307,7 @@ dialog.loto-sheet {
   display: block;
   margin-bottom: 4px;
   color: var(--tan);
-  font: 700 11px/1.2 var(--font-ui);
+  font: 700 calc(11px * var(--study-font))/1.2 var(--font-ui);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -4298,7 +4318,7 @@ dialog.loto-sheet {
   align-items: center;
   gap: 4px 6px;
   color: var(--ink);
-  font: 700 16px/1.5 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font: 700 calc(16px * var(--study-font))/1.5 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
 }
 
 .study-grammar-tags {
@@ -4314,7 +4334,7 @@ dialog.loto-sheet {
   border-radius: 999px;
   background: rgb(var(--tone-785a28-rgb) / 0.1);
   color: var(--tan);
-  font-size: 12px;
+  font-size: calc(12px * var(--study-font));
 }
 
 .study-grammar-pill {
@@ -4335,13 +4355,13 @@ dialog.loto-sheet {
 .study-grammar-remark {
   flex-basis: 100%;
   color: var(--tan);
-  font: 500 12px/1.5 var(--font-ui);
+  font: 500 calc(12px * var(--study-font))/1.5 var(--font-ui);
 }
 
 .study-grammar-explain {
   display: block;
   color: var(--ink);
-  font: 500 14px/1.6 var(--font-ui);
+  font: 500 calc(14px * var(--study-font))/1.6 var(--font-ui);
   text-wrap: pretty;
 }
 
@@ -4381,8 +4401,8 @@ dialog.loto-sheet {
   flex: none;
   border-radius: 50%;
   background: var(--wood);
-  color: var(--tone-fbf5e4);
-  font-size: 11px;
+  color: var(--tone-fbf5e4-ink);
+  font-size: calc(11px * var(--study-font));
   font-weight: 700;
   line-height: 1;
 }
@@ -4406,7 +4426,7 @@ dialog.loto-sheet {
   display: block;
   margin-bottom: 2px;
   color: var(--tan);
-  font: 700 11px/1.6 var(--font-ui);
+  font: 700 calc(11px * var(--study-font))/1.6 var(--font-ui);
   letter-spacing: 0.08em;
   text-align: left;
   text-transform: uppercase;
@@ -4430,7 +4450,7 @@ dialog.loto-sheet {
 
 .study-speaker {
   color: var(--tan);
-  font: 700 13px/1 var(--font-ui);
+  font: 700 calc(13px * var(--study-font))/1 var(--font-ui);
 }
 
 .study-example {
@@ -4447,7 +4467,7 @@ dialog.loto-sheet {
 .study-example-ja {
   margin: 0;
   color: var(--ink);
-  font: 500 16px/1.9 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  font: 500 calc(16px * var(--study-font))/1.9 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-break: strict;
 }
 
@@ -4481,7 +4501,7 @@ dialog.loto-sheet {
   display: none;
   margin: 2px 0 0;
   color: var(--wood);
-  font-size: 14px;
+  font-size: calc(14px * var(--study-font));
 }
 
 .study-card.show-vi .study-example-vi {
@@ -4513,7 +4533,7 @@ dialog.loto-sheet {
 .passage-text {
   margin: 0 0 10px;
   color: var(--ink);
-  font: 500 16px/2 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  font: 500 calc(16px * var(--study-font))/2 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-break: strict;
   text-wrap: pretty;
 }
@@ -4584,7 +4604,7 @@ dialog.loto-sheet {
 .passage-result {
   margin: 4px 0 10px;
   color: var(--ink);
-  font: 700 16px/1.3 var(--font-ui);
+  font: 700 calc(16px * var(--study-font))/1.3 var(--font-ui);
   text-align: center;
 }
 
