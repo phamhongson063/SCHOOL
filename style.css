@@ -8846,18 +8846,30 @@ body.practice #toolbar {
   width: min(560px, 100%);
   margin: 0 auto;
   overflow: hidden;
-  border: 6px solid var(--wood);
   border-radius: 14px;
   background:
     repeating-linear-gradient(0deg, rgb(var(--tone-785a28-rgb) / 0.035) 0 2px, transparent 2px 6px),
     radial-gradient(circle at 20% 15%, var(--tone-fbf6e6), var(--tone-efe3c2) 70%);
   color: var(--ink);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
   font: 15px/1.4 var(--font-ui);
 }
 
+.practice-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.practice-head h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 700 22px/1.2 var(--font-ui);
+}
+
 .practice-clock {
-  color: var(--tone-fbe7b0);
+  color: var(--wood);
   font: 600 14px/1 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
