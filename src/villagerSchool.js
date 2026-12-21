@@ -1,5 +1,5 @@
 import { between } from './random.js';
-import { BLESSING, CERTIFY, SELF_STUDY, TRAINING } from './config.js';
+import { BLESSING, CERTIFY, MIND, SELF_STUDY, TRAINING } from './config.js';
 import { certify } from './certify.js';
 import { DECK_IDS, READING_IDS, RELEARN, deckOf } from './studyDecks.js';
 import { openPassages, readingFee, simulateReading } from './reading.js';
@@ -87,9 +87,26 @@ export class SchoolBehavior {
     return certify.relearnDiamondsDue(this.id) <= this.purse.diamonds ? certify.relearnLeft(this.id) : [];
   }
 
+  internalReady(deck) {
+    return deck === RELEARN.id ? certify.relearnInternalReady(this.id) : certify.internalReady(this.id, deck);
+  }
+
   canTakeInternal(deck) {
-    const ready = deck === RELEARN.id ? certify.relearnInternalReady(this.id) : certify.internalReady(this.id, deck);
-    return ready && this.purse.money >= certify.fee(deck, CERTIFY.internalFee);
+    return this.internalReady(deck) && this.purse.money >= certify.fee(deck, CERTIFY.internalFee);
+  }
+
+  internalGain(deck, need) {
+    return MIND.internalValue * this.diligence - certify.fee(deck, CERTIFY.internalFee) * need;
+  }
+
+  internalCash() {
+    let cash = 0;
+    for (const deck of STUDY_DECKS) {
+      if (!this.internalReady(deck)) continue;
+      const fee = certify.fee(deck, CERTIFY.internalFee);
+      if (this.internalGain(deck, this.moneyNeed(Math.max(this.purse.money, fee))) > 0) cash = Math.max(cash, fee);
+    }
+    return cash;
   }
 
   gradeInternalPaper(deck, results) {

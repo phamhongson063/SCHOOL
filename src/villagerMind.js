@@ -45,8 +45,8 @@ export class MindBehavior {
     return traits.taste(this.id, kind);
   }
 
-  moneyNeed() {
-    const net = this.purse.money - this.debt();
+  moneyNeed(money = this.purse.money) {
+    const net = money - this.debt();
     return MIND.comfortMoney / Math.max(MIND.comfortMoney * MIND.debtFloor, MIND.comfortMoney + net);
   }
 
@@ -200,7 +200,7 @@ export class MindBehavior {
     if (!ctx.night && this.wantsInternal(deck)) {
       const queue = this.town.queues[`teacher:${deck}`];
       const minutes = this.walkMinutes(queue.line[0]) + (MIND.queueSeconds * (queue.members.length + 1)) / 60;
-      const gain = MIND.internalValue * this.diligence - certify.fee(deck, CERTIFY.internalFee) * need;
+      const gain = this.internalGain(deck, need);
       return { kind: 'study', quest: 'internal', minutes, rate: gain / minutes, go: () => this.goInternal(deck) };
     }
     if (!this.learnLeftOf(deck).length) return null;

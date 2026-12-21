@@ -408,7 +408,7 @@ export function createBank({ ledger, estate, now }) {
     return best;
   }
 
-  function npcPlan({ id, purse, thrift, roll, income = null, keep: reserve = null, farm = 0 }) {
+  function npcPlan({ id, purse, thrift, roll, income = null, keep: reserve = null, farm = 0, study = 0 }) {
     const t = now();
     tick(t);
     const account = state.accounts[id] ?? null;
@@ -426,6 +426,7 @@ export function createBank({ ledger, estate, now }) {
       return { kind: 'withdraw', amount: liquid, urgent: true };
     }
     if (money < keep * 0.4 && liquid > 0) return { kind: 'withdraw', amount: Math.min(liquid, Math.ceil(keep + farm - money)), urgent: true };
+    if (money < study && liquid > 0) return { kind: 'withdraw', amount: Math.min(liquid, Math.ceil(Math.max(keep, study) + farm - money)), urgent: true };
     const farmGap = Math.min(liquid, Math.ceil(keep + farm - money));
     if (!loans.length && farm > 0 && farmGap >= BANK.npc.farmMin) return { kind: 'withdraw', amount: farmGap, urgent: false };
     if (money < (merchant ? reserve * BANK.npc.merchantBroke : BANK.npc.broke) && !loans.some((loan) => dueOf(loan) <= t)) {
