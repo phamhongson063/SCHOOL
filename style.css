@@ -2184,6 +2184,17 @@ button.sched-status {
   margin-bottom: 10px;
 }
 
+#autoSyncBtn {
+  margin-bottom: 10px;
+}
+
+#cloudSyncBtn {
+  position: fixed;
+  left: var(--hud-edge);
+  bottom: calc(var(--safe-bottom) + 12px);
+  z-index: var(--z-hud);
+}
+
 .paper-btn {
   display: flex;
   align-items: center;

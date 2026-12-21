@@ -77,6 +77,7 @@ import { book, heldTonight, leaveRoom, lodgeNightOf, release } from './lodging.j
 import { MOUNTAIN, terrainHeight, terrainFloor, navSurface, nearShelter } from './terrain.js';
 import { createNoticeBoard } from './notice.js';
 import { createSettings, wipeGame } from './settings.js';
+import { createCloudSync } from './cloudSync.js';
 import { skyMinutes } from './darkSky.js';
 import { watchUpdates, updateOffered } from './updates.js';
 import { createFullscreenToggle } from './fullscreen.js';
@@ -457,6 +458,7 @@ createFullscreenToggle();
 
 let placeLocked = false;
 createSettings({ onRestoreBackup: restoreGame });
+createCloudSync();
 function freezeGame() {
   stopLoop();
   haltStores();

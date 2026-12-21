@@ -412,6 +412,11 @@
   <button id="phasePill" type="button" title="Học tập">
     <span id="phaseClock"></span>
   </button>
+  <button id="cloudSyncBtn" class="icon-btn" type="button" title="Đồng bộ" aria-label="Đồng bộ" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+    </svg>
+  </button>
   <span id="battery" class="battery" popover="manual" role="img" hidden>
     <span class="battery-level"></span>
     <span class="battery-fill"><span class="battery-level"></span></span>
@@ -725,6 +730,13 @@
           </div>
           <div id="accountGroup" class="settings-group" hidden>
             <h3 class="sched-section">Tài khoản</h3>
+            <button id="autoSyncBtn" class="paper-btn switch-toggle" type="button" role="switch" aria-checked="true" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+              </svg>
+              <span class="switch-label">Tự động đồng bộ</span>
+              <span class="switch" aria-hidden="true"></span>
+            </button>
             <div id="accountInfo" class="account-info">
               <div class="account-who">
                 <span class="account-name"></span>
@@ -755,6 +767,15 @@
       <div class="sched-actions">
         <span class="spacer"></span>
         <button id="elsewhereBtn" class="sched-primary" type="button">Đăng nhập lại</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="syncDoneDialog" class="paper" aria-labelledby="syncDoneTitle">
+    <div class="paper-body">
+      <p id="syncDoneTitle" class="elsewhere-text"><strong>Đã đồng bộ lên máy chủ</strong></p>
+      <div class="sched-actions">
+        <span class="spacer"></span>
+        <button id="syncDoneBtn" class="sched-primary" type="button">Đóng</button>
       </div>
     </div>
   </dialog>

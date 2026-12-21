@@ -1,7 +1,7 @@
 import { appCheckKey, firebaseConfig } from './firebaseConfig.js';
-import { ACCOUNT_KEY, NEWEST_KEYS, gameKeys, isGameKey, scopeOf } from './saveKeys.js';
+import { ACCOUNT_KEY, NEWEST_KEYS, gameKeys, isGameKey, scopeOf, selfKey } from './saveKeys.js';
 import { haltStores } from './persist.js';
-import { auditSeal, dropTampered, fingerprint, writeGameItem } from './seal.js';
+import { auditSeal, dropTampered, fingerprint, removeGameItem, writeGameItem } from './seal.js';
 import { fillVault } from './vault.js';
 import { markLoad } from './loading.js';
 import { backupEntry, cleanEntries, hasDailyBackup, hasProgress, isSealKey, pruneBackups } from './backup.js';
@@ -17,6 +17,8 @@ const BACKUPS = 'backups';
 const BACKUP_PARTS = 'parts';
 const SOUND_NAME = /^[\w-]+$/;
 const REV_FIELD = { self: 'rev', world: 'worldRev' };
+const AUTO_SYNC_KEY = selfKey('autoSync');
+const AUTO_SYNC_OFF = 'off';
 const SCOPES = Object.keys(DOCS);
 const SAVE_LIMIT = 900000;
 const PACKED = 'gz:';
@@ -358,43 +360,67 @@ export async function restoreBackup(id) {
   await saveBackup(store, db, user.uid, 'restore', localTexts());
   SCOPES.forEach((scope, i) => adopt(texts[i], scope));
   if (sync?.busy) await sync.busy.catch(() => {});
-  await upload();
+  await flush();
 }
 
 function onHidden() {
   if (document.visibilityState === 'hidden') setTimeout(upload);
 }
 
-function startSync(store, refs, lease, id, uploaded) {
-  sync = { refs, lease, id, uploaded, busy: null };
-  sync.timer = setInterval(upload, SYNC_EVERY);
-  sync.unsubscribe = store.onSnapshot(
-    lease,
+export const autoSyncEnabled = () => localStorage.getItem(AUTO_SYNC_KEY) !== AUTO_SYNC_OFF;
+
+export const cloudConnected = () => Boolean(sync);
+
+function startLoop() {
+  if (!sync || sync.timer) return;
+  const state = sync;
+  state.timer = setInterval(upload, SYNC_EVERY);
+  state.unsubscribe = state.store.onSnapshot(
+    state.lease,
     (found) => {
-      if (found.get('session') !== id) takenOver();
+      if (found.get('session') !== state.id) takenOver();
     },
     () => {},
   );
   document.addEventListener('visibilitychange', onHidden);
 }
 
-function stopSync() {
-  if (!sync) return;
+function stopLoop() {
+  if (!sync?.timer) return;
   clearInterval(sync.timer);
+  sync.timer = null;
   sync.unsubscribe();
   document.removeEventListener('visibilitychange', onHidden);
+}
+
+function startSync(store, refs, lease, id, uploaded) {
+  sync = { store, refs, lease, id, uploaded, busy: null, timer: null };
+  if (autoSyncEnabled()) startLoop();
+}
+
+function stopSync() {
+  if (!sync) return;
+  stopLoop();
   sync = null;
 }
 
-export function upload() {
-  if (!sync) return Promise.resolve();
+export function setAutoSync(on) {
+  if (on) removeGameItem(AUTO_SYNC_KEY);
+  else writeGameItem(AUTO_SYNC_KEY, AUTO_SYNC_OFF);
+  if (on) startLoop();
+  else stopLoop();
+  return flush();
+}
+
+function flush() {
+  if (!sync) return Promise.resolve(false);
   const state = sync;
   if (state.busy) {
     state.again ??= state.busy
       .catch(() => {})
       .then(() => {
         state.again = null;
-        return upload();
+        return flush();
       });
     return state.again;
   }
@@ -402,16 +428,31 @@ export function upload() {
   return state.busy;
 }
 
+export function upload() {
+  return autoSyncEnabled() ? flush() : Promise.resolve(false);
+}
+
+export async function syncNow() {
+  try {
+    return (await flush()) === true;
+  } catch {
+    return false;
+  }
+}
+
 async function push(state) {
-  if (auditSeal().length) return;
+  if (auditSeal().length) return false;
   const data = { self: snapshot('self'), world: snapshot('world') };
   const changed = SCOPES.filter((scope) => data[scope] !== state.uploaded[scope]);
-  if (!changed.length) return;
+  if (!changed.length) return true;
   const packed = await packScopes(data, changed);
-  if (!changed.every((scope) => fits(packed[scope]))) return saveFailed();
+  if (!changed.every((scope) => fits(packed[scope]))) {
+    saveFailed();
+    return false;
+  }
   const { store, db } = await loadSdk();
   const before = account();
-  if (!before || sync !== state) return;
+  if (!before || sync !== state) return false;
   const pending = before.pending ?? {};
   const revs = Object.fromEntries(changed.map((scope) => [scope, pending[scope] ?? newId()]));
   saveAccount({ ...before, pending: { ...pending, ...revs } });
@@ -426,12 +467,15 @@ async function push(state) {
     });
   } catch (error) {
     if (error?.code === 'permission-denied') saveFailed();
-    return;
+    return false;
   }
-  if (!owned) return takenOver();
+  if (!owned) {
+    takenOver();
+    return false;
+  }
   for (const scope of changed) state.uploaded[scope] = data[scope];
   const saved = account();
-  if (!saved || sync !== state) return;
+  if (!saved || sync !== state) return true;
   saved.sums = { ...saved.sums };
   for (const scope of changed) {
     saved[REV_FIELD[scope]] = revs[scope];
@@ -440,6 +484,7 @@ async function push(state) {
   }
   if (saved.pending && !Object.keys(saved.pending).length) delete saved.pending;
   saveAccount(saved);
+  return true;
 }
 
 function saveFailed() {
@@ -474,7 +519,7 @@ export async function signIn() {
 }
 
 export async function signOut() {
-  await upload().catch(() => {});
+  await flush().catch(() => {});
   stopSync();
   await globalThis.caches?.delete(VAULT_CACHE).catch(() => {});
   try {
