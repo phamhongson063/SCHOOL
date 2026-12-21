@@ -28,6 +28,7 @@
   --z-panel: 6;
   --z-veil: 20;
   --z-loader: 100;
+  --font-scale: 1;
   --tone-140a04: #140a04;
   --tone-140a04-rgb: 20 10 4;
   --tone-140c06: #140c06;
@@ -320,9 +321,9 @@ dialog.paper.theme-sage,
   --tone-a08a68: #77917f;
   --tone-a8742a: #4d855e;
   --tone-a89b7c: #889c8f;
-  --tone-b5835a: #7c8c80;
+  --tone-b5835a: #849387;
   --tone-b5842a: #508f65;
-  --tone-b9a98a: #8f9892;
+  --tone-b9a98a: #979f9a;
   --tone-c08a26: #509667;
   --tone-c2622a: #549862;
   --tone-c9962f: #599f71;
@@ -330,109 +331,109 @@ dialog.paper.theme-sage,
   --tone-c9a227: #549c6f;
   --tone-c9a227-rgb: 84 156 111;
   --tone-c9a86a: #84af92;
-  --tone-c9a96a: #86988c;
-  --tone-c9b07c: #8d9c92;
+  --tone-c9a96a: #8e9f93;
+  --tone-c9b07c: #95a399;
   --tone-cbb98a: #9cb9a6;
   --tone-cbbf9f: #abbfb2;
-  --tone-d6a43c: #789381;
-  --tone-d6a848: #7c9685;
-  --tone-d6a848-rgb: 124 150 133;
+  --tone-d6a43c: #7f9988;
+  --tone-d6a848: #849c8c;
+  --tone-d6a848-rgb: 132 156 140;
   --tone-d8c7a3: #b2c9ba;
-  --tone-d9a441: #7a9583;
-  --tone-d9c49a: #9ba9a0;
-  --tone-e0a03c: #7a9783;
-  --tone-e0c43a: #799685;
-  --tone-e2b74e: #809c8a;
-  --tone-e2cfa4: #a0b0a6;
+  --tone-d9a441: #829b8a;
+  --tone-d9c49a: #a3b0a8;
+  --tone-e0a03c: #819d8a;
+  --tone-e0c43a: #819d8c;
+  --tone-e2b74e: #88a291;
+  --tone-e2cfa4: #a9b7ad;
   --tone-e6d6b2: #c3d5c9;
-  --tone-e8b84a: #809e8a;
-  --tone-e8bd55: #84a08e;
-  --tone-e8d8b4: #a7b6ac;
-  --tone-e9c39a: #9eb1a3;
-  --tone-ecdcb6: #a9b8ae;
-  --tone-efe3c2: #aebcb3;
+  --tone-e8b84a: #88a492;
+  --tone-e8bd55: #8ca695;
+  --tone-e8d8b4: #b0bdb4;
+  --tone-e9c39a: #a6b7ab;
+  --tone-ecdcb6: #b1bfb6;
+  --tone-efe3c2: #b6c3bb;
   --tone-f0c75a: #83c79b;
-  --tone-f1e3c2: #aebdb3;
-  --tone-f2cf63: #8ba895;
-  --tone-f2cf63-rgb: 139 168 149;
-  --tone-f2d077: #92ad9b;
-  --tone-f2d58e: #9ab2a3;
-  --tone-f2e3bd: #acbdb2;
-  --tone-f3dcb2: #a8bbae;
-  --tone-f3e3cc: #b2c0b6;
+  --tone-f1e3c2: #b6c4bb;
+  --tone-f2cf63: #93ae9d;
+  --tone-f2cf63-rgb: 147 174 157;
+  --tone-f2d077: #9ab3a3;
+  --tone-f2d58e: #a3b9aa;
+  --tone-f2e3bd: #b4c4ba;
+  --tone-f3dcb2: #b0c2b6;
+  --tone-f3e3cc: #bac7be;
   --tone-f3e9d2: #d3e2d8;
-  --tone-f4d2aa: #a5baab;
-  --tone-f4e6c8: #b0c0b6;
-  --tone-f4e7c8: #b0c0b6;
+  --tone-f4d2aa: #adc0b3;
+  --tone-f4e6c8: #b9c7be;
+  --tone-f4e7c8: #b9c7be;
   --tone-f4ead2: #d3e3d9;
   --tone-f4ead2-rgb: 211 227 217;
-  --tone-f6ead0: #b3c3b9;
-  --tone-f8eed6: #b6c5bb;
-  --tone-fbe0d4: #b5c7b8;
-  --tone-fbe7ab: #a6beae;
+  --tone-f6ead0: #bccac1;
+  --tone-f8eed6: #bfccc3;
+  --tone-fbe0d4: #becec1;
+  --tone-fbe7ab: #afc4b6;
   --tone-fbe7b0: #c4e0ce;
   --tone-fbe7b0-rgb: 196 224 206;
-  --tone-fbefcf: #b3c6ba;
-  --tone-fbf3e0: #b9cabf;
-  --tone-fbf5e4: #bbcac1;
+  --tone-fbefcf: #bccdc2;
+  --tone-fbf3e0: #c2d1c7;
+  --tone-fbf5e4: #c4d1c9;
   --tone-fbf5e4-ink: #dceae1;
-  --tone-fbf6e6: #bccbc1;
+  --tone-fbf6e6: #c5d2ca;
   --tone-fde6c4: #cde6d5;
-  --tone-fdf6e6: #bbccc1;
-  --tone-ffdca0: #a2bdab;
-  --tone-ffdca0-rgb: 162 189 171;
-  --tone-ffe1be: #adc4b3;
-  --tone-ffe1be-rgb: 173 196 179;
-  --tone-ffe2a0: #a2bdab;
-  --tone-ffe2a0-rgb: 162 189 171;
-  --tone-ffe4a0: #a2bdac;
-  --tone-ffe4a0-rgb: 162 189 172;
-  --tone-ffe6aa: #a5c0af;
-  --tone-ffe6aa-rgb: 165 192 175;
-  --tone-ffe6b0: #a8c1b0;
+  --tone-fdf6e6: #c5d3ca;
+  --tone-ffdca0: #abc3b3;
+  --tone-ffdca0-rgb: 171 195 179;
+  --tone-ffe1be: #b6cbbc;
+  --tone-ffe1be-rgb: 182 203 188;
+  --tone-ffe2a0: #abc3b3;
+  --tone-ffe2a0-rgb: 171 195 179;
+  --tone-ffe4a0: #abc3b4;
+  --tone-ffe4a0-rgb: 171 195 180;
+  --tone-ffe6aa: #afc6b7;
+  --tone-ffe6aa-rgb: 175 198 183;
+  --tone-ffe6b0: #b1c7b8;
   --tone-ffe9a8: #c1e1cd;
   --tone-ffe9b8: #c8e4d2;
-  --tone-ffecbe: #adc4b5;
-  --tone-ffecbe-rgb: 173 196 181;
-  --tone-ffecc8: #b0c7b8;
-  --tone-ffecc8-rgb: 176 199 184;
+  --tone-ffecbe: #b6cbbd;
+  --tone-ffecbe-rgb: 182 203 189;
+  --tone-ffecc8: #b9cec0;
+  --tone-ffecc8-rgb: 185 206 192;
   --tone-fff0aa: #c2e1ce;
   --tone-fff0c8: #cfe8d8;
   --tone-fff0c8-rgb: 207 232 216;
-  --tone-fff3c4: #afc6b8;
-  --tone-fff3d0: #b3c9bb;
+  --tone-fff3c4: #b8cdc0;
+  --tone-fff3d0: #bcd0c3;
   --tone-fff3d2: #d3eadb;
-  --tone-fff3df: #b8cdbf;
-  --tone-fff3df-rgb: 184 205 191;
+  --tone-fff3df: #c1d3c7;
+  --tone-fff3df-rgb: 193 211 199;
   --tone-fff4c4: #cde7d7;
-  --tone-fff4cc: #b1c8ba;
+  --tone-fff4cc: #bbcfc2;
   --tone-fff4e2: #daede0;
   --tone-fff4e2-rgb: 218 237 224;
-  --tone-fff4ec: #bdd0c1;
+  --tone-fff4ec: #c6d7ca;
   --tone-fff6c8: #cfe8d9;
-  --tone-fff6dc: #b7ccbf;
+  --tone-fff6dc: #c0d3c7;
   --tone-fff6e0: #d9ede0;
-  --tone-fff6e8: #bbcfc1;
-  --tone-fff6e8-rgb: 187 207 193;
-  --tone-fff6ea: #bccfc2;
-  --tone-fff6ea-rgb: 188 207 194;
-  --tone-fff7e6: #bbcec1;
+  --tone-fff6e8: #c5d6ca;
+  --tone-fff6e8-rgb: 197 214 202;
+  --tone-fff6ea: #c5d6ca;
+  --tone-fff6ea-rgb: 197 214 202;
+  --tone-fff7e6: #c4d5ca;
   --tone-fff8e8: #ddefe3;
   --tone-fff8e8-rgb: 221 239 227;
-  --tone-fff8ee: #bdd0c3;
-  --tone-fff8ee-rgb: 189 208 195;
-  --tone-fffae1: #b9cdc1;
-  --tone-fffae1-rgb: 185 205 193;
-  --tone-fffaf0: #bed1c4;
-  --tone-fffaf0-rgb: 190 209 196;
+  --tone-fff8ee: #c7d7cc;
+  --tone-fff8ee-rgb: 199 215 204;
+  --tone-fffae1: #c2d4c9;
+  --tone-fffae1-rgb: 194 212 201;
+  --tone-fffaf0: #c8d8cd;
+  --tone-fffaf0-rgb: 200 216 205;
   --tone-fffaf0-ink: #e0f0e6;
-  --tone-fffceb: #bcd0c4;
-  --tone-fffceb-rgb: 188 208 196;
-  --tone-fffcf0: #bed1c5;
-  --tone-fffcf0-rgb: 190 209 197;
-  --tone-fffcf2: #bfd1c6;
-  --tone-fffcf2-rgb: 191 209 198;
-  --tone-fffdf6: #c0d2c7;
+  --tone-fffceb: #c6d6cd;
+  --tone-fffceb-rgb: 198 214 205;
+  --tone-fffcf0: #c8d8ce;
+  --tone-fffcf0-rgb: 200 216 206;
+  --tone-fffcf2: #c8d8ce;
+  --tone-fffcf2-rgb: 200 216 206;
+  --tone-fffdf6: #cad9d0;
 }
 
 * {
@@ -2860,7 +2861,7 @@ dialog.paper.kanji {
 .kanji-word {
   margin: 4px 0 14px;
   color: var(--ink);
-  font: 700 clamp(44px, 12vw, 64px)/1.2 "BIZ UDPGothic", system-ui, sans-serif;
+  font: 700 calc(clamp(44px, 12vw, 64px) * var(--font-scale))/1.2 "BIZ UDPGothic", system-ui, sans-serif;
   letter-spacing: 0.08em;
   text-align: center;
 }
@@ -2897,7 +2898,7 @@ dialog.paper.kanji {
   border-radius: 12px;
   background: rgb(var(--tone-fffcf0-rgb) / 0.9);
   color: var(--ink);
-  font: 600 clamp(15px, 4.2vw, 18px)/1.25 "BIZ UDPGothic", system-ui, sans-serif;
+  font: 600 calc(clamp(15px, 4.2vw, 18px) * var(--font-scale))/1.25 "BIZ UDPGothic", system-ui, sans-serif;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, transform 0.08s;
 }
@@ -2908,7 +2909,7 @@ dialog.paper.kanji {
 }
 
 .kanji-options.meanings button {
-  font: 600 16px/1.35 var(--font-ui);
+  font: 600 calc(16px * var(--font-scale))/1.35 var(--font-ui);
 }
 
 @media (hover: hover) {
@@ -2942,7 +2943,7 @@ dialog.paper.kanji {
   min-height: 2.8em;
   margin: 0;
   color: var(--wood);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   text-align: center;
 }
 
@@ -2969,11 +2970,11 @@ dialog.paper.kanji {
 }
 
 .kanji.exam .kanji-options button {
-  font-size: clamp(17px, calc(4.2vw + 2px), 20px);
+  font-size: calc(clamp(17px, calc(4.2vw + 2px), 20px) * var(--font-scale));
 }
 
 .kanji.exam .kanji-options.meanings button {
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale));
 }
 
 dialog.paper.phrase-quiz {
@@ -3078,13 +3079,14 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
 .phrase-text {
   margin: 0 0 12px;
   color: var(--ink);
+  font-size: calc(15px * var(--font-scale));
   font-family: "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-break: strict;
 }
 
 .phrase-text.single {
   margin: 6px 0 14px;
-  font-size: 26px;
+  font-size: calc(26px * var(--font-scale));
   font-weight: 700;
   line-height: 1.6;
   text-align: center;
@@ -3094,7 +3096,7 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
   padding: 8px 12px;
   border-radius: 10px;
   background: rgb(var(--tone-785a28-rgb) / 0.07);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
   font-weight: 500;
   line-height: 1.9;
   text-align: left;
@@ -3130,7 +3132,7 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
 
 .phrase-line b {
   color: var(--tan);
-  font: 700 12px/1 var(--font-ui);
+  font: 700 calc(12px * var(--font-scale))/1 var(--font-ui);
 }
 
 .phrase-text rt,
@@ -3186,14 +3188,14 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
   border-radius: 10px;
   background: rgb(var(--tone-fffcf0-rgb) / 0.9);
   color: var(--ink);
-  font: 600 16px/1.5 "BIZ UDPGothic", system-ui, sans-serif;
+  font: 600 calc(16px * var(--font-scale))/1.5 "BIZ UDPGothic", system-ui, sans-serif;
   text-align: left;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, transform 0.08s;
 }
 
 .phrase-options.meanings button {
-  font: 600 14px/1.35 var(--font-ui);
+  font: 600 calc(14px * var(--font-scale))/1.35 var(--font-ui);
 }
 
 .phrase-options.pairs {
@@ -3231,7 +3233,7 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
   min-height: 2.6em;
   margin: 0;
   color: var(--wood);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   text-align: center;
 }
 
@@ -3270,7 +3272,7 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
   border-radius: 10px;
   background: rgb(var(--tone-fffcf0-rgb) / 0.9);
   color: var(--ink);
-  font: 700 21px/1 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  font: 700 calc(21px * var(--font-scale))/1 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   cursor: pointer;
   touch-action: manipulation;
   transition: background 0.15s, opacity 0.15s, transform 0.08s;
@@ -3292,7 +3294,7 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
 }
 
 .kana-tiles button.back {
-  font: 700 17px/1 var(--font-ui);
+  font: 700 calc(17px * var(--font-scale))/1 var(--font-ui);
   color: var(--wood);
 }
 
@@ -3504,11 +3506,11 @@ dialog.loto-sheet {
 }
 
 .phrase-quiz.exam .phrase-options button {
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale));
 }
 
 .phrase-quiz.exam .phrase-options.meanings button {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
 }
 
 .sleep-veil {
@@ -3568,7 +3570,6 @@ dialog.loto-sheet {
 
 .study-card {
   --study-mic-room: 0px;
-  --study-font: 1;
   position: fixed;
   left: 50%;
   bottom: calc(var(--panel-bottom) + var(--study-mic-room));
@@ -3992,19 +3993,22 @@ dialog.loto-sheet {
   gap: 6px;
 }
 
-.study-zoom .lesson-hint:disabled {
-  opacity: 0.4;
-  cursor: default;
+.quiz-zoom {
+  display: flex;
+  flex: none;
+  gap: 6px;
 }
 
-.study-card .passage-options button {
-  font-size: calc(clamp(15px, 4.2vw, 18px) * var(--study-font));
+.study-zoom .lesson-hint:disabled,
+.quiz-zoom .lesson-hint:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .study-reading {
   margin: 0;
   color: var(--tan);
-  font: 500 calc(12px * var(--study-font))/1.3 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font: 500 calc(12px * var(--font-scale))/1.3 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
   letter-spacing: 0.12em;
 }
 
@@ -4034,7 +4038,7 @@ dialog.loto-sheet {
 .study-word {
   margin: 0 0 4px;
   color: var(--ink);
-  font: 700 calc(clamp(28px, 9vw, 40px) * var(--study-font))/1.25 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font: 700 calc(clamp(28px, 9vw, 40px) * var(--font-scale))/1.25 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
   white-space: nowrap;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -4054,7 +4058,7 @@ dialog.loto-sheet {
   background: var(--wood);
   box-shadow: 0 4px 12px rgb(var(--tone-28180a-rgb) / 0.25);
   color: var(--tone-fbf5e4-ink);
-  font: 700 calc(13px * var(--study-font))/1.4 var(--font-ui);
+  font: 700 calc(13px * var(--font-scale))/1.4 var(--font-ui);
   letter-spacing: 0.12em;
   white-space: nowrap;
   opacity: 0;
@@ -4082,7 +4086,7 @@ dialog.loto-sheet {
   max-width: 340px;
   margin: 0 auto 14px;
   color: var(--wood);
-  font: 500 calc(15px * var(--study-font))/1.5 var(--font-ui);
+  font: 500 calc(15px * var(--font-scale))/1.5 var(--font-ui);
 }
 
 .study-nav[hidden] {
@@ -4223,7 +4227,7 @@ dialog.loto-sheet {
   max-width: 340px;
   margin: -8px auto 12px;
   color: var(--wood);
-  font: 500 calc(13px * var(--study-font))/1.5 var(--font-ui);
+  font: 500 calc(13px * var(--font-scale))/1.5 var(--font-ui);
 }
 
 .study-kanji-head,
@@ -4287,7 +4291,7 @@ dialog.loto-sheet {
   gap: 4px 6px;
   margin: 0 14px 14px;
   color: var(--tan);
-  font: 500 calc(13px * var(--study-font))/1.5 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font: 500 calc(13px * var(--font-scale))/1.5 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
   text-wrap: balance;
   word-break: auto-phrase;
 }
@@ -4307,7 +4311,7 @@ dialog.loto-sheet {
   display: block;
   margin-bottom: 4px;
   color: var(--tan);
-  font: 700 calc(11px * var(--study-font))/1.2 var(--font-ui);
+  font: 700 calc(11px * var(--font-scale))/1.2 var(--font-ui);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -4318,7 +4322,7 @@ dialog.loto-sheet {
   align-items: center;
   gap: 4px 6px;
   color: var(--ink);
-  font: 700 calc(16px * var(--study-font))/1.5 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font: 700 calc(16px * var(--font-scale))/1.5 "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", sans-serif;
 }
 
 .study-grammar-tags {
@@ -4334,7 +4338,7 @@ dialog.loto-sheet {
   border-radius: 999px;
   background: rgb(var(--tone-785a28-rgb) / 0.1);
   color: var(--tan);
-  font-size: calc(12px * var(--study-font));
+  font-size: calc(12px * var(--font-scale));
 }
 
 .study-grammar-pill {
@@ -4355,13 +4359,13 @@ dialog.loto-sheet {
 .study-grammar-remark {
   flex-basis: 100%;
   color: var(--tan);
-  font: 500 calc(12px * var(--study-font))/1.5 var(--font-ui);
+  font: 500 calc(12px * var(--font-scale))/1.5 var(--font-ui);
 }
 
 .study-grammar-explain {
   display: block;
   color: var(--ink);
-  font: 500 calc(14px * var(--study-font))/1.6 var(--font-ui);
+  font: 500 calc(14px * var(--font-scale))/1.6 var(--font-ui);
   text-wrap: pretty;
 }
 
@@ -4402,7 +4406,7 @@ dialog.loto-sheet {
   border-radius: 50%;
   background: var(--wood);
   color: var(--tone-fbf5e4-ink);
-  font-size: calc(11px * var(--study-font));
+  font-size: calc(11px * var(--font-scale));
   font-weight: 700;
   line-height: 1;
 }
@@ -4426,7 +4430,7 @@ dialog.loto-sheet {
   display: block;
   margin-bottom: 2px;
   color: var(--tan);
-  font: 700 calc(11px * var(--study-font))/1.6 var(--font-ui);
+  font: 700 calc(11px * var(--font-scale))/1.6 var(--font-ui);
   letter-spacing: 0.08em;
   text-align: left;
   text-transform: uppercase;
@@ -4450,7 +4454,7 @@ dialog.loto-sheet {
 
 .study-speaker {
   color: var(--tan);
-  font: 700 calc(13px * var(--study-font))/1 var(--font-ui);
+  font: 700 calc(13px * var(--font-scale))/1 var(--font-ui);
 }
 
 .study-example {
@@ -4467,7 +4471,7 @@ dialog.loto-sheet {
 .study-example-ja {
   margin: 0;
   color: var(--ink);
-  font: 500 calc(16px * var(--study-font))/1.9 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  font: 500 calc(16px * var(--font-scale))/1.9 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-break: strict;
 }
 
@@ -4501,7 +4505,7 @@ dialog.loto-sheet {
   display: none;
   margin: 2px 0 0;
   color: var(--wood);
-  font-size: calc(14px * var(--study-font));
+  font-size: calc(14px * var(--font-scale));
 }
 
 .study-card.show-vi .study-example-vi {
@@ -4533,7 +4537,7 @@ dialog.loto-sheet {
 .passage-text {
   margin: 0 0 10px;
   color: var(--ink);
-  font: 500 calc(16px * var(--study-font))/2 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+  font: 500 calc(16px * var(--font-scale))/2 "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   line-break: strict;
   text-wrap: pretty;
 }
@@ -4604,7 +4608,7 @@ dialog.loto-sheet {
 .passage-result {
   margin: 4px 0 10px;
   color: var(--ink);
-  font: 700 calc(16px * var(--study-font))/1.3 var(--font-ui);
+  font: 700 calc(16px * var(--font-scale))/1.3 var(--font-ui);
   text-align: center;
 }
 

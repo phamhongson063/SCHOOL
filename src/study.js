@@ -18,12 +18,11 @@ import { playVoice, stopVoice } from './voiceClips.js';
 import { shuffle } from './random.js';
 import { el } from './dialog.js';
 import { LETTERS } from './format.js';
+import { bindFontButtons } from './fontScale.js';
 
 const ARENA_CLASH = { soon: 'Sắp tới giờ lôi đài rồi, con không kịp thi đâu.', running: 'Lôi đài đang diễn ra, con thi sau nhé.' };
 
 const FURIGANA_KEY = 'langsch.studyFurigana';
-const FONT_KEY = 'langsch.studyFont';
-const FONT_STEPS = [0.85, 1, 1.15, 1.3, 1.45, 1.6];
 const MODES = { learn: { name: 'Học hôm nay' }, today: { name: 'Xem lại hôm nay' }, review: { name: 'Ôn chứng chỉ' }, speak: { name: 'Luyện nói' }, practice: { name: 'Luyện thi' }, read: { name: 'Luyện đọc' } };
 const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
 const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
@@ -40,15 +39,6 @@ function loadFurigana() {
     return localStorage.getItem(FURIGANA_KEY) !== 'off';
   } catch {
     return true;
-  }
-}
-
-function loadFontStep() {
-  try {
-    const step = FONT_STEPS.indexOf(Number(localStorage.getItem(FONT_KEY)));
-    return step < 0 ? FONT_STEPS.indexOf(1) : step;
-  } catch {
-    return FONT_STEPS.indexOf(1);
   }
 }
 
@@ -147,11 +137,9 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   let micState = 'idle';
   let listening = null;
 
-  let fontStep = loadFontStep();
-
   showFurigana(loadFurigana());
   showTranslation(false);
-  showFontStep();
+  bindFontButtons(smaller, bigger, fitWord);
 
   function showChip(name) {
     modeChip.setAttribute('aria-label', MODES[name].name);
@@ -469,21 +457,6 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     showExamples(card.examples, card.grammar?.follow);
     stopVoice();
     voice.hidden = !card.audio;
-  }
-
-  function showFontStep() {
-    panel.style.setProperty('--study-font', String(FONT_STEPS[fontStep]));
-    smaller.disabled = fontStep === 0;
-    bigger.disabled = fontStep === FONT_STEPS.length - 1;
-    fitWord();
-  }
-
-  function stepFont(delta) {
-    fontStep = Math.min(FONT_STEPS.length - 1, Math.max(0, fontStep + delta));
-    showFontStep();
-    try {
-      localStorage.setItem(FONT_KEY, String(FONT_STEPS[fontStep]));
-    } catch {}
   }
 
   function showFurigana(on) {
@@ -1245,8 +1218,6 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     } catch {}
   });
   translateBtn.addEventListener('click', () => showTranslation(!panel.classList.contains('show-vi')));
-  smaller.addEventListener('click', () => stepFont(-1));
-  bigger.addEventListener('click', () => stepFont(1));
   prev.addEventListener('click', () => go(-1));
   next.addEventListener('click', () => (mode === 'speak' ? nextDialog() : go(1)));
   remembered.addEventListener('click', answer);

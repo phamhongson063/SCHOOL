@@ -5,6 +5,7 @@ import { DECKS, DECK_IDS, unitOf, plainText as plain, readingText, readSeconds, 
 import { playVoice, stopVoice, voiceReady } from './voiceClips.js';
 import { shuffle } from './random.js';
 import { LETTERS } from './format.js';
+import { bindFontButtons } from './fontScale.js';
 
 const RECENT = 40;
 const AUTO_CLOSE_MS = 3000;
@@ -81,6 +82,8 @@ function view(prefix, textId, iconId) {
     clock: node('Clock'),
     icon: node(iconId),
     voice: node('Voice'),
+    smaller: node('Smaller'),
+    bigger: node('Bigger'),
   };
 }
 
@@ -355,6 +358,11 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     });
     ui.close.addEventListener('click', finish);
     ui.min?.addEventListener('click', minimize);
+    bindFontButtons(ui.smaller, ui.bigger, () => {
+      if (!ui.dialog.open) return;
+      if (ui === views.kanji) fitWord(ui.text);
+      fitOptions(ui.options);
+    });
     ui.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
       if (pending?.answered) finish();
