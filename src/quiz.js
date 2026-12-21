@@ -9,7 +9,7 @@ export function createQuiz({ quiz, onPass = null, onEmpty = null, onVillagers = 
     asking = true;
     let passed = false;
     while (!passed) {
-      const result = await quiz.ask({ icon: '📖' });
+      const result = await quiz.ask();
       if (result.empty) {
         onEmpty?.();
         break;

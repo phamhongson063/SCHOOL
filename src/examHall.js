@@ -204,10 +204,8 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
       return;
     }
     const results = await exams.run({
-      title: `Khảo thí ${DECKS[deck].title}`,
       deck,
       keys: certify.examQuestions(PLAYER, deck),
-      icon: '🎓',
       minSeconds: CERTIFY.examMinutes * 60,
       more: (last) => certify.examExtra(PLAYER, deck, last),
       stops: (result) => certify.examStops(PLAYER, deck, result),
@@ -223,10 +221,8 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
 
   async function sitRelearn() {
     const results = await exams.run({
-      title: `Khảo thí ${RELEARN.label.toLowerCase()}`,
       deck: null,
       keys: certify.relearnExamQuestions(PLAYER),
-      icon: '🎓',
       minSeconds: CERTIFY.examMinutes * 60,
       more: (last) => certify.relearnExamExtra(PLAYER, last),
       stops: (result) => certify.relearnExamStops(PLAYER, result),

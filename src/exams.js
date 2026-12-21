@@ -7,7 +7,7 @@ const ANSWER_PAUSE_MS = 1200;
 export function createExams({ quiz, sounds = null }) {
   let running = false;
 
-  async function run({ title, deck, keys, icon, minSeconds = 0, more = null, stops = null, cardOnly = false, quickCut = false }) {
+  async function run({ deck, keys, minSeconds = 0, more = null, stops = null, cardOnly = false, quickCut = false }) {
     running = true;
     const results = [];
     let endAt = performance.now() + minSeconds * 1000;
@@ -21,9 +21,8 @@ export function createExams({ quiz, sounds = null }) {
         const clock = left > 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
         const { correct, timeLeft = 0 } = await quiz.ask({
           key,
-          icon,
           seconds: CERTIFY.seconds[id],
-          level: `${title} · ${count}`,
+          level: count,
           clock,
           brief: true,
           exam: true,

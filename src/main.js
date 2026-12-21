@@ -788,7 +788,7 @@ function perform(task, cost) {
       if (task.action.id === 'fertilize') sayPlayer(ITEMS.fertilizer.icon, 1.2, { plain: true });
       if (task.action.id === 'harvest' && reply) sayPlayer(reply, 1.2, { plain: true });
       const quizIcon = CERTIFY.harvestQuizIcons[task.action.id];
-      if (quizIcon && !kanjiQuiz.open && !exams.running && Math.random() < CERTIFY.harvestQuiz) harvestQuiz.ask({ icon: quizIcon, quick: true });
+      if (quizIcon && !kanjiQuiz.open && !exams.running && Math.random() < CERTIFY.harvestQuiz) harvestQuiz.ask({ quick: true });
     } else if (reply) sayPlayer(reply, 1.8);
     if (cost && task.region.didChange?.()) purse.spendEnergy(cost);
     if (heldFarm === task.target && task.region.actionFor(task.target).id !== 'clear') holdFarm(null);
@@ -1548,7 +1548,7 @@ async function runTraining(session) {
       uiSounds.correct();
       session.correct += 1;
     };
-    const result = await kanjiQuiz.ask({ keys, icon: '🏋️', note: `✅ ${session.correct} ❌ ${session.total - session.correct}`, clock: trainingClock(session.until), quick: true, brief: true, closeAfter: BLESSING.quizCloseMs, lock: BLESSING.answerLock, choices: 3, kind: Math.random() < 0.5 ? 'reading' : 'meaning', minimizable: true, onAnswer });
+    const result = await kanjiQuiz.ask({ keys, note: `✅ ${session.correct} ❌ ${session.total - session.correct}`, clock: trainingClock(session.until), quick: true, brief: true, closeAfter: BLESSING.quizCloseMs, lock: BLESSING.answerLock, choices: 3, kind: Math.random() < 0.5 ? 'reading' : 'meaning', minimizable: true, onAnswer });
     if (result.entry && !result.cancelled) certify.markWeak(PLAYER, result.entry.key, result.correct);
     if (result.minimized) {
       session.minimized = true;
@@ -2828,7 +2828,7 @@ function updateBlessingQuiz(dt) {
     else uiSounds.wrong();
     if (session && (right || chosen !== null)) tallyBlessing(session, right);
   };
-  kanjiQuiz.ask({ keys, icon: '✨', note: `✅ ${tally.correct} ❌ ${tally.wrong}`, quick: true, brief: true, closeAfter: BLESSING.quizCloseMs, lock: BLESSING.answerLock, choices: 3, kind: Math.random() < 0.5 ? 'reading' : 'meaning', onAnswer }).then((result) => {
+  kanjiQuiz.ask({ keys, note: `✅ ${tally.correct} ❌ ${tally.wrong}`, quick: true, brief: true, closeAfter: BLESSING.quizCloseMs, lock: BLESSING.answerLock, choices: 3, kind: Math.random() < 0.5 ? 'reading' : 'meaning', onAnswer }).then((result) => {
     if (blessingAsk === ask) blessingAsk = null;
     if (result.entry && !result.cancelled) certify.markWeak(PLAYER, result.entry.key, result.correct);
   });

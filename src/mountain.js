@@ -145,7 +145,7 @@ export function createMountain({ nav, stepSound = null, purse, quiz, player, say
     wildlife.freeze(animal);
     player.faceToward(animal.x, animal.z);
     const name = animal.spec.name;
-    quiz.ask({ icon: animal.spec.icon, quick: true }).then(({ correct }) => {
+    quiz.ask({ quick: true }).then(({ correct }) => {
       busy = false;
       if (correct && animal.state === 'frozen') {
         purse.add(wildlife.capture(animal), 1);

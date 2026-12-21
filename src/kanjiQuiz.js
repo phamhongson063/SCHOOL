@@ -1,5 +1,4 @@
-import { FISH, FISHING, PHRASE_QUIZ } from './config.js';
-import { paintIcon } from './itemArt.js';
+import { FISHING, PHRASE_QUIZ } from './config.js';
 import { japanese, spokenOf } from './ruby.js';
 import { DECKS, DECK_IDS, unitOf, plainText as plain, readingText, readSeconds, MARKS } from './studyDecks.js';
 import { playVoice, stopVoice, voiceReady } from './voiceClips.js';
@@ -67,7 +66,7 @@ function fitOptions(node) {
 const textWidth = (text) => [...plain(text)].reduce((sum, char) => sum + (WIDE_CHAR.test(char) ? 2 : 1), 0);
 const fitsPairs = (values) => values.length === PAIR_COUNT && values.every((value) => textWidth(value) <= PAIR_WIDTH);
 
-function view(prefix, textId, iconId) {
+function view(prefix, textId) {
   const node = (id) => document.getElementById(`${prefix}${id}`);
   return {
     prefix,
@@ -80,7 +79,6 @@ function view(prefix, textId, iconId) {
     close: node('Close'),
     min: node('Min'),
     clock: node('Clock'),
-    icon: node(iconId),
     voice: node('Voice'),
     smaller: node('Smaller'),
     bigger: node('Bigger'),
@@ -237,10 +235,8 @@ function quizSeconds(kind, phrase) {
   return inSentence(kind) || kind === 'pick' || kind === 'read' || kind === 'sense' ? PHRASE_QUIZ.clozeSeconds : PHRASE_QUIZ.meaningSeconds;
 }
 
-const levelOf = (entry) => DECKS[entry.deck].level;
-
 export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
-  const views = { kanji: view('kanji', 'Word', 'Fish'), phrase: view('phrase', 'Text', 'Icon') };
+  const views = { kanji: view('kanji', 'Word'), phrase: view('phrase', 'Text') };
   const recent = [];
   let pending = null;
   let closing = null;
@@ -276,7 +272,6 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     current.correct = correct;
     current.timeLeft = Math.max(0, 1 - (performance.now() - current.started) / current.total);
     clearInterval(current.tick);
-    if (correct) ui.icon.classList.add('caught');
     for (const button of ui.options.children) {
       button.disabled = true;
       if (button.dataset.value === current.answer) button.classList.add('right');
@@ -422,7 +417,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     get open() {
       return !!pending || !!closing;
     },
-    async ask({ keys = ALL_KEYS, key = null, fish = null, icon = null, quick = false, kind = null, choices = 0, closeAfter = null, onAnswer = null, brief = false, exam = false, cardOnly = false, seconds = null, level = null, note = null, clock = null, lock = 0, minimizable = false } = {}) {
+    async ask({ keys = ALL_KEYS, key = null, fish = null, quick = false, kind = null, choices = 0, closeAfter = null, onAnswer = null, brief = false, exam = false, cardOnly = false, seconds = null, level = null, note = null, clock = null, lock = 0, minimizable = false } = {}) {
       endClosing();
       const entry = key ? unitOf(key) : keys.length ? pick(keys) : null;
       if (!entry) return { correct: false, entry: null, empty: true };
@@ -436,10 +431,8 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
         if (ui.min) ui.min.hidden = !minimizable;
         ui.dialog.classList.toggle('brief', brief);
         ui.dialog.classList.toggle('exam', exam);
-        paintIcon(ui.icon, icon ? { icon } : { icon: FISH[fish]?.icon ?? '', art: fish });
-        ui.icon.className = 'quiz-icon';
         pending.blanks = showPrompt(ui, entry, asked);
-        ui.level.textContent = [level ?? levelOf(entry), note].filter(Boolean).join(' · ');
+        ui.level.textContent = [level, note].filter(Boolean).join(' · ');
         ui.clock.textContent = clock ?? '';
         ui.clock.hidden = !clock;
         ui.result.textContent = '';

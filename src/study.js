@@ -565,7 +565,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     if (!weakDrilled) {
       weakDrilled = true;
       const keys = certify.reviewQuestions(PLAYER, deckId);
-      if (keys.length) certify.gradeReview(PLAYER, deckId, await exams.run({ title: 'Ôn từ yếu', deck: deckId, keys, icon: '📖' }));
+      if (keys.length) certify.gradeReview(PLAYER, deckId, await exams.run({ deck: deckId, keys }));
       if (!seated) return;
     }
     browse(shuffle(certify.certified(PLAYER, deckId)), 'review');
@@ -595,10 +595,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     let results = [];
     try {
       results = await exams.run({
-        title: `Luyện thi ${DECKS[id].title}`,
         deck: id,
         keys: certify.practiceQuestions(PLAYER, id),
-        icon: '📝',
         minSeconds: CERTIFY.practiceMinutes * 60,
         more: (last) => certify.practiceExtra(PLAYER, id, last),
         stops: (result) => certify.practiceStops(PLAYER, id, result),
@@ -1060,10 +1058,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     economy.tuition(classTeacherOf(id), fee);
     if (id === RELEARN.id) return relearnInternal();
     const results = await exams.run({
-      title: 'Thi nội bộ',
       deck: id,
       keys: certify.beginInternal(PLAYER, id) ?? [],
-      icon: '📝',
       minSeconds: CERTIFY.internalMinutes * 60,
       more: (last) => certify.internalExtra(PLAYER, id, last),
       stops: (result) => certify.internalStops(PLAYER, id, result),
@@ -1084,10 +1080,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   async function relearnInternal() {
     const results = await exams.run({
-      title: 'Thi nội bộ',
       deck: null,
       keys: certify.beginRelearnInternal(PLAYER) ?? [],
-      icon: '📝',
       minSeconds: CERTIFY.internalMinutes * 60,
       more: (last) => certify.relearnInternalExtra(PLAYER, last),
       stops: (result) => !result.correct,
