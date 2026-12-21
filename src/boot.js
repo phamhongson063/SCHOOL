@@ -2,6 +2,7 @@ import { cloudEnabled, connect, signedIn, signIn, signOut } from './cloud.js';
 import { RELEASE, VERSION } from './version.js';
 import { migrateSaves } from './saveMigrate.js';
 import { MODE_KEY, MODES, hasGameStarted, markLoad } from './loading.js';
+import { createPopupThemes } from './popupTheme.js';
 
 const worker = navigator.serviceWorker;
 const hadWorker = Boolean(worker?.controller);
@@ -9,6 +10,7 @@ worker?.register('sw.js').catch(() => {});
 worker?.addEventListener('controllerchange', () => {
   if (hadWorker && !hasGameStarted()) location.reload();
 });
+createPopupThemes();
 markLoad('Đăng nhập');
 
 const LOCK = 'langsch.game';
