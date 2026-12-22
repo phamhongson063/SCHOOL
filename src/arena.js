@@ -93,6 +93,11 @@ function totalsFrom(saved) {
   return Object.fromEntries(Object.entries(saved.damage).filter(([, total]) => Number.isFinite(total) && total > 0));
 }
 
+function settledFrom(saved) {
+  const { settledAt, event, champions } = saved;
+  return [settledAt, event?.phase === 'done' ? event.doneAt : null, champions?.[0]?.at].find(Number.isFinite) ?? null;
+}
+
 function load() {
   try {
     const saved = readSaved(KEY);
@@ -101,12 +106,13 @@ function load() {
         event: validEvent(saved.event) ? saved.event : null,
         champions: Array.isArray(saved.champions) ? saved.champions.filter((item) => Number.isFinite(item?.at) && typeof item?.id === 'string').slice(0, ARENA.champions) : [],
         damage: totalsFrom(saved),
+        settledAt: settledFrom(saved),
         purged: false,
       };
     }
-    if (saved) return { event: null, champions: [], damage: {}, purged: true };
+    if (saved) return { event: null, champions: [], damage: {}, settledAt: null, purged: true };
   } catch {}
-  return { event: null, champions: [], damage: {}, purged: false };
+  return { event: null, champions: [], damage: {}, settledAt: null, purged: false };
 }
 
 export const turnSeconds = (turn) => ARENA.read + Math.max(turn.a.seconds, turn.b.seconds) + ARENA.pause + (turn.final ? ARENA.endPause : 0);
@@ -400,6 +406,7 @@ export function createArena({ ledger, roster = () => [] }) {
     const champion = places.find((place) => place.rank === 1 && place.fought);
     if (champion) state.champions = [{ at: event.at, id: champion.id }, ...state.champions].slice(0, ARENA.champions);
     event.phase = 'done';
+    state.settledAt = event.doneAt;
     for (const listener of finished) listener(event);
   }
 
@@ -493,6 +500,9 @@ export function createArena({ ledger, roster = () => [] }) {
     },
     get champions() {
       return state.champions;
+    },
+    get settledAt() {
+      return state.settledAt;
     },
     totalDamage(id) {
       return state.damage[id] ?? 0;

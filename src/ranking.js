@@ -27,11 +27,6 @@ function latestCheckpoint(minutes) {
   return { slot, at };
 }
 
-function dailyCheckpoint(minutes) {
-  const day = dayOf(minutes - RANKING.dailyHour);
-  return { day, at: day * DAY_MINUTES + RANKING.dailyHour };
-}
-
 function eventCheckpoint(minutes, end) {
   const day = dayOf(minutes - end);
   return { day, at: day * DAY_MINUTES + end };
@@ -88,7 +83,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const diamondBaseFor = (day) => dayBase(board?.diamondBase, board?.diamond, learnerIds, diamondOf, day);
 
   const learnersOnly = (rows) => !!rows?.every(({ id }) => learners.has(id));
-  const dailyFresh = (previous) => previous?.dailyDay === dailyCheckpoint(now()).day && previous.arenaVersion === arena.version && learnersOnly(previous.arena);
+  const arenaFresh = (previous) => previous?.arenaSettled === arena.settledAt && previous.arenaVersion === arena.version && learnersOnly(previous.arena);
   const lanternFresh = (previous) => previous?.lanternDay === lanternCheckpoint(now()).day && learnersOnly(previous.lantern);
 
   function lanternBoard(previous) {
@@ -105,14 +100,12 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     return { fireworksTotal: standings(fireworksOf, previous?.fireworksTotal, learnerIds), fireworksDay: checkpoint.day, fireworksAt: checkpoint.at, fireworksSettled: fireworks.lastDay };
   }
 
-  function dailyBoard(previous) {
-    if (dailyFresh(previous)) return { arena: previous.arena, arenaVersion: previous.arenaVersion, dailyDay: previous.dailyDay, dailyAt: previous.dailyAt };
-    const checkpoint = dailyCheckpoint(now());
+  function arenaBoard(previous) {
+    if (arenaFresh(previous)) return { arena: previous.arena, arenaVersion: previous.arenaVersion, arenaSettled: previous.arenaSettled };
     return {
       arena: standings(damageOf, previous?.arenaVersion === arena.version ? previous?.arena : null, learnerIds),
       arenaVersion: arena.version,
-      dailyDay: checkpoint.day,
-      dailyAt: checkpoint.at,
+      arenaSettled: arena.settledAt,
     };
   }
 
@@ -121,7 +114,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     const worthBase = worthBaseFor(dayOf(at));
     const intellectBase = intellectBaseFor(dayOf(at));
     const diamondBase = diamondBaseFor(dayOf(at));
-    board = { ...dailyBoard(board), ...lanternBoard(board), ...fireworksBoard(board), slot, at, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows, learnerIds), intellectBase, diamond: standings(diamondOf, diamondBase.rows, learnerIds), diamondBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
+    board = { ...arenaBoard(board), ...lanternBoard(board), ...fireworksBoard(board), slot, at, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows, learnerIds), intellectBase, diamond: standings(diamondOf, diamondBase.rows, learnerIds), diamondBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
     save();
   }
 
@@ -133,8 +126,8 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
 
   const liveChanged = () => board.intellect.some(({ id, score }) => intellectOf(id) !== score) || board.diamond.some(({ id, score }) => diamondOf(id) !== score);
 
-  function refreshLive() {
-    board = { ...board, intellect: standings(intellectOf, board.intellectBase.rows, learnerIds), diamond: standings(diamondOf, board.diamondBase.rows, learnerIds) };
+  function refresh() {
+    board = { ...board, ...arenaBoard(board), ...lanternBoard(board), ...fireworksBoard(board), intellect: standings(intellectOf, board.intellectBase.rows, learnerIds), diamond: standings(diamondOf, board.diamondBase.rows, learnerIds) };
     save();
   }
 
@@ -172,14 +165,16 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     const pick = { certs: board.certs, intellect: board.intellect, diamond: board.diamond, arena: board.arena.filter((entry) => entry.score > 0), lantern: board.lantern.filter((entry) => entry.score > 0), fireworks: board.fireworksTotal.filter((entry) => entry.score > 0) };
     const rows = (pick[tab] ?? board.rows).filter((entry) => names.has(entry.id));
     list.replaceChildren(...(rows.length ? rows.map(row) : [el('li', 'rank-empty', 'Chưa có nhà vô địch.')]));
-    stamp.textContent = `Cập nhật lúc ${clockText({ arena: board.dailyAt, lantern: board.lanternAt, fireworks: board.fireworksAt }[tab] ?? board.at)}`;
+    const times = { arena: board.arenaSettled, lantern: board.lanternAt, fireworks: board.fireworksAt };
+    const at = tab in times ? times[tab] : board.at;
+    stamp.textContent = Number.isFinite(at) ? `Cập nhật lúc ${clockText(at)}` : '';
   }
 
   function update() {
     const checkpoint = latestCheckpoint(now());
     const learnerBoardsFresh = learnersOnly(board?.certs) && learnersOnly(board?.intellect) && learnersOnly(board?.diamond);
-    if (board?.slot !== checkpoint.slot || !learnerBoardsFresh || !dailyFresh(board) || !lanternFresh(board) || !fireworksFresh(board)) snapshot(checkpoint);
-    else if (liveChanged()) refreshLive();
+    if (board?.slot !== checkpoint.slot || !learnerBoardsFresh) snapshot(checkpoint);
+    else if (!arenaFresh(board) || !lanternFresh(board) || !fireworksFresh(board) || liveChanged()) refresh();
     else return;
     if (dialog.open) render();
   }

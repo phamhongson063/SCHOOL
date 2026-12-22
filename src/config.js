@@ -617,7 +617,6 @@ export const TRAINING = {
 
 export const RANKING = {
   hours: Array.from({ length: 24 }, (_, hour) => hour * 60),
-  dailyHour: 0,
 };
 
 export const BANK = {
