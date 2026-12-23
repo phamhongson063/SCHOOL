@@ -9,6 +9,7 @@ import { worldKey } from './saveKeys.js';
 import { certify } from './certify.js';
 import { netWorth, intellectEarned, diamondsEarned } from './profileRules.js';
 import { readSaved } from './persist.js';
+import { dayStart } from './dayStart.js';
 
 const KEY = worldKey('ranking');
 const CHECK_MS = 5000;
@@ -71,16 +72,18 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const lanternsOf = (id) => lanterns.totalOf(id);
   const fireworksOf = (id) => fireworks.totalOf(id);
 
-  function dayBase(base, latest, ids, score, day) {
+  function dayBase(kind, base, latest, ids, score, day) {
+    const marked = dayStart.rows(day, kind);
+    if (marked) return { day, rows: marked };
     if (base?.day === day) return base;
     const rows = latest ?? ids.map((id) => ({ id, score: score(id) }));
     return { day, rows: rows.map(({ id, score }) => ({ id, score })) };
   }
 
-  const certsBaseFor = (day) => dayBase(board?.certsBase, board?.certs, learnerIds, certsOf, day);
-  const worthBaseFor = (day) => dayBase(board?.worthBase, board?.rows, everyoneIds, worthOf, day);
-  const intellectBaseFor = (day) => dayBase(board?.intellectBase, board?.intellect, learnerIds, intellectOf, day);
-  const diamondBaseFor = (day) => dayBase(board?.diamondBase, board?.diamond, learnerIds, diamondOf, day);
+  const certsBaseFor = (day) => dayBase('certs', board?.certsBase, board?.certs, learnerIds, certsOf, day);
+  const worthBaseFor = (day) => dayBase('worth', board?.worthBase, board?.rows, everyoneIds, worthOf, day);
+  const intellectBaseFor = (day) => dayBase('intellect', board?.intellectBase, board?.intellect, learnerIds, intellectOf, day);
+  const diamondBaseFor = (day) => dayBase('diamond', board?.diamondBase, board?.diamond, learnerIds, diamondOf, day);
 
   const learnersOnly = (rows) => !!rows?.every(({ id }) => learners.has(id));
   const arenaFresh = (previous) => previous?.arenaSettled === arena.settledAt && previous.arenaVersion === arena.version && learnersOnly(previous.arena);
@@ -114,7 +117,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     const worthBase = worthBaseFor(dayOf(at));
     const intellectBase = intellectBaseFor(dayOf(at));
     const diamondBase = diamondBaseFor(dayOf(at));
-    board = { ...arenaBoard(board), ...lanternBoard(board), ...fireworksBoard(board), slot, at, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows, learnerIds), intellectBase, diamond: standings(diamondOf, diamondBase.rows, learnerIds), diamondBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
+    board = { ...arenaBoard(board), ...lanternBoard(board), ...fireworksBoard(board), slot, at, dayMark: dayStart.day, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows, learnerIds), intellectBase, diamond: standings(diamondOf, diamondBase.rows, learnerIds), diamondBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
     save();
   }
 
@@ -173,7 +176,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   function update() {
     const checkpoint = latestCheckpoint(now());
     const learnerBoardsFresh = learnersOnly(board?.certs) && learnersOnly(board?.intellect) && learnersOnly(board?.diamond);
-    if (board?.slot !== checkpoint.slot || !learnerBoardsFresh) snapshot(checkpoint);
+    if (board?.slot !== checkpoint.slot || (board.dayMark ?? null) !== dayStart.day || !learnerBoardsFresh) snapshot(checkpoint);
     else if (!arenaFresh(board) || !lanternFresh(board) || !fireworksFresh(board) || liveChanged()) refresh();
     else return;
     if (dialog.open) render();

@@ -13,6 +13,7 @@ import { certify } from './certify.js';
 import { traits } from './traits.js';
 import { fate } from './fate.js';
 import { census } from './census.js';
+import { dayStart } from './dayStart.js';
 import { weekOf } from './quests.js';
 import { fireworksPerDay } from './fireworksSchedule.js';
 import { arenaStarts } from './arenaSchedule.js';
@@ -405,6 +406,7 @@ function settleDay(day) {
 function settleThrough(t) {
   const now = dayOf(t);
   if (state.day === null) state.day = now;
+  if (state.day < now) dayStart.mark(now, ctx.people(), ctx);
   for (let day = state.day; day < now; day++) settleDay(day + 1);
   state.day = now;
   if (!Number.isFinite(state.plans[now]?.blessingPool)) planFor(now);
