@@ -181,7 +181,7 @@ export class SchoolBehavior {
   holdSeatWait() {
     const ctx = this.town.context;
     const wait = this.town.seatWait;
-    if (!wait.has(this) || this.needsSleep(ctx) || this.now >= this.seatWaitUntil) {
+    if (!wait.has(this) || this.breakSit(ctx) || this.now >= this.seatWaitUntil) {
       this.dropSeatWait();
       return;
     }
@@ -592,7 +592,7 @@ export class SchoolBehavior {
   trainingUpdate(t) {
     const run = this.training;
     if (!run) return;
-    if (t >= run.until || this.fireworksSeatWanted(this.town.context)) {
+    if (t >= run.until || this.eventSeatWanted(this.town.context)) {
       this.finishTraining(t);
       this.studyRestAt = t + SELF_STUDY.cooldown;
       this.rise(() => {
@@ -716,7 +716,7 @@ export class SchoolBehavior {
   }
 
   breakSit(ctx) {
-    return this.needsSleep(ctx) || this.fireworksSeatWanted(ctx);
+    return this.needsSleep(ctx) || this.eventSeatWanted(ctx);
   }
 
   creditSit(t, day) {
@@ -770,7 +770,7 @@ export class SchoolBehavior {
       this.rise(() => this.goInternal(deck), between(0.3, 1.5));
       return;
     }
-    if (sitOver && !done && !this.needsSleep(ctx) && !this.fireworksBusy(ctx, certify.sitSeconds(deck) / 60) && Math.random() < this.diligence) {
+    if (sitOver && !done && !this.needsSleep(ctx) && !this.eventBusy(ctx, certify.sitSeconds(deck) / 60) && Math.random() < this.diligence) {
       this.rise(() => this.goSelfStudy(), between(0.3, 1.5));
       return;
     }

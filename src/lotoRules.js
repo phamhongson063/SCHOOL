@@ -197,6 +197,8 @@ export const blankMarks = () => OPEN.repeat(LOTO_CELLS);
 
 const setMark = (marks, cell, mark) => marks.slice(0, cell) + mark + marks.slice(cell + 1);
 
+export const reopenWrong = (marks) => marks.replaceAll(LOCKED, OPEN);
+
 export function applyTap(card, marks, called, cell) {
   if (!(cell >= 0 && cell < card.length) || marks[cell] !== OPEN) return { marks, result: null };
   if (called.has(card[cell])) return { marks: setMark(marks, cell, HIT), result: 'hit' };

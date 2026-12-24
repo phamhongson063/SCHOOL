@@ -419,7 +419,7 @@ const questBoard = createQuestBoard({
 quests.onChange((id) => {
   if (id === PLAYER) questBoard.refresh();
 });
-createEventBoard({ now: gameNow });
+createEventBoard({ now: gameNow, arenaOver: (at) => arena.isOver(at), lotoOver: (now) => !!loto.result(now) });
 createDex();
 const toolbar = createToolbarToggle();
 function playerQuestAct(quest, action) {
@@ -1094,6 +1094,7 @@ await economy.start({
   now: gameNow,
   paused: () => document.hidden,
   away: createAwaySim({ town, contextAt }),
+  totals: { arena: arena.totalDamage, lantern: lanterns.totalOf, fireworks: fireworks.totalOf },
   progress: (share) => loadingStep(0.82 + share * 0.08, 'Làng qua những ngày vắng'),
 });
 const BED_NEED_ICONS = { ripe: '🧺', water: '💧', clear: '🍂', empty: '🫘' };

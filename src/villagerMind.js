@@ -254,7 +254,7 @@ export class MindBehavior {
     const floor = ctx.night ? 0 : MIND.leisureValue;
     let best = null;
     for (const option of options) {
-      if (!option || !(option.rate > 0) || this.fireworksBusy(ctx, option.minutes)) continue;
+      if (!option || !(option.rate > 0) || this.eventBusy(ctx, option.minutes)) continue;
       const stick = option.kind === this.lastPlan && this.now - this.lastPlanAt < MIND.stickSeconds ? MIND.stick : 1;
       const pull = option.questless ? 1 : quests.pull(this.id, option.kind, ctx.day, option.quest);
       option.score = option.rate * this.tasteFor(option.kind) * pull * stick * between(...MIND.noise);

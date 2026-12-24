@@ -654,7 +654,7 @@ export function createAwaySim({ town, contextAt }) {
     const now = contextAt(clock);
     let best = null;
     for (const option of options) {
-      if (!(option.rate > 0) || member.fireworksBusy(now, option.minutes)) continue;
+      if (!(option.rate > 0) || member.eventBusy(now, option.minutes)) continue;
       const pull = option.questless ? 1 : quests.pull(member.id, option.kind, ctx.day, option.quest);
       option.score = option.rate * member.tasteFor(option.kind) * pull * between(...MIND.noise);
       if (option.score > floor && (!best || option.score > best.score)) best = option;

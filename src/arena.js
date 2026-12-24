@@ -504,6 +504,9 @@ export function createArena({ ledger, roster = () => [] }) {
     get settledAt() {
       return state.settledAt;
     },
+    isOver(at) {
+      return state.event?.at === at && state.event.phase === 'done';
+    },
     totalDamage(id) {
       return state.damage[id] ?? 0;
     },

@@ -84,40 +84,53 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const worthBaseFor = (day) => dayBase('worth', board?.worthBase, board?.rows, everyoneIds, worthOf, day);
   const intellectBaseFor = (day) => dayBase('intellect', board?.intellectBase, board?.intellect, learnerIds, intellectOf, day);
   const diamondBaseFor = (day) => dayBase('diamond', board?.diamondBase, board?.diamond, learnerIds, diamondOf, day);
+  const arenaBaseFor = (day) => dayBase('arena', board?.arenaBase, board?.arenaVersion === arena.version ? board.arena : null, learnerIds, damageOf, day);
+  const lanternBaseFor = (day) => dayBase('lantern', board?.lanternBase, board?.lantern, learnerIds, lanternsOf, day);
+  const fireworksBaseFor = (day) => dayBase('fireworks', board?.fireworksBase, board?.fireworksTotal, learnerIds, fireworksOf, day);
 
   const learnersOnly = (rows) => !!rows?.every(({ id }) => learners.has(id));
   const arenaFresh = (previous) => previous?.arenaSettled === arena.settledAt && previous.arenaVersion === arena.version && learnersOnly(previous.arena);
-  const lanternFresh = (previous) => previous?.lanternDay === lanternCheckpoint(now()).day && learnersOnly(previous.lantern);
+  const lanternSettled = (rows) => lanterns.active(now()) || rows.every(({ id, score }) => lanternsOf(id) === score);
+  const lanternFresh = (previous) => previous?.lanternDay === lanternCheckpoint(now()).day && learnersOnly(previous.lantern) && lanternSettled(previous.lantern);
 
-  function lanternBoard(previous) {
-    if (lanternFresh(previous)) return { lantern: previous.lantern, lanternDay: previous.lanternDay, lanternAt: previous.lanternAt };
+  function sinceDayStart(rows, base) {
+    const before = new Map(base.rows.map((row) => [row.id, row.score]));
+    return rows.map((row) => {
+      const start = before.get(row.id);
+      return { ...row, prev: start <= row.score ? start : null };
+    });
+  }
+
+  function lanternBoard(previous, day) {
+    const lanternBase = lanternBaseFor(day);
+    if (lanternFresh(previous)) return { lantern: sinceDayStart(previous.lantern, lanternBase), lanternBase, lanternDay: previous.lanternDay, lanternAt: previous.lanternAt };
     const checkpoint = lanternCheckpoint(now());
-    return { lantern: standings(lanternsOf, previous?.lantern, learnerIds), lanternDay: checkpoint.day, lanternAt: checkpoint.at };
+    return { lantern: sinceDayStart(standings(lanternsOf, null, learnerIds), lanternBase), lanternBase, lanternDay: checkpoint.day, lanternAt: checkpoint.at };
   }
 
   const fireworksFresh = (previous) => previous?.fireworksDay === fireworksCheckpoint(now()).day && previous.fireworksSettled === fireworks.lastDay && learnersOnly(previous.fireworksTotal);
 
-  function fireworksBoard(previous) {
-    if (fireworksFresh(previous)) return { fireworksTotal: previous.fireworksTotal, fireworksDay: previous.fireworksDay, fireworksAt: previous.fireworksAt, fireworksSettled: previous.fireworksSettled };
+  function fireworksBoard(previous, day) {
+    const fireworksBase = fireworksBaseFor(day);
+    if (fireworksFresh(previous)) return { fireworksTotal: sinceDayStart(previous.fireworksTotal, fireworksBase), fireworksBase, fireworksDay: previous.fireworksDay, fireworksAt: previous.fireworksAt, fireworksSettled: previous.fireworksSettled };
     const checkpoint = fireworksCheckpoint(now());
-    return { fireworksTotal: standings(fireworksOf, previous?.fireworksTotal, learnerIds), fireworksDay: checkpoint.day, fireworksAt: checkpoint.at, fireworksSettled: fireworks.lastDay };
+    return { fireworksTotal: sinceDayStart(standings(fireworksOf, null, learnerIds), fireworksBase), fireworksBase, fireworksDay: checkpoint.day, fireworksAt: checkpoint.at, fireworksSettled: fireworks.lastDay };
   }
 
-  function arenaBoard(previous) {
-    if (arenaFresh(previous)) return { arena: previous.arena, arenaVersion: previous.arenaVersion, arenaSettled: previous.arenaSettled };
-    return {
-      arena: standings(damageOf, previous?.arenaVersion === arena.version ? previous?.arena : null, learnerIds),
-      arenaVersion: arena.version,
-      arenaSettled: arena.settledAt,
-    };
+  function arenaBoard(previous, day) {
+    const arenaBase = arenaBaseFor(day);
+    const rows = arenaFresh(previous) ? previous.arena : standings(damageOf, null, learnerIds);
+    return { arena: sinceDayStart(rows, arenaBase), arenaBase, arenaVersion: arena.version, arenaSettled: arena.settledAt };
   }
+
+  const eventBoards = (day) => ({ ...arenaBoard(board, day), ...lanternBoard(board, day), ...fireworksBoard(board, day) });
 
   function snapshot({ slot, at }) {
     const certsBase = certsBaseFor(dayOf(at));
     const worthBase = worthBaseFor(dayOf(at));
     const intellectBase = intellectBaseFor(dayOf(at));
     const diamondBase = diamondBaseFor(dayOf(at));
-    board = { ...arenaBoard(board), ...lanternBoard(board), ...fireworksBoard(board), slot, at, dayMark: dayStart.day, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows, learnerIds), intellectBase, diamond: standings(diamondOf, diamondBase.rows, learnerIds), diamondBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
+    board = { ...eventBoards(dayOf(at)), slot, at, dayMark: dayStart.day, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows, learnerIds), intellectBase, diamond: standings(diamondOf, diamondBase.rows, learnerIds), diamondBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
     save();
   }
 
@@ -130,7 +143,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const liveChanged = () => board.intellect.some(({ id, score }) => intellectOf(id) !== score) || board.diamond.some(({ id, score }) => diamondOf(id) !== score);
 
   function refresh() {
-    board = { ...board, ...arenaBoard(board), ...lanternBoard(board), ...fireworksBoard(board), intellect: standings(intellectOf, board.intellectBase.rows, learnerIds), diamond: standings(diamondOf, board.diamondBase.rows, learnerIds) };
+    board = { ...board, ...eventBoards(dayOf(board.at)), intellect: standings(intellectOf, board.intellectBase.rows, learnerIds), diamond: standings(diamondOf, board.diamondBase.rows, learnerIds) };
     save();
   }
 

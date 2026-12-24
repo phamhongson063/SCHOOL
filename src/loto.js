@@ -14,12 +14,15 @@ import {
   hasBingo,
   lotoCalls,
   lotoCard,
+  lotoEnd,
+  lotoGatherAt,
   lotoPool,
   lotoSignOpen,
   lotoStart,
   lotoPrizeShare,
   nearBingo,
   npcCall,
+  reopenWrong,
   roundOf,
   validCall,
   validCard,
@@ -148,6 +151,9 @@ export function createLoto({ charge, payout, award, human }) {
         }
         state.closed += 1;
         settle(at);
+        if (!finished() && roundOf(day, state.closed).turn === 1) {
+          for (const id of state.joined) state.marks[id] = reopenWrong(state.marks[id]);
+        }
       }
       store.save();
       return true;
@@ -164,6 +170,11 @@ export function createLoto({ charge, payout, award, human }) {
       oddsCache.delete(who);
       store.save();
       return 'ok';
+    },
+    clash(who, now, span) {
+      const day = dayOf(now);
+      if (!joinedOn(day).includes(who) || finished()) return false;
+      return now < lotoEnd(day) && now + span > lotoGatherAt(day);
     },
     joined: (who, now) => joinedOn(dayOf(now)).includes(who),
     entrants: (now) => [...joinedOn(dayOf(now))],

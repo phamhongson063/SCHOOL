@@ -36,12 +36,12 @@ const span = (from, to) => ({ from, to, text: `${clockText(from)}–${clockText(
 function nearestSlot(slots, now) {
   let best = null;
   for (const slot of slots) {
-    if (slot.to > now && (!best || slot.from < best.from)) best = slot;
+    if (!slot.over && slot.to > now && (!best || slot.from < best.from)) best = slot;
   }
   return best;
 }
 
-export function createEventBoard({ now }) {
+export function createEventBoard({ now, arenaOver, lotoOver }) {
   const button = document.getElementById('eventBtn');
   const panel = document.getElementById('eventPanel');
   const veil = document.getElementById('eventVeil');
@@ -55,8 +55,8 @@ export function createEventBoard({ now }) {
     const day = dayOf(time);
     const base = day * DAY_MINUTES;
     const blessing = blessingSlots(day).map(({ start, end }) => span(base + start, base + end));
-    const arena = arenaStarts(day).map((start) => arenaWindow({ at: base + start })).map(({ from, to }) => span(from, to));
-    const loto = [{ from: lotoStart(day), to: lotoEnd(day), text: clockText(lotoStart(day)) }];
+    const arena = arenaStarts(day).map((start) => arenaWindow({ at: base + start })).map(({ from, to }) => ({ ...span(from, to), over: arenaOver(from) }));
+    const loto = [{ from: lotoStart(day), to: lotoEnd(day), text: clockText(lotoStart(day)), over: lotoOver(time) }];
     const lantern = [span(base + LANTERN.start, base + LANTERN.end)];
     const fireworks = slotStarts(day).map((slot) => span(showStart(day, slot), showEnd(day, slot)));
     const nearest = nearestSlot([...blessing, ...arena, ...loto, ...lantern, ...fireworks], time);

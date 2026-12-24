@@ -478,8 +478,8 @@ export const economy = {
   get catching() {
     return catching;
   },
-  async start({ ledger, bank, estate, staff, people, villagers: roster = null, now, paused = () => false, away, progress = null }) {
-    ctx = { ledger, bank, estate, staff, people, villagers: roster, now, paused, away };
+  async start({ ledger, bank, estate, staff, people, villagers: roster = null, now, paused = () => false, away, totals = {}, progress = null }) {
+    ctx = { ledger, bank, estate, staff, people, villagers: roster, now, paused, away, totals };
     if (!state.seeded) {
       state.seeded = true;
       pay(FUND, ECONOMY.fundSeed);

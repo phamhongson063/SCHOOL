@@ -18,7 +18,7 @@ export const dayStart = {
   get day() {
     return state.day;
   },
-  mark(day, ids, { ledger, bank, estate }) {
+  mark(day, ids, { ledger, bank, estate, totals = {} }) {
     state.day = day;
     state.scores = Object.fromEntries(
       ids.map((id) => [
@@ -28,6 +28,7 @@ export const dayStart = {
           certs: certify.certifiedTotal(id),
           intellect: intellectEarned(id, ledger),
           diamond: diamondsEarned(id, ledger),
+          ...Object.fromEntries(Object.entries(totals).map(([kind, totalOf]) => [kind, totalOf(id)])),
         },
       ]),
     );
@@ -35,8 +36,9 @@ export const dayStart = {
   },
   rows(day, kind) {
     if (state.day !== day) return null;
-    return Object.entries(state.scores)
+    const rows = Object.entries(state.scores)
       .map(([id, scores]) => ({ id, score: scores?.[kind] }))
       .filter(({ score }) => Number.isFinite(score));
+    return rows.length ? rows : null;
   },
 };

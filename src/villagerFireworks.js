@@ -77,7 +77,7 @@ export class FireworksBehavior {
   stayFireworks() {
     const field = this.town.fireworksField;
     const ctx = this.town.context;
-    if (!field || !(this.fireworksSeatWanted(ctx) || this.fireworksWaitWanted(ctx))) {
+    if (!field || this.lotoSeatWanted(ctx) || !(this.fireworksSeatWanted(ctx) || this.fireworksWaitWanted(ctx))) {
       this.endFireworks();
       return;
     }

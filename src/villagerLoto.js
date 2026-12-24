@@ -40,6 +40,18 @@ export class LotoBehavior {
     return ctx.minutes >= lotoGatherAt(ctx.day) && ctx.minutes < lotoEnd(ctx.day) && !this.needsSleep(ctx);
   }
 
+  lotoBusy(ctx, minutes) {
+    return this.lotoGaveUp !== ctx.day && !!this.town.loto?.clash(this.id, ctx.minutes, minutes);
+  }
+
+  eventSeatWanted(ctx = this.town.context) {
+    return this.lotoSeatWanted(ctx) || this.fireworksSeatWanted(ctx);
+  }
+
+  eventBusy(ctx, minutes) {
+    return this.lotoBusy(ctx, minutes) || this.fireworksBusy(ctx, minutes);
+  }
+
   goLotoSeat() {
     const court = this.town.lotoCourt;
     this.task = 'loto';
