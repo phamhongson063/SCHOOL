@@ -1,6 +1,6 @@
 import { LODGE_ROOMS } from './config.js';
 import { PLAYER } from './inventory.js';
-import { book, heldTonight, isFree, roomTier } from './lodging.js';
+import { book, heldTonight, isFree, keepsRoom, lodgeNightOf, roomTier } from './lodging.js';
 import { amount, notEnough } from './format.js';
 import { closable } from './dialog.js';
 import { economy } from './economy.js';
@@ -27,7 +27,8 @@ export function createLodgeDesk({ purse, context, onRent }) {
   }
 
   function checkIn(id) {
-    purse.dropHeldRoom();
+    if (keepsRoom(id)) purse.holdRoom(id, lodgeNightOf(context().minutes));
+    else purse.dropHeldRoom();
     book(id, PLAYER);
     onRent(id);
   }

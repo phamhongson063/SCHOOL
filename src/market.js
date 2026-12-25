@@ -47,7 +47,7 @@ const reserveOf = (villager) => studyReserve(!!villager.seated);
 
 function wantsBait(villager) {
   const purse = villager.purse;
-  return purse.count('rod') > 0 && purse.count('bait') < FISHING.villagerBaitBelow && purse.money - reserveOf(villager) >= FISHING.baitPack * FISHING.villagerBaitFunds && trade.available('bait');
+  return purse.count('rod') > 0 && purse.count('bait') < FISHING.villagerBaitBelow && purse.money - reserveOf(villager) >= FISHING.baitPack * FISHING.villagerBaitPacks && trade.available('bait', FISHING.villagerBaitPacks);
 }
 
 export function createMarket() {
@@ -113,7 +113,7 @@ export function createMarket() {
       const lines = [];
       const earned = sellAll(purse, FISH_KINDS);
       if (earned) lines.push(`Bán cá được ${coins(earned)}`);
-      if (wantsBait(villager) && buy(purse, 'bait', 1)) lines.push('Mua 1 gói 🪱');
+      if (wantsBait(villager) && buy(purse, 'bait', FISHING.villagerBaitPacks)) lines.push(`Mua ${FISHING.villagerBaitPacks} gói 🪱`);
       if (!lines.length) lines.push('Chào chú hàng cá!');
       return lines;
     },

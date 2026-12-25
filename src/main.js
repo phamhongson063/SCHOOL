@@ -73,7 +73,7 @@ import { createFieldMart } from './fieldMart.js';
 import { createMountain } from './mountain.js';
 import { createCountryside } from './countryside.js';
 import { createDistrict } from './district.js';
-import { book, heldTonight, leaveRoom, lodgeNightOf, release } from './lodging.js';
+import { book, heldTonight, holdAfterLeaving, leaveRoom, release } from './lodging.js';
 import { MOUNTAIN, terrainHeight, terrainFloor, navSurface, nearShelter } from './terrain.js';
 import { createNoticeBoard } from './notice.js';
 import { createSettings, wipeGame } from './settings.js';
@@ -98,6 +98,7 @@ import { createWorldMap } from './worldMap.js';
 import { createMapCapture, restoreMap, showMap } from './mapPhoto.js';
 import { VERSION } from './version.js';
 import { createInn, INN, INN_STAND, INN_DOOR } from './inn.js';
+import { createRyokan, RYOKAN } from './ryokan.js';
 import { createStudy } from './study.js';
 import { createExams } from './exams.js';
 import { createExamHall, passedInternalReason, qualifyMail, qualifyTag, retakeReason } from './examHall.js';
@@ -296,6 +297,7 @@ const studyHalls = STUDY_HALLS.map((hall) => createStudyHall(scene, hall));
 const studyHallSeats = studyHalls.flatMap((hall) => hall.seats);
 const internalHallSeats = studyHalls.flatMap((hall) => hall.internalSeats);
 const inn = createInn(scene);
+const ryokan = createRyokan(scene);
 const quarter = createQuarter();
 const blessing = createBlessing(scene);
 const countryside = createCountryside();
@@ -308,6 +310,7 @@ school.obstacles.push(
   ...riverIsle.obstacles,
   ...studyHalls.flatMap((hall) => hall.obstacles),
   ...inn.obstacles,
+  ...ryokan.obstacles,
   ...quarter.obstacles,
   ...blessing.obstacles,
   ...countryside.obstacles,
@@ -941,7 +944,7 @@ town = new Town({
   market,
   estate,
   places: { ...village.places, eateries: [village.places.eatery, village.places.eastEatery, district.eatery].filter(Boolean), homes: new Map([...village.places.doors, ...quarter.homeDoors, ...district.homeDoors]) },
-  lodges: district.lodges,
+  lodges: [...district.lodges, ryokan.lodge],
   river,
   bank,
   bankDesk: district.bankDesk,
@@ -1733,6 +1736,12 @@ const innDesk = {
   },
 };
 
+const ryokanDesk = {
+  act() {
+    return lodgeDesk.rent(ryokan.lodge.id);
+  },
+};
+
 let playerLine = null;
 const EXAM_LINE_FULL = 'Hàng chờ khảo thí kín rồi, lát quay lại nhé.';
 
@@ -1846,7 +1855,7 @@ function goTeacher(run = false) {
 }
 
 function clickTargets() {
-  return [...skyLanterns.clickables, ...scenery.clickables, ...regions.clickables, ...town.clickables, ...notice.clickables, ...atms.clickables, school.root, ...studyHalls.flatMap((hall) => [hall.group, hall.teacher.group]), ...blessing.clickables, ...lotoCourt.clickables, inn.group];
+  return [...skyLanterns.clickables, ...scenery.clickables, ...regions.clickables, ...town.clickables, ...notice.clickables, ...atms.clickables, school.root, ...studyHalls.flatMap((hall) => [hall.group, hall.teacher.group]), ...blessing.clickables, ...lotoCourt.clickables, inn.group, ryokan.group];
 }
 
 function sceneClick(clientX, clientY, run) {
@@ -1925,6 +1934,11 @@ function sceneClick(clientX, clientY, run) {
   if (inn.owns(hit.object)) {
     leaveLine();
     goDo(innDesk, { stand: INN_STAND, x: INN_DOOR.x, z: INN_DOOR.z }, 'inn');
+    return true;
+  }
+  if (ryokan.owns(hit.object)) {
+    leaveLine();
+    goDo(ryokanDesk, { stand: ryokan.lodge.stand, x: ryokan.door.x, z: ryokan.door.z }, 'inn');
     return true;
   }
   if (notice.owns(hit.object)) {
@@ -2060,6 +2074,7 @@ for (const [name, at, stand] of [
   ['Tòa thị chính', district.hallLook, district.hallStand],
   ['Nhà Lý trưởng', village.places.chief],
   ['Quán trọ', INN, INN_STAND],
+  ['旅館', RYOKAN, ryokan.lodge.stand],
   ['Bến sông Hoài', midRiver],
   ['Bến Bàn Cờ', { x: dockX(WEST_DOCK), z: WEST_DOCK.z0 + 3 }, { x: dockX(WEST_DOCK), z: WEST_DOCK.z0 - 1.5 }],
   [ISLE_NAME, ISLE_LOOK, ISLE_STAND],
@@ -2894,7 +2909,7 @@ function showSleep(on) {
 function dropStaleRoom() {
   const held = purse.heldRoom;
   if (!held || heldTonight(held, context)) return;
-  release(held.room, PLAYER);
+  if (purse.lodging !== held.room) release(held.room, PLAYER);
   purse.dropHeldRoom();
 }
 
@@ -2939,10 +2954,11 @@ function sleepAtLodge(id) {
 }
 
 function wakeUp(message, keepRoom = false) {
-  const room = keepRoom && context.night ? purse.lodging : false;
-  leaveRoom(PLAYER);
+  const { lodging } = purse;
+  const held = lodging ? holdAfterLeaving(lodging, purse.heldRoom?.night, context, keepRoom) : null;
+  if (lodging) leaveRoom(PLAYER);
   purse.setSleeping(false);
-  if (room && book(room, PLAYER)) purse.holdRoom(room, lodgeNightOf(context.minutes));
+  if (held && book(held.room, PLAYER)) purse.holdRoom(held.room, held.night);
   showSleep(false);
   sayPlayer(message, 2.4);
 }
@@ -2997,6 +3013,7 @@ function applyNight(k) {
   school.setNight(k);
   for (const hall of studyHalls) hall.setNight(k);
   inn.setNight(k);
+  ryokan.setNight(k);
   village.setNight(k);
   district.setNight(k);
   river.setNight(k);
@@ -3101,6 +3118,7 @@ function stepFrame(time) {
   school.update(t);
   for (const hall of studyHalls) hall.update(t, camera);
   inn.update(t);
+  ryokan.update(t);
   village.update(t, context, camera);
   streetLamps.update(t);
   river.update(dt, context.minutes);

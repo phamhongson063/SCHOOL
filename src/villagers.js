@@ -15,7 +15,7 @@ import { PLAYER } from './inventory.js';
 import { economy } from './economy.js';
 import { absorption } from './absorption.js';
 import { traits } from './traits.js';
-import { leaveRoom, lodgeNightOf } from './lodging.js';
+import { heldTonight, leaveRoom, lodgeNightOf } from './lodging.js';
 import { centroid, homeExit, pickEatery } from './placeRules.js';
 
 const MOVING_SPEED = 0.1;
@@ -436,7 +436,9 @@ export class Town {
       const bed = member.outdoorBed();
       if (member.state === 'inn' && member.lodge) entry.inn = { room: member.lodge.id, night: member.lodgeNight ? lodgeNightOf(minutes) : null };
       else if (bed) entry.inn = { room: null, night: lodgeNightOf(minutes), at: placeOf(bed, member.facing) };
-      else if (member.heldRoom) entry.inn = { room: member.heldRoom.spot.id, night: member.heldRoom.night };
+      else if (member.heldRoom) entry.inn = { room: member.heldRoom.room, night: member.heldRoom.night };
+      const paid = member.paidRoom();
+      if (paid) entry.paidRoom = paid;
       if (member.studyRestAt > t) entry.studyRest = Math.round(member.studyRestAt - t);
       if (member.state === 'seated' && member.task === 'selfstudy' && member.seatRef?.study) {
         entry.study = { seat: seats.indexOf(member.seatRef), left: Math.round(member.studyUntil - t), words: member.sitWords ?? 0, mark: Math.round(t - member.studyMark), ...(Number.isFinite(member.browseUntil) && { browse: Math.round(member.browseUntil - t) }) };
@@ -513,12 +515,16 @@ export class Town {
     return {
       lanterns: new Map(entries.filter((entry) => lantern(entry.lantern)).map((entry) => [entry.id, entry.lantern])),
       inns: new Map(entries.filter((entry) => inn(entry.inn)).map((entry) => [entry.id, entry.inn])),
+      paidRooms: new Map(entries.filter((entry) => this.lodgeSpot(entry.paidRoom?.room) && Number.isInteger(entry.paidRoom.night)).map((entry) => [entry.id, entry.paidRoom])),
     };
   }
 
+  lodgeSpot(id) {
+    return this.lodgeSpots.find((item) => item.id === id) ?? null;
+  }
+
   nightLodge(stay, ctx) {
-    if (typeof stay?.room !== 'string' || stay.night === null || !ctx.night || lodgeNightOf(ctx.minutes) !== stay.night) return null;
-    return this.lodgeSpots.find((item) => item.id === stay.room) ?? null;
+    return this.lodgeSpot(stay?.room) && heldTonight(stay, ctx) ? stay : null;
   }
 
   resumeInn(member, stay, ctx) {
@@ -568,7 +574,12 @@ export class Town {
       const entry = patrols.get(guard.id);
       if (entry) guard.resumePatrol(entry);
     }
-    for (const member of this.members) if (member.state !== 'arena') leaveRoom(member);
+    for (const member of this.members) {
+      if (member.state === 'arena') continue;
+      leaveRoom(member);
+      const paid = jobs.paidRooms.get(member.id);
+      if (heldTonight(paid, ctx)) member.holdRoom(paid);
+    }
     for (const member of this.members) {
       if (member.state === 'arena') continue;
       if (this.resumeMember(member, saved.members.get(member.id), ctx, t, saved.gap)) {

@@ -8,7 +8,15 @@ export const roomTier = (id) => LODGES[LODGE_ROOMS[id].tier];
 
 export const lodgeNightOf = (minutes) => dayOf(minutes - ROUTINE.wake);
 
-export const heldTonight = (held, { night, minutes }) => !!held && night && held.night === lodgeNightOf(minutes);
+export const keepsRoom = (id) => roomTier(id).keeps === true;
+
+export const heldTonight = (held, { night, minutes }) => !!held && (night || keepsRoom(held.room)) && held.night === lodgeNightOf(minutes);
+
+export function holdAfterLeaving(id, paidNight, { night, minutes }, called = false) {
+  const tonight = lodgeNightOf(minutes);
+  const kept = keepsRoom(id) ? paidNight === tonight : called && night;
+  return kept ? { room: id, night: tonight } : null;
+}
 
 const full = (id) => (guests.get(id)?.size ?? 0) >= roomTier(id).beds;
 

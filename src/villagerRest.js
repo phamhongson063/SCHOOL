@@ -2,7 +2,7 @@ import { between } from './random.js';
 import { VILLAGER, ENERGY, EATERY, FOODS, VENDOR, MART, SNACKS, BLESSING, MIND } from './config.js';
 import { certify } from './certify.js';
 import { ITEMS, snackId } from './inventory.js';
-import { book, heldTonight, isFree, leaveRoom, lodgeNightOf, release, roomTier } from './lodging.js';
+import { book, heldTonight, holdAfterLeaving, isFree, keepsRoom, leaveRoom, lodgeNightOf, release, roomTier } from './lodging.js';
 import { activityOf, energyRate, homeActivity, moodOf, nextShift } from './stamina.js';
 import { REST_TIME } from './walk.js';
 import { inStudyRoom } from './rooms.js';
@@ -264,8 +264,9 @@ export class RestBehavior {
     return Object.values(FOODS).some((food) => food.price <= this.purse.money && trade.ready(NPC.cook, food));
   }
 
-  wantsInn() {
-    return this.innGoer && this.purse.energy < ENERGY.low && !this.frugal() && !!this.pickLodge(false);
+  wantsInn(held = this.heldSpot()) {
+    if (!this.innGoer || this.purse.energy >= ENERGY.low) return false;
+    return !!held || (!this.frugal() && !!this.pickLodge(false));
   }
 
   pickLodge(allowGround = true) {
@@ -292,6 +293,8 @@ export class RestBehavior {
   }
 
   goInn() {
+    const held = this.heldSpot();
+    if (held) return this.goLodge(held, true);
     const spot = this.pickLodge(false);
     if (!spot) return this.wait(between(1, 2));
     this.goLodge(spot);
@@ -299,7 +302,7 @@ export class RestBehavior {
 
   goLodge(spot, paid = false) {
     this.cancel();
-    if (this.heldRoom?.spot !== spot) this.heldRoom = null;
+    if (this.heldRoom?.room !== spot.id) this.heldRoom = null;
     if (!book(spot.id, this)) {
       if (this.town.context.night) this.sleepOut();
       else this.wait(between(1, 2));
@@ -313,6 +316,11 @@ export class RestBehavior {
   }
 
   checkIn(spot, paid = false) {
+    if (paid && this.heldSpot()?.id !== spot.id) {
+      if (this.town.context.night) this.goNight();
+      else this.wait(between(0.6, 1.5));
+      return;
+    }
     if (!isFree(spot.id, this)) {
       this.say('Hết phòng rồi...', 1.8);
       if (this.town.context.night) this.goNight();
@@ -348,6 +356,7 @@ export class RestBehavior {
     this.task = 'inn';
     this.lodge = spot;
     this.lodgeNight = night;
+    this.paidNight = lodgeNightOf(this.town.context.minutes);
     this.route = null;
     this.velocity = 0;
     this.state = 'inn';
@@ -362,8 +371,8 @@ export class RestBehavior {
   }
 
   leaveInn(keep = false) {
-    if (keep && this.lodge) this.heldRoom = { spot: this.lodge, night: lodgeNightOf(this.town.context.minutes) };
-    else leaveRoom(this);
+    this.heldRoom = this.lodge ? holdAfterLeaving(this.lodge.id, this.paidNight, this.town.context, keep) : null;
+    if (!this.heldRoom) leaveRoom(this);
     const stand = (this.lodge ?? this.town.lodgeSpots[0]).stand;
     this.lodge = null;
     this.lodgeNight = false;
@@ -395,19 +404,27 @@ export class RestBehavior {
   heldSpot() {
     const held = this.heldRoom;
     if (!held) return null;
-    if (heldTonight(held, this.town.context) && isFree(held.spot.id, this)) return held.spot;
+    if (heldTonight(held, this.town.context) && isFree(held.room, this)) return this.town.lodgeSpot(held.room);
     this.dropRoom();
     return null;
   }
 
-  holdRoom(spot) {
-    if (!spot || !book(spot.id, this)) return;
-    this.heldRoom = { spot, night: lodgeNightOf(this.town.context.minutes) };
+  keepsHeldRoom() {
+    return !!this.heldRoom && keepsRoom(this.heldRoom.room);
+  }
+
+  paidRoom() {
+    if (this.state === 'inn' && this.lodge) return keepsRoom(this.lodge.id) ? { room: this.lodge.id, night: this.paidNight } : null;
+    return this.keepsHeldRoom() ? this.heldRoom : null;
+  }
+
+  holdRoom(held) {
+    if (held && book(held.room, this)) this.heldRoom = held;
   }
 
   dropRoom() {
     if (!this.heldRoom) return;
-    release(this.heldRoom.spot.id, this);
+    release(this.heldRoom.room, this);
     this.heldRoom = null;
   }
 

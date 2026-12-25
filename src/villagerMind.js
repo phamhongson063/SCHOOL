@@ -70,7 +70,9 @@ export class MindBehavior {
 
   fishGain(need, casts) {
     const skill = traits.skill(this.id, 'fish');
-    return casts * ((skill * FISH_VALUE * trade.payRate('fish') - BAIT_PER_CAST) * need - ENERGY.costs.fish * MIND.energyCoin);
+    const catchGain = (skill * FISH_VALUE * trade.payRate('fish') - BAIT_PER_CAST) * need - ENERGY.costs.fish * MIND.energyCoin;
+    const joy = (MIND.fishValue * MIND.castSeconds) / 60;
+    return casts * (catchGain + joy);
   }
 
   huntGain(need) {

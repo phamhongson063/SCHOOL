@@ -15,7 +15,7 @@ import { certify } from './certify.js';
 import { absorption } from './absorption.js';
 import { fluency } from './fluency.js';
 import { traits } from './traits.js';
-import { leaveRoom } from './lodging.js';
+import { holdAfterLeaving, leaveRoom } from './lodging.js';
 import { layDown, restEase } from './walk.js';
 import { FEELERS, LANE, LOOKAHEAD, QUEUE_DRIFT, STUCK_TIME, TURN_RATE, canMove, wrap } from './villagerData.js';
 import { clamp } from './math.js';
@@ -47,6 +47,7 @@ export class Villager {
     this.questTendAt = 0;
     this.lodge = null;
     this.lodgeNight = false;
+    this.paidNight = null;
     this.heldRoom = null;
     this.sleepingOut = false;
     this.bed = null;
@@ -365,7 +366,7 @@ export class Villager {
     this.onRouteEnd = null;
     this.sleepingOut = false;
     this.bed = null;
-    if (this.state !== 'inn') leaveRoom(this);
+    if (this.state !== 'inn' && !this.keepsHeldRoom()) leaveRoom(this);
   }
 
   homePoint() {
@@ -431,9 +432,9 @@ export class Villager {
   }
 
   enterArena(spot) {
-    const room = this.state === 'inn' && this.town.context.night ? this.lodge : null;
+    const held = this.state === 'inn' ? holdAfterLeaving(this.lodge.id, this.paidNight, this.town.context, true) : null;
     this.clearActivity();
-    this.holdRoom(room);
+    this.holdRoom(held);
     this.task = 'arena';
     this.state = 'arena';
     this.placeArena(spot);

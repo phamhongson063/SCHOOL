@@ -15,7 +15,7 @@ import { studyTime } from './studyTime.js';
 import { simulateReading } from './reading.js';
 import { nearestFlyGap, passingCatch } from './fireflyRules.js';
 import { answerOf, landedAt, lanternSeconds, lanternTry, lanternWorth } from './lanterns.js';
-import { book, leaveRoom, lodgeNightOf } from './lodging.js';
+import { book, heldTonight, keepsRoom, leaveRoom, lodgeNightOf } from './lodging.js';
 import { applySpeech, planSpeech } from './speaking.js';
 import { lotoEnd, lotoGatherAt, lotoMinutes, lotoSignOpen } from './lotoRules.js';
 import { fireworksSignOpen, fireworksStayMinutes, fireworksWindow } from './fireworksSchedule.js';
@@ -132,13 +132,35 @@ export function createAwaySim({ town, contextAt }) {
     else leaveRoom(member);
   }
 
+  function paidRoomOf(member, ctx) {
+    const { paidRoom } = memoOf(member);
+    return heldTonight(paidRoom, ctx) ? paidRoom.room : null;
+  }
+
+  function rentRoom(member, spot, minutes) {
+    if (!spot || !member.payRoom(spot.id)) return null;
+    if (keepsRoom(spot.id)) {
+      const paidRoom = { room: spot.id, night: lodgeNightOf(minutes) };
+      memoOf(member).paidRoom = paidRoom;
+      if (!town.started) savedEntry(member, true).paidRoom = paidRoom;
+    }
+    return spot.id;
+  }
+
+  function seedPaidRoom(member, memo, paidRoom) {
+    if (!town.lodgeSpot(paidRoom?.room) || !Number.isInteger(paidRoom.night)) return;
+    memo.paidRoom = paidRoom;
+    lodgeIn(member, paidRoom.room);
+  }
+
   function seedInn(member, memo, stay) {
     if (!stay || town.started) return;
     if (Number.isInteger(stay.night) && (typeof stay.room === 'string' || stay.room === null)) {
       memo.night = stay.night;
       memo.room = stay.room;
     } else if (stay.night === null && typeof stay.room === 'string') memo.stay = stay.room;
-    lodgeIn(member, memo.stay ?? memo.room);
+    const room = memo.stay ?? memo.room;
+    if (room) lodgeIn(member, room);
   }
 
   function seedStudy(memo, study) {
@@ -173,12 +195,13 @@ export function createAwaySim({ town, contextAt }) {
 
   function memoOf(member) {
     if (!memos.has(member.id)) {
-      const memo = { night: null, room: null, stay: null, studyAt: -Infinity, busyUntil: -Infinity, fireworks: -Infinity, busy: [], lantern: savedLanternJob(member) };
+      const memo = { night: null, room: null, stay: null, paidRoom: null, studyAt: -Infinity, busyUntil: -Infinity, fireworks: -Infinity, busy: [], lantern: savedLanternJob(member) };
       if (memo.lantern) {
         occupy(memo, -Infinity, memo.lantern.at, 'walk');
         town.lanterns?.claim(member.id, memo.lantern.id);
       }
       const entry = town.started ? null : savedEntry(member);
+      seedPaidRoom(member, memo, entry?.paidRoom);
       seedInn(member, memo, entry?.inn);
       seedStudy(memo, entry?.study);
       memos.set(member.id, memo);
@@ -207,9 +230,8 @@ export function createAwaySim({ town, contextAt }) {
     const memo = memoOf(member);
     const night = lodgeNightOf(ctx.minutes);
     if (memo.night !== night) {
-      const spot = memo.stay ? null : member.pickLodge(true);
       memo.night = night;
-      memo.room = memo.stay ?? (spot && member.payRoom(spot.id) ? spot.id : null);
+      memo.room = memo.stay ?? paidRoomOf(member, ctx) ?? rentRoom(member, member.pickLodge(true), ctx.minutes);
       memo.stay = null;
       lodgeIn(member, memo.room);
       keepInn(member, { room: memo.room, night });
@@ -223,22 +245,20 @@ export function createAwaySim({ town, contextAt }) {
     const house = estate.houseOf(member.id);
     if (house && memoOf(member).stay) {
       memoOf(member).stay = null;
-      leaveRoom(member);
+      lodgeIn(member, paidRoomOf(member, ctx));
     }
     const activity = house ? homeActivity(house) : nightRoom(member, ctx) ?? 'rest';
     purse.tickEnergy(end, energyRate(activity, true));
   }
 
-  function lodged(member, end) {
+  function lodged(member, ctx, end) {
     const memo = memoOf(member);
     const before = memo.stay;
+    const paid = paidRoomOf(member, ctx);
     if (memo.stay && member.purse.full) memo.stay = null;
-    if (!memo.stay && member.wantsInn()) {
-      const spot = member.pickLodge(false);
-      if (spot && member.payRoom(spot.id)) memo.stay = spot.id;
-    }
+    if (!memo.stay && member.wantsInn(paid)) memo.stay = paid ?? rentRoom(member, member.pickLodge(false), ctx.minutes);
     if (memo.stay !== before) {
-      lodgeIn(member, memo.stay);
+      lodgeIn(member, memo.stay ?? paid);
       keepInn(member, memo.stay ? { room: memo.stay, night: null } : null);
     }
     if (!memo.stay) return false;
@@ -704,7 +724,7 @@ export function createAwaySim({ town, contextAt }) {
       memo.stay = null;
       memo.room = null;
       memo.night = null;
-      leaveRoom(member);
+      lodgeIn(member, paidRoomOf(member, contextAt(hold.from)));
       keepInn(member, null);
     }
     memo.busy = [];
@@ -718,7 +738,7 @@ export function createAwaySim({ town, contextAt }) {
     const memo = memoOf(member);
     memo.busy = memo.busy.filter((part) => part.to > ctx.minutes);
     if (memo.fireworks > ctx.minutes) town.fireworks?.attend(member.id, ctx.minutes, Math.min(memo.fireworks, end));
-    if (!ctx.night && !memo.stay) leaveRoom(member);
+    if (!ctx.night && !memo.stay) lodgeIn(member, paidRoomOf(member, ctx));
     const hold = town.arena?.holdOf(member.id, ctx.minutes, end);
     if (hold) {
       if (hold.from > ctx.minutes) live(member, ctx, hold.from - ctx.minutes, slots);
@@ -730,7 +750,7 @@ export function createAwaySim({ town, contextAt }) {
       if (ctx.night && member.needsSleep(ctx)) return sleep(member, ctx, end);
       if (!ctx.night) {
         errands(member, ctx, end);
-        if (lodged(member, end)) return;
+        if (lodged(member, ctx, end)) return;
       } else member.tendQuests(ctx);
       if (member.purse.energy < ENERGY.workMin) return member.purse.tickEnergy(end, energyRate('rest', ctx.night));
     }

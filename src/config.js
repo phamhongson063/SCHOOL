@@ -67,10 +67,10 @@ export const FISHING = {
   quizSeconds: 20,
   quizCloseMs: 500,
   villagerAnglers: 3,
-  villagerCasts: [3, 7],
+  villagerCasts: [5, 10],
   villagerSellAt: 3,
-  villagerBaitBelow: 3,
-  villagerBaitFunds: 2,
+  villagerBaitBelow: 5,
+  villagerBaitPacks: 2,
   castPause: 1.6,
 };
 
@@ -132,6 +132,7 @@ export const MIND = {
   intellectValue: 2,
   workSeconds: 5,
   castSeconds: 9,
+  fishValue: 4,
   huntSeconds: 5,
   queueSeconds: 60,
   harvestShare: { harvest: 1, plant: 0.5, lease: 0.5, water: 0.18, fertilize: 0.18, clear: 0.1, clearOther: 0.05 },
@@ -173,6 +174,7 @@ export const LODGES = {
   cheap: { price: 14, perHour: 20, comfort: 0.2, beds: 2 },
   cozy: { price: 21, perHour: 36, comfort: 0.7, beds: 2 },
   grand: { price: 32, perHour: 52, comfort: 1, beds: 2 },
+  ryokan: { price: 40, perHour: 60, comfort: 1, beds: 10, keeps: true },
 };
 
 export const LODGE_ROOMS = {
@@ -185,6 +187,7 @@ export const LODGE_ROOMS = {
   'banco-3': { tier: 'cozy', name: 'Nhà trọ Hoa Sen' },
   'banco-4': { tier: 'cozy', name: 'Nhà trọ Thanh Bình' },
   'banco-5': { tier: 'grand', name: 'Nhà trọ Kim Long' },
+  ryokan: { tier: 'ryokan', name: '旅館' },
 };
 
 export const EATERY = { open: 5 * 60, close: 21 * 60 + 30 };
