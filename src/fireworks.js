@@ -319,6 +319,11 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
       return show?.phase === 'live' && now < endOf(show);
     },
     playing: (who, now) => !!liveShow(who, now),
+    intellectLeft(who, now) {
+      const show = showAt(now);
+      if (show?.phase === 'done') return 0;
+      return FIREWORKS.intellectCap - (show ? fireworksIntellect(tallyOf(show, who, secondsOf(show, now)).words) : 0);
+    },
     standings(now) {
       const show = showAt(now);
       if (!show) return [];

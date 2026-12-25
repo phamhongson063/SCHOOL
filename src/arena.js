@@ -507,6 +507,14 @@ export function createArena({ ledger, roster = () => [] }) {
     isOver(at) {
       return state.event?.at === at && state.event.phase === 'done';
     },
+    winsLeft(id, at, now) {
+      const event = state.event?.at === at ? state.event : null;
+      if (!event) return at > now ? ARENA.size - 1 : 0;
+      const joined = event.entrants.includes(id);
+      if (event.phase === 'open') return joined || (at > now && event.entrants.length < capacityOf(event)) ? capacityOf(event) - 1 : 0;
+      if (event.phase === 'done' || !joined) return 0;
+      return event.rounds.flat().filter((match) => match.a && match.b && sideOf(match, id) && (!match.winner || match.winner === id)).length;
+    },
     totalDamage(id) {
       return state.damage[id] ?? 0;
     },

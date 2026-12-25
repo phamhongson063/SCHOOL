@@ -113,6 +113,7 @@ import { createBankUI } from './bankDialog.js';
 import { createHallUI, hallMenu } from './hallDesk.js';
 import { createQuestBoard } from './questBoard.js';
 import { createEventBoard } from './eventBoard.js';
+import { intellectToday } from './intellectRules.js';
 import { createDex } from './dexBoard.js';
 import { createToolbarToggle } from './toolbarToggle.js';
 import { createRanking } from './ranking.js';
@@ -422,7 +423,12 @@ const questBoard = createQuestBoard({
 quests.onChange((id) => {
   if (id === PLAYER) questBoard.refresh();
 });
-createEventBoard({ now: gameNow, arenaOver: (at) => arena.isOver(at), lotoOver: (now) => !!loto.result(now) });
+createEventBoard({
+  now: gameNow,
+  arenaOver: (at) => arena.isOver(at),
+  lotoOver: (now) => !!loto.result(now),
+  intellect: () => intellectToday(PLAYER, gameNow(), { arena, lanterns, loto, fireworks, trainingUntil: training?.until ?? null }),
+});
 createDex();
 const toolbar = createToolbarToggle();
 function playerQuestAct(quest, action) {

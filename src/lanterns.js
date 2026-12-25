@@ -282,6 +282,7 @@ export function createLanterns({ ground, roster, reward, award, charge, budget }
     },
     totalOf: (who) => state.totals[who] ?? 0,
     intellectLeft: (who) => (state.paid ? 0 : LANTERN.reward.maxIntellect - lanternIntellect(state.tally[who] ?? 0)),
+    knowsAny: (who) => PHRASE_KEYS.some((key) => knowsLantern(who, key)),
     energyAt,
     signed: (who, now) => signed(who, dayOf(now)),
     register(who, now) {

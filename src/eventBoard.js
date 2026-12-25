@@ -8,6 +8,20 @@ import { lotoEnd, lotoStart } from './lotoRules.js';
 import { showEnd, showStart, slotStarts } from './fireworksSchedule.js';
 
 const REFRESH_MS = 3000;
+const TABS = [
+  { id: 'schedule', icon: '📅', label: 'Lịch hôm nay' },
+  { id: 'intellect', icon: '💡', label: 'Trí lực' },
+];
+const SOURCES = {
+  blessing: ['✨', 'Chúc phúc'],
+  arena: ['🏆', 'Lôi đài'],
+  lantern: ['🏮', 'Đèn trời'],
+  loto: ['🎴', 'Lô tô chữ'],
+  fireworks: ['🎆', 'Pháo hoa'],
+  training: ['🏫', 'Tổng rèn luyện'],
+  harvest: ['🌾', 'Việc đồng'],
+  quiz: ['❓', 'Câu hỏi định kỳ'],
+};
 const OTHER_PANELS = [
   ['bagPanel', 'bagClose'],
   ['mailPanel', 'mailClose'],
@@ -31,6 +45,13 @@ function eventCard(icon, name, note, slots, nearest) {
   return card;
 }
 
+function intellectRow({ icon, name, state, left, at = null }) {
+  const row = el('div', `intellect-row ${state}`);
+  const time = state === 'live' ? 'Bây giờ' : at === null ? '' : clockText(at);
+  row.append(el('span', 'event-icon', icon), el('span', 'intellect-name', name), el('span', 'intellect-time', time), el('span', 'intellect-left', left));
+  return row;
+}
+
 const span = (from, to) => ({ from, to, text: `${clockText(from)}–${clockText(to)}` });
 
 function nearestSlot(slots, now) {
@@ -41,16 +62,36 @@ function nearestSlot(slots, now) {
   return best;
 }
 
-export function createEventBoard({ now, arenaOver, lotoOver }) {
+export function createEventBoard({ now, arenaOver, lotoOver, intellect }) {
   const button = document.getElementById('eventBtn');
   const panel = document.getElementById('eventPanel');
   const veil = document.getElementById('eventVeil');
   const close = document.getElementById('eventClose');
+  const tabBar = panel.querySelector('.bag-tabs');
   const rows = document.getElementById('eventList');
+  const category = document.getElementById('eventCategory');
+  let tab = TABS[0];
+
+  const tabNodes = TABS.map((item) => {
+    const node = el('button', 'bag-tab', item.icon);
+    node.type = 'button';
+    node.id = `eventTab-${item.id}`;
+    node.setAttribute('role', 'tab');
+    node.setAttribute('aria-controls', 'eventList');
+    node.setAttribute('aria-label', item.label);
+    node.title = item.label;
+    node.addEventListener('click', () => {
+      tab = item;
+      rows.scrollTop = 0;
+      render();
+    });
+    tabBar.append(node);
+    return node;
+  });
 
   const isOpen = () => !panel.hidden;
 
-  function render() {
+  function scheduleNodes() {
     const time = now();
     const day = dayOf(time);
     const base = day * DAY_MINUTES;
@@ -60,14 +101,32 @@ export function createEventBoard({ now, arenaOver, lotoOver }) {
     const lantern = [span(base + LANTERN.start, base + LANTERN.end)];
     const fireworks = slotStarts(day).map((slot) => span(showStart(day, slot), showEnd(day, slot)));
     const nearest = nearestSlot([...blessing, ...arena, ...loto, ...lantern, ...fireworks], time);
-    const scroll = rows.scrollTop;
-    rows.replaceChildren(
+    return [
       eventCard('✨', 'Chúc phúc', `${blessing.length}/${BLESSING.windows.length} buổi`, blessing, nearest),
       eventCard('🏆', 'Lôi đài', `${arena.length} trận`, arena, nearest),
       eventCard('🎴', 'Lô tô chữ', '', loto, nearest),
       eventCard('🏮', 'Đèn trời', '', lantern, nearest),
       eventCard('🎆', 'Pháo hoa', '', fireworks, nearest),
-    );
+    ];
+  }
+
+  function intellectNodes() {
+    const { total, rows: sources } = intellect();
+    const sum = el('p', 'intellect-total', 'Còn ');
+    sum.append(el('b', '', `💡 ${total}`), ' hôm nay');
+    return [
+      sum,
+      ...sources.map(({ kind, state, left, at }) => intellectRow({ icon: SOURCES[kind][0], name: SOURCES[kind][1], state, left: `còn ${left}`, at })),
+      intellectRow({ icon: '📖', name: 'Tự học, câu cá, săn', state: 'endless', left: '∞' }),
+    ];
+  }
+
+  function render() {
+    TABS.forEach((item, i) => tabNodes[i].setAttribute('aria-selected', String(item === tab)));
+    rows.setAttribute('aria-labelledby', `eventTab-${tab.id}`);
+    category.textContent = ` · ${tab.label}`;
+    const scroll = rows.scrollTop;
+    rows.replaceChildren(...(tab.id === 'intellect' ? intellectNodes() : scheduleNodes()));
     rows.scrollTop = scroll;
   }
 

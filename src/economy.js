@@ -567,6 +567,12 @@ export const economy = {
   quizDrop(id, day = today()) {
     return grantIntellect('quiz', id, day, 1, QUIZ.intellectCap) > 0;
   },
+  quizIntellectLeft(id, day = today()) {
+    return Math.max(0, QUIZ.intellectCap - intellectGiven('quiz', id, day));
+  },
+  harvestIntellectLeft(id, day = today()) {
+    return Math.max(0, CERTIFY.harvestIntellectCap - intellectGiven('harvest', id, day));
+  },
   harvestPrize(id, day = today()) {
     if (Math.random() >= CERTIFY.harvestDrop) return 'energy';
     return grantIntellect('harvest', id, day, 1, CERTIFY.harvestIntellectCap) > 0 ? 'intellect' : 'coin';
