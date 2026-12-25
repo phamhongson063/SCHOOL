@@ -123,6 +123,11 @@ export function createBag(purse, { tickets = null } = {}) {
         if (id === selected) info.append(...energyControls());
         return;
       }
+      const casts = purse.castsLeft(id);
+      if (casts !== Infinity) {
+        info.textContent = `${ITEMS[id].name} · còn ${casts} lần câu`;
+        return;
+      }
       const snack = SNACKS[ITEMS[id].snack];
       info.textContent = snack ? `${ITEMS[id].name} × ${value} · +${snack.energy} năng lượng` : `${ITEMS[id].name} × ${value}`;
       if (snack && id === selected) info.append(eatButton(id, snack));

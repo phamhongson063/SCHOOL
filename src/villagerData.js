@@ -55,6 +55,7 @@ export const GOSSIP = ['Hôm nay trời đẹp ghê!', 'Nghe nói giá dưa lên
 export const REST = ['Nghỉ mát chút đã.', 'Gió mát quá!', 'Mỏi lưng ghê...'];
 export const FIELD_EDGES = FIELDS.map(({ soil: [{ x0, z0, x1, z1 }], beds: [{ heading }] }) => (heading ? [x0, z1, x1, z1 + 0.5] : [x0, z0 - 0.5, x1, z0]));
 export const CAUGHT = ['Dính rồi!', 'Con này to ghê!', 'Hên quá!'];
+export const SNAPPED = ['Rắc... cần sắp gãy rồi!', 'Cần cũ quá, quăng nốt lần này!', 'Thôi xong, cần nứt mất rồi!'];
 export const ESCAPED = ['Sổng mất rồi...', 'Tiếc ghê!', 'Chữ này khó quá...'];
 export const BAGGED = ['Bắt được rồi!', 'Hên ghê!', 'Đem ra chợ bán thôi!'];
 export const MISSED = ['Chạy mất rồi...', 'Nhanh quá!', 'Hụt mất!'];

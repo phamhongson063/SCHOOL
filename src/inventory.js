@@ -1,5 +1,5 @@
 import { CROPS } from './cropData.js';
-import { STARTER, FISH, FISHING, ENERGY, WILDLIFE, LODGE_ROOMS, SNACKS, CERTIFY } from './config.js';
+import { STARTER, FISH, FISHING, RODS, ENERGY, WILDLIFE, LODGE_ROOMS, SNACKS, CERTIFY } from './config.js';
 import { energyRate, isNight, nextShift, OFFLINE_GAP } from './stamina.js';
 import { createPairStore, without, readSaved } from './persist.js';
 import { playerId, selfKey, worldKey } from './saveKeys.js';
@@ -31,7 +31,9 @@ export const snackId = (snack) => `snack:${snack}`;
 for (const [id, snack] of Object.entries(SNACKS)) {
   ITEMS[snackId(id)] = { icon: snack.icon, name: snack.name, kind: 'snack', snack: id, unit: 'gói' };
 }
-ITEMS.rod = { icon: '🎣', name: 'Cần câu tre', kind: 'gear', unit: 'cái' };
+for (const [id, rod] of Object.entries(RODS)) {
+  ITEMS[id] = { icon: '🎣', art: rod.art, name: rod.name, kind: 'gear', unit: 'cái' };
+}
 ITEMS.bait = { icon: '🪱', name: 'Mồi giun', kind: 'gear', unit: 'lần' };
 ITEMS.firefly = { icon: '✨', name: 'Đom đóm', kind: 'gear', unit: 'con' };
 ITEMS.intellect = { icon: '💡', name: 'Trí lực', kind: 'gear', unit: 'điểm' };
@@ -78,6 +80,8 @@ function clean(raw) {
   for (const [id, amount] of Object.entries(raw.items ?? {})) {
     if (ITEMS[id] && Number.isFinite(amount) && amount > 0) account.items[id] = Math.floor(amount);
   }
+  const wear = Object.entries(raw.wear ?? {}).filter(([rod, used]) => account.items[rod] && Number.isInteger(used) && used > 0 && used < RODS[rod]?.casts);
+  if (wear.length) account.wear = Object.fromEntries(wear);
   const legacyIntellect = Math.floor(Number(raw.intellect) || 0);
   if (legacyIntellect > 0) account.items.intellect = (account.items.intellect ?? 0) + legacyIntellect;
   const intellectSpent = Math.floor(Number(raw.intellectSpent) || 0);
@@ -128,6 +132,22 @@ export class Purse {
     else delete this.data.items[item];
     this.changed({ item, amount: -amount });
     return true;
+  }
+
+  castsLeft(rod) {
+    return RODS[rod]?.casts ? RODS[rod].casts - (this.data.wear?.[rod] ?? 0) : Infinity;
+  }
+
+  wearRod(rod) {
+    const left = this.castsLeft(rod) - 1;
+    if (left === Infinity) return false;
+    this.data.wear = { ...this.data.wear, [rod]: RODS[rod].casts - left };
+    if (left > 0) {
+      this.changed({ item: rod });
+      return false;
+    }
+    delete this.data.wear[rod];
+    return this.take(rod, 1);
   }
 
   earn(amount) {

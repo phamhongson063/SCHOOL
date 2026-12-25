@@ -491,7 +491,6 @@ export function createRiver() {
     hold: (who, berth) => zones.hold(who, berth),
     leave: (who) => zones.leave(who),
     take: (spot) => zones.take(spot),
-    rollFish: (minutes) => zones.rollFish(minutes),
     setNight(k) {
       night = k;
       if (lanternMaterial) lanternMaterial.emissiveIntensity = k * 1.8;

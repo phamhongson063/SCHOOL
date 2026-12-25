@@ -1255,6 +1255,7 @@ const fishing = createPlayerFishing({
   say: (text, seconds) => sayPlayer(text, seconds),
   now: () => clock.elapsedTime,
   minutes: () => context.minutes,
+  skill: () => traits.skill(PLAYER, 'fish'),
   train: playerWorked,
   onCatch: () => playerQuest('fish'),
   sounds: uiSounds,

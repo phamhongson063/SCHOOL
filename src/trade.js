@@ -1,4 +1,4 @@
-import { CROP_ECONOMY, ECONOMY, FISH, FISHING, FOODS, SHOP, SNACKS, TRADE, VENDOR, WILDLIFE } from './config.js';
+import { CROP_ECONOMY, ECONOMY, FISH, FISHING, FOODS, RODS, SHOP, SNACKS, TRADE, VENDOR, WILDLIFE } from './config.js';
 import { ITEMS, seedId, snackId } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
 import { worldKey } from './saveKeys.js';
@@ -11,7 +11,7 @@ const WHOLESALE = { produce: NPC.keeper, fish: NPC.fishmonger, game: NPC.keeper 
 const PARTS = { produce: ['produce'], protein: ['fish', 'game'] };
 const MERCHANTS = new Set([NPC.keeper, NPC.fishmonger, ...Object.keys(KITCHENS)]);
 const MENUS = { [NPC.cook]: FOODS, [NPC.vendor]: VENDOR.foods };
-const GOODS = [...Object.keys(CROP_ECONOMY).map(seedId), 'fertilizer', 'bait', 'rod', ...Object.keys(SNACKS).map(snackId)];
+const GOODS = [...Object.keys(CROP_ECONOMY).map(seedId), 'fertilizer', 'bait', ...Object.keys(RODS), ...Object.keys(SNACKS).map(snackId)];
 const RAW = Object.fromEntries(Object.keys(WHOLESALE).map((kind) => [kind, Object.keys(ITEMS).filter((item) => ITEMS[item].kind === kind)]));
 const BUYERS = [...new Set(Object.values(WHOLESALE))];
 const RAW_OF = Object.fromEntries(BUYERS.map((holder) => [holder, Object.keys(RAW).filter((kind) => WHOLESALE[kind] === holder).flatMap((kind) => RAW[kind])]));
@@ -25,7 +25,7 @@ export function priceOf(item) {
   if (info.kind === 'fish') return FISH[info.fish]?.price ?? 0;
   if (info.kind === 'game') return WILDLIFE[info.animal]?.price ?? 0;
   if (info.kind === 'snack') return SNACKS[info.snack]?.price ?? 0;
-  if (item === 'rod') return FISHING.rod;
+  if (RODS[item]) return RODS[item].price;
   if (item === 'bait') return FISHING.baitPack;
   return 0;
 }
@@ -33,7 +33,7 @@ export function priceOf(item) {
 export const packSize = (item) => (item === 'bait' ? FISHING.baitPerPack : 1);
 
 export function sellerOf(item) {
-  if (item === 'rod' || item === 'bait') return NPC.fishmonger;
+  if (RODS[item] || item === 'bait') return NPC.fishmonger;
   if (ITEMS[item]?.kind === 'snack') return NPC.grocer;
   return NPC.keeper;
 }
@@ -292,7 +292,8 @@ function restockGood(item, need = 0) {
     }
   } else {
     const unit = importCost(item);
-    const count = Math.min(want, Math.floor(purse.money / unit));
+    const budget = purse.money - (RODS[item] ? cashFloor() : 0);
+    const count = Math.min(want, Math.floor(budget / unit));
     if (count > 0 && purse.spend(Math.ceil(count * unit))) receive(holder, item, count, unit);
   }
   store.save();

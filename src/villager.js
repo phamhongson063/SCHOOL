@@ -53,6 +53,7 @@ export class Villager {
     this.bed = null;
     this.bankAt = null;
     this.bankRoll = Math.random();
+    this.rodWish = null;
     const model = profile.model && hasModel(profile.model) ? profile.model : null;
     this.walker = model ? createModel(model) : createWalker(profile.look);
     this.walker.group.rotation.order = 'YXZ';

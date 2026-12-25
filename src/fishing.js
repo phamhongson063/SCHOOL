@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { FISH, FISHING, ENERGY } from './config.js';
+import { FISH, FISHING, ENERGY, RODS } from './config.js';
+import { fishLuck, payCast, rodOf, rollFish } from './fishRules.js';
 import { fishId } from './inventory.js';
 
 const REACH = 0.9;
 const CROWDED = 'Chỗ này đông người rồi, tìm chỗ khác nhé!';
+const NO_ROD = 'Chưa có cần câu! Ra hàng cá mua nhé.';
 const NO_BAIT = 'Hết mồi rồi! Ra hàng cá mua mồi giun nhé.';
 const NO_ENERGY = 'Đói quá, hết sức câu rồi! Ra quán ăn nạp năng lượng nhé.';
 
-export function createPlayerFishing({ river, purse, angler, quiz, harvest, player, say, now, minutes, train = null, onCatch = null, sounds = null }) {
+export function createPlayerFishing({ river, purse, angler, quiz, harvest, player, say, now, minutes, skill, train = null, onCatch = null, sounds = null }) {
   let session = null;
 
   function stop() {
@@ -19,6 +21,7 @@ export function createPlayerFishing({ river, purse, angler, quiz, harvest, playe
   }
 
   function shortage() {
+    if (!rodOf(purse)) return NO_ROD;
     if (purse.count('bait') < 1) return NO_BAIT;
     if (purse.energy < ENERGY.costs.fish) return NO_ENERGY;
     return null;
@@ -51,12 +54,13 @@ export function createPlayerFishing({ river, purse, angler, quiz, harvest, playe
       say(problem, 2.6);
       return;
     }
-    purse.spendEnergy(ENERGY.costs.fish);
-    purse.take('bait', 1);
+    const { rod, broke } = payCast(purse);
+    session.rod = rod;
+    if (broke) say(`${RODS[rod].name} sắp gãy, quăng nốt lần này thôi!`, 2.6);
     train?.('fish', ENERGY.costs.fish);
     const float = session.berth.float;
     player.faceToward(float.x, float.z);
-    angler.cast(float);
+    angler.cast(float, rod);
     session.phase = 'waiting';
     session.at = now() + FISHING.biteSeconds;
   }
@@ -65,7 +69,7 @@ export function createPlayerFishing({ river, purse, angler, quiz, harvest, playe
     const current = session;
     current.phase = 'quiz';
     angler.bite();
-    const fish = river.rollFish(minutes());
+    const fish = rollFish(minutes(), fishLuck(skill(), current.rod));
     const { correct } = await quiz.ask({ fish, brief: true, closeAfter: FISHING.quizCloseMs, onAnswer: (right) => (right ? sounds?.correct() : sounds?.wrong()) });
     if (session !== current) return;
     angler.reel();
@@ -88,7 +92,6 @@ export function createPlayerFishing({ river, purse, angler, quiz, harvest, playe
     },
     start(spot, berth) {
       stop();
-      if (purse.count('rod') < 1) return 'Chưa có cần câu! Ra hàng cá mua nhé.';
       const problem = shortage();
       if (problem) return problem;
       if (!river.hasFish(spot)) return 'Chỗ này hết cá rồi!';

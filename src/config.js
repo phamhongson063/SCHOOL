@@ -50,12 +50,20 @@ export const FISH = {
   carp: { name: 'Cá diếc', icon: '🐟', price: 2, weight: 30, color: 0xa8b0a0 },
   perch: { name: 'Cá rô đồng', icon: '🐟', price: 3, weight: 30, color: 0x7a8a3a },
   shrimp: { name: 'Tôm càng', icon: '🦐', price: 6, weight: 15, color: 0x5a7a9a },
-  catfish: { name: 'Cá trê', icon: '🐟', price: 8, weight: 17, color: 0x4a4038 },
-  snakehead: { name: 'Cá lóc', icon: '🐟', price: 18, weight: 8, color: 0x3a4a3a },
+  catfish: { name: 'Cá trê', icon: '🐟', price: 8, weight: 17, rare: true, color: 0x4a4038 },
+  snakehead: { name: 'Cá lóc', icon: '🐟', price: 18, weight: 8, rare: true, color: 0x3a4a3a },
+};
+
+export const RODS = {
+  rod: { name: 'Cần câu tre', art: 'rodBamboo', price: 40, casts: null, luck: 1, keepBait: 0 },
+  'rod:reel': { name: 'Cần câu máy', art: 'rodReel', price: 80, casts: 200, luck: 2, keepBait: 0.25 },
+  'rod:carbon': { name: 'Cần câu carbon', art: 'rodCarbon', price: 180, casts: 300, luck: 3, keepBait: 0.5 },
 };
 
 export const FISHING = {
-  rod: 40,
+  nightHours: [19 * 60, 5 * 60],
+  nightLuck: 1.8,
+  skillLuck: 1,
   baitPack: 3,
   baitPerPack: 5,
   zones: 5,
@@ -71,6 +79,7 @@ export const FISHING = {
   villagerSellAt: 3,
   villagerBaitBelow: 5,
   villagerBaitPacks: 2,
+  villagerRodCushion: 2,
   castPause: 1.6,
 };
 
@@ -368,7 +377,7 @@ export const TRADE = {
     vendor: { produce: 80, protein: 80 },
     grocer: { produce: 60, protein: 40 },
   },
-  stock: { seed: 30, fertilizer: 20, bait: 60, rod: 3, snack: 20 },
+  stock: { seed: 30, fertilizer: 20, bait: 60, rod: 3, 'rod:reel': 2, 'rod:carbon': 1, snack: 20 },
   restockBelow: 0.5,
   capital: 400,
   cashFloor: 0.25,

@@ -1,5 +1,5 @@
 import { between } from './random.js';
-import { ARENA, BLESSING, TRAINING, CROP_ECONOMY, ENERGY, FIREFLY, FISH, FISHING, HUNTING, MIND, MOVE, CERTIFY, READING, SELF_STUDY, SHOP, SPEAK, WILDLIFE } from './config.js';
+import { ARENA, BLESSING, TRAINING, CROP_ECONOMY, ENERGY, FIREFLY, FISHING, HUNTING, MIND, MOVE, CERTIFY, READING, SELF_STUDY, SHOP, SPEAK, WILDLIFE } from './config.js';
 import { certify } from './certify.js';
 import { absorption } from './absorption.js';
 import { dayOf, minuteOfDay } from './clock.js';
@@ -14,6 +14,7 @@ import { fluency } from './fluency.js';
 import { LAMP_SAVING } from './fireflyRules.js';
 import { affordableJobs, tripMinutes } from './farmTrip.js';
 import { readingFee } from './reading.js';
+import { castGain, rodOf } from './fishRules.js';
 
 const weighted = (entries) => {
   const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
@@ -21,9 +22,7 @@ const weighted = (entries) => {
 };
 
 const HARVEST_VALUE = Object.keys(CROP_ECONOMY).reduce((sum, crop) => sum + averageYield(crop) * CROP_ECONOMY[crop].price, 0) / Object.keys(CROP_ECONOMY).length;
-const FISH_VALUE = weighted(Object.values(FISH).map((fish) => [fish.price, fish.weight]));
 const GAME_VALUE = weighted(Object.values(WILDLIFE).filter((animal) => animal.gentle).map((animal) => [animal.price, animal.count]));
-const BAIT_PER_CAST = FISHING.baitPack / FISHING.baitPerPack;
 export const AVERAGE_CASTS = (FISHING.villagerCasts[0] + FISHING.villagerCasts[1]) / 2;
 const BLESSING_ASK_SECONDS = BLESSING.quizSeconds + (BLESSING.villagerAnswer[0] + BLESSING.villagerAnswer[1]) / 2;
 export const BLESSING_STAY = (BLESSING.villagerStay[0] + BLESSING.villagerStay[1]) / 2 / 60;
@@ -70,7 +69,7 @@ export class MindBehavior {
 
   fishGain(need, casts) {
     const skill = traits.skill(this.id, 'fish');
-    const catchGain = (skill * FISH_VALUE * trade.payRate('fish') - BAIT_PER_CAST) * need - ENERGY.costs.fish * MIND.energyCoin;
+    const catchGain = castGain({ skill, rod: rodOf(this.purse), rate: trade.payRate('fish') }) * need - ENERGY.costs.fish * MIND.energyCoin;
     const joy = (MIND.fishValue * MIND.castSeconds) / 60;
     return casts * (catchGain + joy);
   }

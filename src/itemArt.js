@@ -116,6 +116,45 @@ const ART = {
     <path d="M3 32 q4 2 8 1" fill="none" stroke-width="1.5"/>
     ${eye(10, 29, 2.3)}
   </g>`),
+  rodBamboo: svg(`
+    <path d="M56 6 V33" stroke-width="1.3" fill="none"/>
+    <path d="M56 41 q0 6 -5 5 q-3 -1 -2 -5" stroke-width="1.8" fill="none"/>
+    <path d="M10 56 L56 6" stroke="${OUT}" stroke-width="7" fill="none"/>
+    <path d="M10 56 L56 6" stroke="#d8b468" stroke-width="3.4" fill="none"/>
+    <path d="M8 58 L20 45" stroke="${OUT}" stroke-width="9.5" fill="none"/>
+    <path d="M8 58 L20 45" stroke="#7a5030" stroke-width="5.6" fill="none"/>
+    <path d="M27 34 L31 38 M36 24 L40 28 M45 14 L49 18" stroke="#8a6a2e" stroke-width="2.6" fill="none"/>
+    <circle cx="56" cy="37" r="4.6" fill="#e2442f"/>
+    <path d="M51.6 37 A4.6 4.6 0 0 0 60.4 37 Z" fill="#fff"/>
+  `),
+  rodReel: svg(`
+    <path d="M56 6 V33" stroke-width="1.3" fill="none"/>
+    <path d="M56 41 q0 6 -5 5 q-3 -1 -2 -5" stroke-width="1.8" fill="none"/>
+    <path d="M10 56 L56 6" stroke="${OUT}" stroke-width="7" fill="none"/>
+    <path d="M10 56 L56 6" stroke="#4a96b8" stroke-width="3.4" fill="none"/>
+    <path d="M8 58 L20 45" stroke="${OUT}" stroke-width="9.5" fill="none"/>
+    <path d="M8 58 L20 45" stroke="#5a4030" stroke-width="5.6" fill="none"/>
+    <path d="M27 34 L31 38 M36 24 L40 28 M45 14 L49 18" stroke="#e4e8ea" stroke-width="2.6" fill="none"/>
+    <circle cx="25" cy="48" r="6" fill="#b8bec4"/>
+    <circle cx="25" cy="48" r="2" fill="#f4ead2"/>
+    <path d="M30 51 L35 55" fill="none" stroke-width="2.6"/>
+    <circle cx="56" cy="37" r="4.6" fill="#e2442f"/>
+    <path d="M51.6 37 A4.6 4.6 0 0 0 60.4 37 Z" fill="#fff"/>
+  `),
+  rodCarbon: svg(`
+    <path d="M56 6 V33" stroke-width="1.3" fill="none"/>
+    <path d="M56 41 q0 6 -5 5 q-3 -1 -2 -5" stroke-width="1.8" fill="none"/>
+    <path d="M10 56 L56 6" stroke="${OUT}" stroke-width="7" fill="none"/>
+    <path d="M10 56 L56 6" stroke="#5a5e68" stroke-width="3.4" fill="none"/>
+    <path d="M8 58 L20 45" stroke="${OUT}" stroke-width="9.5" fill="none"/>
+    <path d="M8 58 L20 45" stroke="#2b2d33" stroke-width="5.6" fill="none"/>
+    <path d="M27 34 L31 38 M36 24 L40 28 M45 14 L49 18" stroke="#e2442f" stroke-width="2.6" fill="none"/>
+    <circle cx="25" cy="48" r="6" fill="#c23b2e"/>
+    <circle cx="25" cy="48" r="2" fill="#f4ead2"/>
+    <path d="M30 51 L35 55" fill="none" stroke-width="2.6"/>
+    <circle cx="56" cy="37" r="4.6" fill="#e2442f"/>
+    <path d="M51.6 37 A4.6 4.6 0 0 0 60.4 37 Z" fill="#fff"/>
+  `),
   scroll: svg(`
     <path d="M17 14 H47 V52 H17 Z" fill="#ead7a4"/>
     <path d="M23 23 H41 M23 29 H41 M23 35 H38 M23 41 H40" stroke="#9a7444" stroke-width="2" fill="none"/>

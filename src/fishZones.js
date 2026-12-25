@@ -1,5 +1,4 @@
-import { FISH, FISHING, WORLD } from './config.js';
-import { minuteOfDay } from './clock.js';
+import { FISHING, WORLD } from './config.js';
 import { writeGameItem } from './seal.js';
 import { worldKey } from './saveKeys.js';
 import { BOAT_X, SEGMENT, clearOfCrossing, lowestNorth, nearDock, northBank } from './riverShape.js';
@@ -206,14 +205,6 @@ export function createFishZones(startedAt) {
       spot.fish -= 1;
       save();
       return true;
-    },
-    rollFish(minutes) {
-      const t = minuteOfDay(minutes);
-      const night = t >= 1140 || t < 300;
-      const entries = Object.entries(FISH).map(([id, fish]) => [id, fish.weight * (night && (id === 'catfish' || id === 'snakehead') ? 1.8 : 1)]);
-      let r = Math.random() * entries.reduce((sum, [, w]) => sum + w, 0);
-      for (const [id, w] of entries) if ((r -= w) <= 0) return id;
-      return entries[0][0];
     },
   };
 }

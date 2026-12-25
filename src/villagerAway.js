@@ -2,6 +2,7 @@ import { AWAY, BANK, BLESSING, CERTIFY, FIREWORKS, LOTO, ENERGY, FIREFLY, FISHIN
 import { DAY_MINUTES, dayOf, isOpenAt } from './clock.js';
 import { certify } from './certify.js';
 import { gameId } from './inventory.js';
+import { rodOf } from './fishRules.js';
 import { energyRate, homeActivity } from './stamina.js';
 import { between } from './random.js';
 import { AVERAGE_CASTS, BLESSING_STAY, blessingStayMinutes } from './villagerMind.js';
@@ -410,7 +411,7 @@ export function createAwaySim({ town, contextAt }) {
 
   const canFish = (member, slots) => {
     const purse = member.purse;
-    return purse.count('rod') > 0 && purse.count('bait') > 0 && purse.energy >= ENERGY.costs.fish && hasRoom(slots.anglers, member, FISHING.villagerAnglers) && river.spots.some((spot) => spot.fish > 0);
+    return !!rodOf(purse) && purse.count('bait') > 0 && purse.energy >= ENERGY.costs.fish && hasRoom(slots.anglers, member, FISHING.villagerAnglers) && river.spots.some((spot) => spot.fish > 0);
   };
 
   function fish(member, ctx, slots) {
@@ -420,10 +421,11 @@ export function createAwaySim({ town, contextAt }) {
     let spent = AWAY.walk;
     while (casts > 0) {
       const spot = river.spots.find((item) => item.fish > 0);
-      if (!spot || !member.payCast()) break;
+      const cast = spot && member.payCast();
+      if (!cast) break;
       casts -= 1;
       spent += CAST;
-      member.landFish(spot, ctx.minutes, ctx.day);
+      member.landFish(spot, ctx.minutes, cast.rod);
     }
     return spent;
   }

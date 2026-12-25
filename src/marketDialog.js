@@ -1,6 +1,6 @@
 import { CROPS } from './cropData.js';
 import { ITEMS, seedId, fishId, gameId, snackId } from './inventory.js';
-import { FISH, FISHING, WILDLIFE, SNACKS, growDays } from './config.js';
+import { FISH, FISHING, RODS, WILDLIFE, SNACKS, growDays } from './config.js';
 import { durationText, DAY_MINUTES } from './clock.js';
 import { amount, coins, notEnough } from './format.js';
 import { closable } from './dialog.js';
@@ -152,6 +152,11 @@ export function createMartUI({ market, purse }) {
   });
 }
 
+function rodDetail({ casts, luck, keepBait }) {
+  if (!casts) return 'không gãy';
+  return `${casts} lần câu · cá quý ×${luck} · đỡ ${Math.round(keepBait * 100)}% mồi`;
+}
+
 export function createFishShopUI({ market, purse }) {
   return createStallUI({
     market,
@@ -161,7 +166,7 @@ export function createFishShopUI({ market, purse }) {
     sellItems: () => Object.keys(FISH).map(fishId),
     buyItems: () => [
       ['bait', `mỗi gói ${FISHING.baitPerPack} lần câu`, { unit: 'gói' }],
-      ['rod', 'ra bến sông Hoài câu cá', { many: 1, owned: purse.count('rod') > 0 }],
+      ...Object.keys(RODS).map((rod) => [rod, rodDetail(RODS[rod]), { many: 1, owned: purse.count(rod) > 0 }]),
     ],
   });
 }

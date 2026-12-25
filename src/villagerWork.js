@@ -5,7 +5,8 @@ import { ITEMS, seedId, fishId } from './inventory.js';
 import { FISHING, ENERGY, FIREFLY, HUNTING, CERTIFY } from './config.js';
 import { FIELD_TREES } from './farm.js';
 import { iconTag } from './itemArt.js';
-import { BAGGED, CAUGHT, ESCAPED, FIELD, GOSSIP, MISSED, REST, TEND, pick } from './villagerData.js';
+import { fishLuck, payCast, rodOf, rollFish } from './fishRules.js';
+import { BAGGED, CAUGHT, ESCAPED, FIELD, GOSSIP, MISSED, REST, SNAPPED, TEND, pick } from './villagerData.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
 import { dayOf } from './clock.js';
@@ -163,7 +164,7 @@ export class WorkBehavior {
   canFish() {
     const purse = this.purse;
     const river = this.town.river;
-    return purse.count('rod') > 0 && purse.count('bait') > 0 && purse.energy >= ENERGY.costs.fish && river.hasRoom && river.anglers < FISHING.villagerAnglers;
+    return !!rodOf(purse) && purse.count('bait') > 0 && purse.energy >= ENERGY.costs.fish && river.hasRoom && river.anglers < FISHING.villagerAnglers;
   }
 
   goFish() {
@@ -216,29 +217,33 @@ export class WorkBehavior {
       return;
     }
     if (!this.holdBerth()) return;
-    if (!this.payCast()) {
+    const cast = this.payCast();
+    if (!cast) {
       this.endFishing();
       return;
     }
+    if (cast.broke) this.say(pick(SNAPPED), 1.8);
     session.casts -= 1;
+    session.rod = cast.rod;
     session.done = false;
     session.reelAt = null;
     session.nextCastAt = null;
     this.facing = session.berth.facing;
-    this.effects.angler.cast(session.berth.float);
+    this.effects.angler.cast(session.berth.float, cast.rod);
     session.biteAt = this.now + FISHING.biteSeconds;
     this.state = 'fishing';
   }
 
   payCast() {
-    if (!(this.purse.spendEnergy(ENERGY.costs.fish) && this.purse.take('bait', 1))) return false;
-    traits.train(this.id, 'fish', ENERGY.costs.fish, this.town.context?.day);
-    return true;
+    const cast = payCast(this.purse);
+    if (cast) traits.train(this.id, 'fish', ENERGY.costs.fish, this.town.context?.day);
+    return cast;
   }
 
-  landFish(spot, minutes) {
-    if (!(Math.random() < traits.skill(this.id, 'fish') && this.town.river.take(spot))) return null;
-    const fish = this.town.river.rollFish(minutes);
+  landFish(spot, minutes, rod) {
+    const skill = traits.skill(this.id, 'fish');
+    if (!(Math.random() < skill && this.town.river.take(spot))) return null;
+    const fish = rollFish(minutes, fishLuck(skill, rod));
     this.purse.add(fishId(fish), 1);
     quests.note(this.id, 'fish', dayOf(minutes));
     this.luckyIntellect();
@@ -263,7 +268,7 @@ export class WorkBehavior {
     session.reelAt = null;
     const ctx = this.town.context;
     this.effects.angler.reel();
-    const fish = this.landFish(session.spot, ctx.minutes);
+    const fish = this.landFish(session.spot, ctx.minutes, session.rod);
     if (fish) {
       const float = session.berth.float;
       this.effects.harvest.start({ count: 1, at: { x: float.x, y: 0.05, z: float.z }, height: 0.1, item: fishId(fish) });

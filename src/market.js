@@ -1,11 +1,14 @@
 import { CROPS } from './cropData.js';
 import { ITEMS, seedId } from './inventory.js';
-import { CROP_ECONOMY, SHOP, VILLAGER, FISHING, FISH_SHOP, MART, growDays } from './config.js';
-import { cheapestSeed, holesWanted, priciestSeed, seedGoal, seedRefill, studyReserve } from './holdings.js';
+import { CROP_ECONOMY, ECONOMY, SHOP, VILLAGER, FISHING, FISH_SHOP, MART, RODS, growDays } from './config.js';
+import { cheapestSeed, holesWanted, netFunds, priciestSeed, seedGoal, seedRefill, studyReserve } from './holdings.js';
 import { isOpenAt, hoursText } from './clock.js';
 import { coins } from './format.js';
 import { iconTag } from './itemArt.js';
 import { priceOf, trade } from './trade.js';
+import { betterRods, rodAppeal, rodOf } from './fishRules.js';
+import { pickWeighted } from './lifeRules.js';
+import { traits } from './traits.js';
 
 const SHOP_KINDS = ['produce', 'game'];
 const FISH_KINDS = ['fish'];
@@ -47,7 +50,36 @@ const reserveOf = (villager) => studyReserve(!!villager.seated);
 
 function wantsBait(villager) {
   const purse = villager.purse;
-  return purse.count('rod') > 0 && purse.count('bait') < FISHING.villagerBaitBelow && purse.money - reserveOf(villager) >= FISHING.baitPack * FISHING.villagerBaitPacks && trade.available('bait', FISHING.villagerBaitPacks);
+  return !!rodOf(purse) && purse.count('bait') < FISHING.villagerBaitBelow && purse.money - reserveOf(villager) >= FISHING.baitPack * FISHING.villagerBaitPacks && trade.available('bait', FISHING.villagerBaitPacks);
+}
+
+function rodAffordable(villager, rod) {
+  const savings = villager.town.bank?.savingsOf(villager.id) ?? 0;
+  const funds = netFunds({ money: villager.purse.money, savings, debt: villager.debt() }) - reserveOf(villager);
+  return funds >= RODS[rod].price * FISHING.villagerRodCushion;
+}
+
+const wishedRod = (villager) => (villager.rodWish && rodAffordable(villager, villager.rodWish) ? villager.rodWish : null);
+
+const rodCash = (villager) => {
+  const rod = wishedRod(villager);
+  return rod ? RODS[rod].price + reserveOf(villager) : 0;
+};
+
+function rodReady(villager) {
+  const rod = wishedRod(villager);
+  return !!rod && villager.purse.money >= rodCash(villager) && trade.available(rod);
+}
+
+function rodChoice(villager) {
+  const purse = villager.purse;
+  const current = rodOf(purse);
+  const skill = traits.skill(villager.id, 'fish');
+  const rate = trade.payRate('fish') * (1 - ECONOMY.incomeTax);
+  const offers = betterRods(current)
+    .filter((rod) => rodAffordable(villager, rod) && trade.available(rod))
+    .map((rod) => ({ rod, weight: rodAppeal({ skill, rod, current, rate }) * villager.tasteFor('fish') }));
+  return pickWeighted([{ rod: null, weight: 1 + villager.thrift }, ...offers])?.rod ?? null;
 }
 
 export function createMarket() {
@@ -80,6 +112,7 @@ export function createMarket() {
   }
 
   return {
+    rodCash,
     sell,
     sellAll,
     buy,
@@ -106,7 +139,7 @@ export function createMarket() {
     },
     wantsFish(villager) {
       const purse = villager.purse;
-      return (purse.total('fish') >= FISHING.villagerSellAt && purse.entries('fish').some(([item]) => trade.buying(item))) || wantsBait(villager);
+      return (purse.total('fish') >= FISHING.villagerSellAt && purse.entries('fish').some(([item]) => trade.buying(item))) || wantsBait(villager) || rodReady(villager);
     },
     fishTrade(villager) {
       const purse = villager.purse;
@@ -114,6 +147,12 @@ export function createMarket() {
       const earned = sellAll(purse, FISH_KINDS);
       if (earned) lines.push(`Bán cá được ${coins(earned)}`);
       if (wantsBait(villager) && buy(purse, 'bait', FISHING.villagerBaitPacks)) lines.push(`Mua ${FISHING.villagerBaitPacks} gói 🪱`);
+      villager.rodWish = wishedRod(villager) ?? rodChoice(villager);
+      const rod = villager.rodWish;
+      if (rodReady(villager) && buy(purse, rod, 1)) {
+        villager.rodWish = null;
+        lines.push(`Mua ${iconTag(ITEMS[rod])} ${ITEMS[rod].name.toLowerCase()}`);
+      }
       if (!lines.length) lines.push('Chào chú hàng cá!');
       return lines;
     },

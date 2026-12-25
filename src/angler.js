@@ -8,17 +8,24 @@ const CAST_TIME = 0.7;
 const REEL_TIME = 0.45;
 const ARM_UP = -0.75;
 
+const LOOKS = {
+  rod: { shaft: 0xc8a868, joint: 0xa8884a, grip: 0x5a3a22 },
+  'rod:reel': { shaft: 0x2f6f8f, joint: 0xd8dde0, grip: 0x3a2a20, reel: 0xb8bec4 },
+  'rod:carbon': { shaft: 0x2b2d33, joint: 0xc23b2e, grip: 0x17181b, reel: 0x8f1f1a },
+};
+
 let floatGeometry = null;
 let lineMaterial = null;
 
-function buildRod() {
+function buildRod({ shaft, joint, grip, reel = null }) {
   const b = new Batch();
-  b.limb([0, -0.12, 0], [0, ROD_LENGTH, 0], 0.018, 0xc8a868, { capsule: false, seg: 6, radiusEnd: 0.007 });
+  b.limb([0, -0.12, 0], [0, ROD_LENGTH, 0], 0.018, shaft, { capsule: false, seg: 6, radiusEnd: 0.007 });
   for (let y = 0.35; y < ROD_LENGTH - 0.2; y += 0.45) {
     const r = 0.019 - (y / ROD_LENGTH) * 0.01;
-    b.add(shapes.cylinder(r, r, 0.03, 6), 0xa8884a, { p: [0, y, 0] });
+    b.add(shapes.cylinder(r, r, 0.03, 6), joint, { p: [0, y, 0] });
   }
-  b.add(shapes.cylinder(0.026, 0.026, 0.28, 8), 0x5a3a22, { p: [0, 0.02, 0] });
+  b.add(shapes.cylinder(0.026, 0.026, 0.28, 8), grip, { p: [0, 0.02, 0] });
+  if (reel !== null) b.add(shapes.sphere(0.05, 10, 8), reel, { p: [0, 0.2, 0.05] });
   const mesh = b.mesh(characterMaterial(), { shadow: false });
   const tip = new THREE.Object3D();
   tip.position.set(0, ROD_LENGTH, 0);
@@ -43,8 +50,8 @@ export function createAngler(scene, walker) {
   holder.position.copy(HAND);
   holder.rotation.x = 0.95;
   holder.visible = false;
-  const { mesh: rod, tip } = buildRod();
-  holder.add(rod);
+  const rods = new Map();
+  let held = null;
   walker.group.add(holder);
 
   const float = floatMesh();
@@ -64,6 +71,16 @@ export function createAngler(scene, walker) {
   let clock = 0;
   let shown = true;
 
+  function hold(rod) {
+    if (!rods.has(rod)) {
+      const built = buildRod(LOOKS[rod]);
+      holder.add(built.mesh);
+      rods.set(rod, built);
+    }
+    held = rods.get(rod);
+    for (const built of rods.values()) built.mesh.visible = built === held;
+  }
+
   const showLine = (on) => {
     float.visible = on && shown;
     line.visible = on && shown;
@@ -76,7 +93,8 @@ export function createAngler(scene, walker) {
     get waiting() {
       return state === 'wait';
     },
-    cast(point) {
+    cast(point, rod) {
+      hold(rod);
       state = 'cast';
       timer = 0;
       target.set(point.x, WATER_Y, point.z);
@@ -110,7 +128,7 @@ export function createAngler(scene, walker) {
       timer += dt;
       walker.rightArm.rotation.x = ARM_UP + (state === 'bite' ? Math.sin(clock * 30) * 0.08 : 0);
       walker.group.updateWorldMatrix(true, true);
-      tip.getWorldPosition(tipPos);
+      held.tip.getWorldPosition(tipPos);
       if (state === 'cast') {
         const k = Math.min(1, timer / CAST_TIME);
         float.position.lerpVectors(tipPos, target, k);
