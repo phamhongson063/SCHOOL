@@ -15,7 +15,6 @@ import { fate } from './fate.js';
 import { census } from './census.js';
 import { dayStart } from './dayStart.js';
 import { weekOf } from './quests.js';
-import { fireworksPerDay } from './fireworksSchedule.js';
 import { arenaStarts } from './arenaSchedule.js';
 
 const KEY = worldKey('economy');
@@ -310,7 +309,7 @@ function planFor(day) {
   const plan = draftPlan(day);
   const blessingPool = openBlessingPool(plan.blessingPool);
   openQuests(day, plan.questBudget);
-  state.plans[day] = { arenaPrize: plan.arenaPrize, lanternBudget: plan.lanternBudget, questBudget: plan.questBudget, lotoBudget: plan.lotoBudget, fireworksPrize: plan.fireworksPrize, reserve: plan.reserve, blessingPool };
+  state.plans[day] = { arenaPrize: plan.arenaPrize, lanternBudget: plan.lanternBudget, questBudget: plan.questBudget, lotoBudget: plan.lotoBudget, reserve: plan.reserve, blessingPool };
   for (const key of Object.keys(state.plans)) if (Number(key) < day - 1) delete state.plans[key];
   pruneBook(state.book, day);
 }
@@ -412,7 +411,6 @@ function settleThrough(t) {
   if (!Number.isFinite(state.plans[now]?.blessingPool)) planFor(now);
   if (!Number.isFinite(state.plans[now].lanternBudget)) state.plans[now].lanternBudget = draftPlan(now).lanternBudget;
   if (!Number.isFinite(state.plans[now].lotoBudget)) state.plans[now].lotoBudget = draftPlan(now).lotoBudget;
-  if (!Number.isFinite(state.plans[now].fireworksPrize)) state.plans[now].fireworksPrize = draftPlan(now).fireworksPrize;
   if (state.quest.day !== now) {
     closeQuests(now);
     const budget = draftPlan(now).questBudget;
@@ -684,12 +682,11 @@ export const economy = {
   returnArena(value) {
     if (ctx && value > 0) ctx.ledger.purse(FUND).earn(value);
   },
-  fireworksPrize(at = gameNow()) {
-    const day = dayOf(at);
-    return Math.floor((planOf(day)?.fireworksPrize ?? 0) / Math.max(1, fireworksPerDay(day)));
+  fireworksPrize() {
+    return ctx ? Math.min(FIREWORKS.purse, Math.floor(ctx.ledger.purse(FUND).money)) : 0;
   },
-  sponsorFireworks(at) {
-    return ctx ? takeFund(economy.fireworksPrize(at)) : 0;
+  sponsorFireworks() {
+    return ctx ? takeFund(FIREWORKS.purse) : 0;
   },
   returnFireworks(value) {
     if (ctx && value > 0) ctx.ledger.purse(FUND).earn(value);

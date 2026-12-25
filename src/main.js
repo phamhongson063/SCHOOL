@@ -1065,11 +1065,11 @@ const fireworks = createFireworks({
     economy.fireworksFee(fee, who);
     return true;
   },
-  sponsor: (at) => economy.sponsorFireworks(at),
+  sponsor: () => economy.sponsorFireworks(),
   pay: (id, money) => economy.payFireworks(ledger.purse(id), money),
   refund: (value) => economy.returnFireworks(value),
   award: (id, intellect) => ledger.purse(id).addIntellect(intellect),
-  prize: (at) => economy.fireworksPrize(at),
+  prize: () => economy.fireworksPrize(),
   human: (id) => id === PLAYER,
 });
 town.fireworks = fireworks;

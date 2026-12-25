@@ -10,13 +10,11 @@ export function planDay({ fund, wages, starts }) {
   const lanternBudget = Math.floor(budget * TOWNHALL.lanternShare);
   const questBudget = Math.floor(budget * TOWNHALL.questShare);
   const lotoBudget = Math.floor(budget * TOWNHALL.lotoShare);
-  const fireworksPrize = Math.floor(budget * TOWNHALL.fireworksShare);
   return {
     blessingPool,
     lanternBudget,
     questBudget,
     lotoBudget,
-    fireworksPrize,
     arenaPrize: starts > 0 ? TOWNHALL.arenaPrize : 0,
     reserve,
     budget,

@@ -243,7 +243,7 @@ export const CERTIFY = {
   lostMail: 10,
   relearnViewSeconds: 2 * 60,
   harvestQuiz: 0.25,
-  harvestQuizIcons: { harvest: '🧺', water: '💧' },
+  harvestQuizIcons: { harvest: '🧺', water: '💧', fertilize: '🧪' },
   harvestDrop: 0.5,
   harvestIntellectCap: 25,
   harvestCoin: 1,
@@ -473,7 +473,6 @@ export const TOWNHALL = {
   spend: 0.45,
   blessingShare: 0.3,
   arenaPrize: 500,
-  fireworksShare: 0.02,
   history: 14,
   lanternShare: 0.2,
   questShare: 0.15,
@@ -482,6 +481,7 @@ export const TOWNHALL = {
 
 export const FIREWORKS = {
   fee: 5,
+  purse: 500,
   slots: [
     { start: 22 * 60 + 45, signOpen: 18 * 60 },
   ],

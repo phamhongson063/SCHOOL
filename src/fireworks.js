@@ -156,7 +156,7 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
       show.phase = 'done';
       return;
     }
-    show.pot = sponsor(startOf(show));
+    show.pot = sponsor();
     for (const id of show.entrants) enter(show, id, show.joinedAt[id] ?? 0);
     show.phase = 'live';
   }
@@ -303,7 +303,7 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
     entrants: (now) => [...(showAt(now)?.entrants ?? [])],
     pot(now) {
       const show = showAt(now);
-      return show && show.phase !== 'open' ? show.pot : prize(now);
+      return show && show.phase !== 'open' ? show.pot : prize();
     },
     worth(id, now, need, diligence) {
       const rivals = (showAt(now)?.entrants ?? []).filter((other) => other !== id);
@@ -312,7 +312,7 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
       const full = oddsOf(id, keys, now);
       const left = fireworksLeft(now) / FIREWORKS.minutes;
       const mine = { score: full.score * left, words: full.words * left };
-      return fireworksWorth({ mine, rivals: rivals.map((other) => oddsOf(other, knownKeys(other), now).score), pot: prize(now), need, diligence });
+      return fireworksWorth({ mine, rivals: rivals.map((other) => oddsOf(other, knownKeys(other), now).score), pot: prize(), need, diligence });
     },
     live(now) {
       const show = showAt(now);
