@@ -8,7 +8,7 @@ import { blessingAskScore } from './blessingRules.js';
 import { trainingGain } from './training.js';
 import { averageYield } from './market.js';
 import { trade } from './trade.js';
-import { traits } from './traits.js';
+import { TASTES, traits } from './traits.js';
 import { quests } from './quests.js';
 import { fluency } from './fluency.js';
 import { LAMP_SAVING } from './fireflyRules.js';
@@ -41,8 +41,8 @@ export function blessingStayMinutes(from, close, roll = between(...BLESSING.vill
 }
 
 export class MindBehavior {
-  tasteFor(kind) {
-    return traits.taste(this.id, kind);
+  tasteFor(kind, now = this.town.context?.minutes) {
+    return traits.taste(this.id, kind) * (TASTES.includes(kind) ? traits.fresh(this.id, `act:${kind}`, now) : 1);
   }
 
   moneyNeed(money = this.purse.money) {
@@ -268,7 +268,7 @@ export class MindBehavior {
   follow(option) {
     this.lastPlan = option.kind;
     this.lastPlanAt = this.now;
-    traits.did(this.id, option.kind, this.town.context?.day, option.minutes);
+    traits.did(this.id, option.kind, this.town.context?.day, option.minutes, this.town.context?.minutes);
     option.go();
   }
 }

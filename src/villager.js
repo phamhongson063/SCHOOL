@@ -134,10 +134,6 @@ export class Villager {
     return traits.diligence(this.id);
   }
 
-  get innGoer() {
-    return traits.innGoer(this.id);
-  }
-
   get comfort() {
     return traits.comfort(this.id);
   }

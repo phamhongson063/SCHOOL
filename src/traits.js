@@ -4,13 +4,18 @@ import { worldKey } from './saveKeys.js';
 import { makeRandom, between } from './random.js';
 import { dayOf } from './clock.js';
 import { clamp } from './math.js';
+import { PLAYER } from './inventory.js';
+import { addBored, cleanBored, freshness, sway } from './lifeRules.js';
 
 const KEY = worldKey('traits');
 export const SKILLS = ['farm', 'fish', 'hunt'];
 const BASE_TASTES = ['farm', 'fish', 'hunt', 'study', 'blessing'];
 const LATE_TASTES = ['loto', 'fireworks'];
 export const TASTES = [...BASE_TASTES, ...LATE_TASTES];
-const FACTS = ['study', 'pass', 'fail', 'tired', 'debt'];
+const FACTS = ['study', 'pass', 'fail', 'tired', 'debt', 'tight', 'flush', 'cozy', 'short'];
+const MOODS = Object.keys(TRAITS.drift);
+const MOOD_RANGE = { diligence: TRAITS.diligence };
+const SHARE_RANGE = [0, 1];
 
 const isShare = (value) => Number.isFinite(value) && value >= 0 && value <= 1;
 const isAmount = (value) => Number.isFinite(value) && value >= 0;
@@ -37,10 +42,8 @@ function hashOf(text) {
 
 function freshEntry(id) {
   const rand = makeRandom(hashOf(id));
-  const anchor = between(...TRAITS.anchor, rand);
   return {
-    anchor,
-    diligence: clamp(anchor + between(-TRAITS.startSpread, TRAITS.startSpread, rand), ...TRAITS.diligence),
+    diligence: between(...TRAITS.diligenceStart, rand),
     xp: Object.fromEntries(SKILLS.map((name) => [name, xpOf(between(...TRAITS.skillStart, rand))])),
     skill: {},
     taste: {
@@ -49,7 +52,8 @@ function freshEntry(id) {
     },
     thrift: rand(),
     comfort: rand(),
-    innGoer: rand() < TRAITS.innGoer,
+    caution: between(...TRAITS.cautionStart, rand),
+    bored: {},
     day: null,
     facts: {},
     acts: {},
@@ -66,7 +70,6 @@ function withSkills(entry) {
 function cleanEntry(raw, id) {
   const entry = freshEntry(id);
   if (!raw || typeof raw !== 'object') return withSkills(entry);
-  if (isShare(raw.anchor)) entry.anchor = raw.anchor;
   if (isShare(raw.diligence)) entry.diligence = clamp(raw.diligence, ...TRAITS.diligence);
   for (const name of SKILLS) {
     if (isAmount(raw.xp?.[name])) entry.xp[name] = raw.xp[name];
@@ -75,7 +78,8 @@ function cleanEntry(raw, id) {
   for (const name of TASTES) if (Number.isFinite(raw.taste?.[name])) entry.taste[name] = clamp(raw.taste[name], ...TRAITS.taste);
   if (isShare(raw.thrift)) entry.thrift = raw.thrift;
   if (isShare(raw.comfort)) entry.comfort = raw.comfort;
-  if (typeof raw.innGoer === 'boolean') entry.innGoer = raw.innGoer;
+  if (isShare(raw.caution)) entry.caution = raw.caution;
+  entry.bored = cleanBored(raw.bored);
   entry.day = Number.isInteger(raw.day) ? raw.day : null;
   const facts = raw.facts && typeof raw.facts === 'object' ? raw.facts : {};
   entry.facts = Object.fromEntries(FACTS.filter((fact) => facts[fact] === true).map((fact) => [fact, true]));
@@ -104,14 +108,16 @@ function entryOf(id) {
   return entries[id];
 }
 
-function diligenceTarget(entry) {
-  const { facts } = entry;
-  let target = entry.anchor + (facts.study ? TRAITS.studyPull : -TRAITS.idlePull);
-  if (facts.pass) target += TRAITS.passPull;
-  if (facts.fail) target -= TRAITS.failPull;
-  if (facts.tired) target -= TRAITS.tiredPull;
-  if (facts.debt) target -= TRAITS.debtPull;
-  return clamp(target, ...TRAITS.diligence);
+const pullOf = (pulls, facts) => Object.entries(pulls).reduce((sum, [fact, pull]) => sum + (fact === 'base' || facts[fact] ? pull : 0), 0);
+
+const whimOf = (id, name) => (id === PLAYER ? 0 : between(-TRAITS.whim[name], TRAITS.whim[name]));
+
+function driftMoods(entry, id) {
+  const facts = { ...entry.facts, idle: !entry.facts.study };
+  for (const name of MOODS) {
+    const { up, down } = TRAITS.drift[name];
+    entry[name] = sway(entry[name], pullOf(up, facts), pullOf(down, facts), MOOD_RANGE[name] ?? SHARE_RANGE, whimOf(id, name));
+  }
 }
 
 function practiceDay(entry, name) {
@@ -121,18 +127,16 @@ function practiceDay(entry, name) {
 
 function settleTaste(entry, id) {
   const total = TASTES.reduce((sum, name) => sum + (entry.acts[name] ?? 0), 0);
-  if (!(total > 0)) return;
-  const base = freshEntry(id).taste;
+  const fair = 1 / TASTES.length;
   for (const name of TASTES) {
-    const share = (entry.acts[name] ?? 0) / total;
-    const target = base[name] + TRAITS.habitPull * (share - 1 / TASTES.length);
-    entry.taste[name] = clamp(entry.taste[name] + (target - entry.taste[name]) * TRAITS.habitRate, ...TRAITS.taste);
+    const share = total > 0 ? (entry.acts[name] ?? 0) / total : fair;
+    const target = 1 + TRAITS.habitPull * (share - fair);
+    entry.taste[name] = clamp(entry.taste[name] + (target - entry.taste[name]) * TRAITS.habitRate + whimOf(id, 'taste'), ...TRAITS.taste);
   }
 }
 
 function driftDay(entry, id) {
-  const { rate } = TRAITS;
-  entry.diligence = clamp(entry.diligence + (diligenceTarget(entry) - entry.diligence) * rate, ...TRAITS.diligence);
+  driftMoods(entry, id);
   for (const name of SKILLS) practiceDay(entry, name);
   withSkills(entry);
   settleTaste(entry, id);
@@ -163,13 +167,22 @@ export const traits = {
     entry.facts[fact] = true;
     store.save();
   },
-  did(id, kind, day, minutes) {
+  did(id, kind, day, minutes, now = null) {
     if (!TASTES.includes(kind) || !Number.isInteger(day) || !(minutes > 0)) return;
     const entry = entryOf(id);
     roll(entry, day, id);
     if (entry.day !== day) return;
     entry.acts[kind] = (entry.acts[kind] ?? 0) + minutes;
+    if (Number.isFinite(now)) addBored(entry.bored, `act:${kind}`, minutes, now);
     store.save();
+  },
+  tire(id, key, now) {
+    if (!Number.isFinite(now)) return;
+    addBored(entryOf(id).bored, key, 1, now);
+    store.save();
+  },
+  fresh(id, key, now) {
+    return Number.isFinite(now) ? freshness(entryOf(id).bored, key, now) : 1;
   },
   train(id, kind, effort, day) {
     if (!SKILLS.includes(kind) || !(effort > 0) || !Number.isInteger(day)) return;
@@ -215,8 +228,8 @@ export const traits = {
   comfort(id) {
     return entryOf(id).comfort;
   },
-  innGoer(id) {
-    return entryOf(id).innGoer;
+  caution(id) {
+    return entryOf(id).caution;
   },
   lastActs(id) {
     return { ...entryOf(id).last };
@@ -227,6 +240,6 @@ export const traits = {
   },
   snapshot(id) {
     const entry = entryOf(id);
-    return { anchor: entry.anchor, diligence: entry.diligence, skill: { ...entry.skill }, taste: { ...entry.taste }, thrift: entry.thrift, comfort: entry.comfort };
+    return { diligence: entry.diligence, skill: { ...entry.skill }, taste: { ...entry.taste }, thrift: entry.thrift, comfort: entry.comfort, caution: entry.caution };
   },
 };

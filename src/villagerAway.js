@@ -256,7 +256,7 @@ export function createAwaySim({ town, contextAt }) {
     const before = memo.stay;
     const paid = paidRoomOf(member, ctx);
     if (memo.stay && member.purse.full) memo.stay = null;
-    if (!memo.stay && member.wantsInn(paid)) memo.stay = paid ?? rentRoom(member, member.pickLodge(false), ctx.minutes);
+    if (!memo.stay && member.wantsInn(town.lodgeSpot(paid))) memo.stay = paid ?? rentRoom(member, member.takeLodge(), ctx.minutes);
     if (memo.stay !== before) {
       lodgeIn(member, memo.stay ?? paid);
       keepInn(member, memo.stay ? { room: memo.stay, night: null } : null);
@@ -266,10 +266,14 @@ export function createAwaySim({ town, contextAt }) {
     return true;
   }
 
+  function eatStored(member, ctx) {
+    if (member.purse.energy < member.hungerLine(ctx)) member.purse.eatEnergy();
+    if (member.purse.energy < member.hungerLine(ctx) && !member.canEat(ctx)) member.snack();
+  }
+
   function eat(member, ctx) {
-    const line = member.hungerLine(ctx);
-    if (member.purse.energy < line) member.purse.eatEnergy();
-    if (member.purse.energy >= line) return;
+    eatStored(member, ctx);
+    if (member.purse.energy >= member.hungerLine(ctx)) return;
     if (!(member.wantsFood(ctx) && member.feast(FOODS, NPC.cook).length)) member.snack();
   }
 
@@ -676,7 +680,7 @@ export function createAwaySim({ town, contextAt }) {
     for (const option of options) {
       if (!(option.rate > 0) || member.eventBusy(now, option.minutes)) continue;
       const pull = option.questless ? 1 : quests.pull(member.id, option.kind, ctx.day, option.quest);
-      option.score = option.rate * member.tasteFor(option.kind) * pull * between(...MIND.noise);
+      option.score = option.rate * member.tasteFor(option.kind, clock) * pull * between(...MIND.noise);
       if (option.score > floor && (!best || option.score > best.score)) best = option;
     }
     return best;
@@ -694,7 +698,7 @@ export function createAwaySim({ town, contextAt }) {
       const option = choose(member, ctx, slots, clock, end);
       if (!option) break;
       const spent = option.run();
-      traits.did(member.id, option.kind, ctx.day, spent);
+      traits.did(member.id, option.kind, ctx.day, spent, clock);
       occupy(memo, clock, clock + spent, option.as);
       clock += spent;
     }
@@ -749,8 +753,9 @@ export function createAwaySim({ town, contextAt }) {
     if (memo.busyUntil < end) {
       if (ctx.night && member.needsSleep(ctx)) return sleep(member, ctx, end);
       if (!ctx.night) {
-        errands(member, ctx, end);
+        eatStored(member, ctx);
         if (lodged(member, ctx, end)) return;
+        errands(member, ctx, end);
       } else member.tendQuests(ctx);
       if (member.purse.energy < ENERGY.workMin) return member.purse.tickEnergy(end, energyRate('rest', ctx.night));
     }

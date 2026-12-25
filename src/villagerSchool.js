@@ -8,6 +8,7 @@ import { economy } from './economy.js';
 import { absorption } from './absorption.js';
 import { fluency } from './fluency.js';
 import { traits } from './traits.js';
+import { intellectGoal } from './lifeRules.js';
 import { quests } from './quests.js';
 import { studyTime } from './studyTime.js';
 import { NPC, classTeacherOf } from './npcIds.js';
@@ -551,9 +552,18 @@ export class SchoolBehavior {
   }
 
   examShortfall() {
-    const short = CERTIFY.examIntellect - this.purse.intellect;
-    if (short <= 0) return 0;
-    return STUDY_DECKS.some((deck) => this.examReady(deck)) ? short : 0;
+    const goal = intellectGoal(STUDY_DECKS.map((deck) => this.examCloseness(deck)), traits.caution(this.id));
+    return Math.max(0, goal - this.purse.intellect);
+  }
+
+  examCloseness(deck) {
+    if (this.examReady(deck)) return 1;
+    if (deck === RELEARN.id) return certify.relearnInternalReady(this.id) ? 1 : 0;
+    return certify.batchProgress(this.id, deck);
+  }
+
+  missesExam() {
+    return this.purse.intellect < CERTIFY.examIntellect && STUDY_DECKS.some((deck) => this.examReady(deck));
   }
 
   goTraining() {

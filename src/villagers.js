@@ -139,6 +139,7 @@ export class Town {
           absorption.note(member.id, 'debt', day);
           if (villager) traits.note(member.id, 'debt', day);
         }
+        if (villager) member.noteFortune(day);
       }
       if (!member.answerPool()) continue;
       economy.reward(member.purse, QUIZ.reward);

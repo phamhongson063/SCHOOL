@@ -468,6 +468,11 @@ export const certify = {
     if (examClosed(state)) return [];
     return learnKeys(state).filter((key) => (state.counts[key] ?? 0) < CERTIFY.remember);
   },
+  batchProgress(actor, deck) {
+    const state = deckState(actor, deck);
+    if (!state.batch.length || examClosed(state)) return 0;
+    return 1 - this.learnLeft(actor, deck).length / state.batch.length;
+  },
   remember(actor, deck, key) {
     const state = deckState(actor, deck);
     state.counts[key] = (state.counts[key] ?? 0) + 1;

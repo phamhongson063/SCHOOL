@@ -381,8 +381,7 @@ export const TRADE = {
 export const QUIZ = { seconds: 5 * 60, reward: 1, closeMs: 500, intellectCap: 5 };
 
 export const TRAITS = {
-  anchor: [0.5, 0.7],
-  startSpread: 0.15,
+  diligenceStart: [0.4, 0.8],
   diligence: [0.3, 0.97],
   skill: [0.3, 0.9],
   skillStart: [0.45, 0.55],
@@ -392,17 +391,30 @@ export const TRAITS = {
   taste: [0.75, 1.25],
   habitPull: 0.25,
   habitRate: 0.15,
-  innGoer: 0.35,
-  rate: 0.1,
+  cautionStart: [0, 0.5],
   catchUp: 30,
-  studyPull: 0.2,
-  idlePull: 0.1,
-  passPull: 0.1,
-  failPull: 0.15,
-  tiredPull: 0.1,
-  debtPull: 0.05,
+  drift: {
+    diligence: { up: { base: 0.02, study: 0.06, pass: 0.03 }, down: { base: 0.02, idle: 0.04, fail: 0.04, tired: 0.03, debt: 0.015 } },
+    thrift: { up: { base: 0.03, debt: 0.12, tight: 0.06 }, down: { base: 0.03, flush: 0.1 } },
+    comfort: { up: { base: 0.02, flush: 0.05, cozy: 0.06 }, down: { base: 0.04, debt: 0.1 } },
+    caution: { up: { short: 0.3 }, down: { base: 0.06 } },
+  },
+  whim: { diligence: 0.02, thrift: 0.05, comfort: 0.05, caution: 0, taste: 0.08 },
   practiceGap: 2,
 };
+
+export const BORED = {
+  act: { full: 120, halfLife: 6 * 60, cut: 0.3 },
+  food: { full: 1, halfLife: 36 * 60, cut: 0.75 },
+  lodge: { full: 1, halfLife: 24 * 60, cut: 0.5 },
+  tier: { full: 1, halfLife: 48 * 60, cut: 0.5 },
+};
+
+export const APPETITE = { least: 12, share: [0.05, 0.15] };
+
+export const HUNGER = { lodge: 0.5, paid: 0.5, easyNights: 6, reach: 40, dusk: 2, duskHours: 1.5, cozyFrom: 0.7 };
+
+export const INTELLECT_GOAL = { from: 0.5, early: 0.6, extra: 2 };
 
 export const FLUENCY = { gain: 0.3, slip: 0.2, keep: 0.97, floor: 0.45 };
 
@@ -615,7 +627,7 @@ export const TRAINING = {
   ],
   minAnswers: 20,
   dailyTries: 5,
-  shortValue: 10,
+  shortValue: 15,
 };
 
 export const RANKING = {

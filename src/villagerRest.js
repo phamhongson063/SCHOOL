@@ -1,5 +1,5 @@
 import { between } from './random.js';
-import { VILLAGER, ENERGY, EATERY, FOODS, VENDOR, MART, SNACKS, BLESSING, MIND } from './config.js';
+import { VILLAGER, ENERGY, EATERY, FOODS, VENDOR, MART, SNACKS, BLESSING, MIND, HUNGER, LODGE_ROOMS, ROUTINE } from './config.js';
 import { certify } from './certify.js';
 import { ITEMS, snackId } from './inventory.js';
 import { book, heldTonight, holdAfterLeaving, isFree, keepsRoom, leaveRoom, lodgeNightOf, release, roomTier } from './lodging.js';
@@ -14,6 +14,9 @@ import { createLampBurner } from './fireflyRules.js';
 import { lanternNeed } from './lanterns.js';
 import { NPC } from './npcIds.js';
 import { trade } from './trade.js';
+import { netFunds } from './holdings.js';
+import { traits } from './traits.js';
+import { dishWeight, lodgeOdds, mealBudget, pickWeighted } from './lifeRules.js';
 
 const VENDOR_TRIES = 2;
 const [MART_SNACK, MART_SNACK_INFO] = Object.entries(SNACKS).sort((a, b) => a[1].price - b[1].price)[0];
@@ -256,7 +259,11 @@ export class RestBehavior {
   frugal() {
     if (this.debt() > 0) return true;
     const flow = economy.dailyFlow(this.id);
-    return !!flow && flow.spent > flow.earn && this.purse.money < MIND.comfortMoney;
+    return !!flow && flow.spent > flow.earn && this.wealth() < MIND.comfortMoney;
+  }
+
+  wealth() {
+    return netFunds({ money: this.purse.money, savings: this.town.bank?.deposited(this.id) ?? 0, debt: this.debt() });
   }
 
   wantsFood(ctx) {
@@ -264,38 +271,88 @@ export class RestBehavior {
     return Object.values(FOODS).some((food) => food.price <= this.purse.money && trade.ready(NPC.cook, food));
   }
 
+  noteFortune(day) {
+    if (this.wellOff()) traits.note(this.id, 'flush', day);
+    else if (this.frugal()) traits.note(this.id, 'tight', day);
+    if (this.missesExam()) traits.note(this.id, 'short', day);
+  }
+
+  wellOff() {
+    return this.wealth() >= MIND.comfortMoney;
+  }
+
   wantsInn(held = this.heldSpot()) {
-    if (!this.innGoer || this.purse.energy >= ENERGY.low) return false;
-    return !!held || (!this.frugal() && !!this.pickLodge(false));
+    if (this.purse.energy >= ENERGY.low) {
+      this.hungerPick = null;
+      return false;
+    }
+    const meal = this.canEat(this.town.context);
+    const pick = this.hungerPick;
+    if (!pick || !(pick.lodge ? held || this.canRent(pick.spot) : meal)) this.hungerPick = this.pickRecovery(held, meal);
+    return this.hungerPick.lodge;
+  }
+
+  canRent(spot) {
+    return !!spot && !this.frugal() && isFree(spot.id, this) && this.purse.money >= roomTier(spot.id).price;
+  }
+
+  pickRecovery(held, meal) {
+    const spot = held ?? this.pickLodge(false);
+    if (!spot) return { lodge: false, spot: null };
+    const ctx = this.town.context;
+    const odds = lodgeOdds({
+      meal,
+      mealGap: this.mealGap(),
+      lodgeGap: this.gapTo(spot.stand),
+      price: roomTier(spot.id).price,
+      paid: !!held,
+      wealth: this.wealth(),
+      comfort: this.comfort,
+      fresh: traits.fresh(this.id, 'lodge', ctx.minutes),
+      hoursToNight: (ROUTINE.home - ctx.minute) / 60,
+    });
+    return { lodge: Math.random() < odds, spot };
+  }
+
+  gapTo(point) {
+    return Math.hypot(point.x - this.position.x, point.z - this.position.z);
+  }
+
+  mealGap() {
+    if (this.wantsVendor()) return this.vendorGap();
+    return Math.min(...this.town.eateries.map((eatery) => this.gapTo(eatery.at)));
+  }
+
+  takeLodge() {
+    const spot = this.hungerPick?.spot;
+    this.hungerPick = null;
+    return this.canRent(spot) ? spot : this.pickLodge(false);
   }
 
   pickLodge(allowGround = true) {
     const money = this.purse.money;
+    const wealth = this.wealth();
+    const now = this.town.context.minutes;
     const options = [];
     const spots = this.frugal() ? [] : this.town.lodgeSpots;
     for (const spot of spots) {
       const lodge = roomTier(spot.id);
-      if (lodge.price * VILLAGER.lodgeNights > money || !isFree(spot.id, this)) continue;
+      if (lodge.price > money || lodge.price * VILLAGER.lodgeNights > wealth || !isFree(spot.id, this)) continue;
       const taste = 1 - Math.abs(this.comfort - lodge.comfort);
-      const budget = Math.min(3, money / lodge.price);
-      const near = 1 / (1 + Math.hypot(spot.stand.x - this.position.x, spot.stand.z - this.position.z) / 40);
-      options.push({ spot, weight: taste * taste * budget * near });
+      const budget = Math.min(3, wealth / lodge.price);
+      const near = 1 / (1 + this.gapTo(spot.stand) / HUNGER.reach);
+      const fresh = traits.fresh(this.id, `tier:${LODGE_ROOMS[spot.id].tier}`, now);
+      options.push({ spot, weight: taste * taste * budget * near * fresh });
     }
     if (allowGround) options.push({ spot: null, weight: options.length ? this.thrift * 0.5 : 1 });
-    const total = options.reduce((sum, option) => sum + option.weight, 0);
-    if (total <= 0) return null;
-    let roll = Math.random() * total;
-    for (const option of options) {
-      roll -= option.weight;
-      if (roll <= 0) return option.spot;
-    }
-    return options[options.length - 1].spot;
+    return pickWeighted(options)?.spot ?? null;
   }
 
   goInn() {
     const held = this.heldSpot();
+    const spot = held ?? this.takeLodge();
+    this.hungerPick = null;
     if (held) return this.goLodge(held, true);
-    const spot = this.pickLodge(false);
     if (!spot) return this.wait(between(1, 2));
     this.goLodge(spot);
   }
@@ -364,9 +421,13 @@ export class RestBehavior {
   }
 
   payRoom(room) {
-    const rent = roomTier(room).price;
-    if (!this.purse.spend(rent)) return false;
-    economy.collect(rent, this.id, 'lodge');
+    const { price, comfort } = roomTier(room);
+    if (!this.purse.spend(price)) return false;
+    economy.collect(price, this.id, 'lodge');
+    const { minutes, day } = this.town.context;
+    traits.tire(this.id, 'lodge', minutes);
+    traits.tire(this.id, `tier:${LODGE_ROOMS[room].tier}`, minutes);
+    if (comfort >= HUNGER.cozyFrom) traits.note(this.id, 'cozy', day);
     return true;
   }
 
@@ -490,13 +551,21 @@ export class RestBehavior {
     const eaten = [];
     const frugal = this.frugal();
     const full = ENERGY.max * (frugal ? VILLAGER.frugalFull : 0.8);
-    const order = frugal ? (a, b) => a.price / a.energy - b.price / b.energy : (a, b) => b.energy - a.energy;
+    const budget = mealBudget({ wealth: this.wealth(), thrift: this.thrift, frugal });
+    const now = this.town.context.minutes;
     const take = (food) => (seller === this.id ? trade.cookFor(seller, food) : trade.serve(seller, food, purse));
-    for (const food of Object.values(foods).sort(order)) {
-      while (purse.energy < full && purse.energy + food.energy <= ENERGY.max + 5 && take(food)) {
-        purse.addEnergy(food.energy);
-        eaten.push(food.icon);
+    let menu = Object.entries(foods).map(([id, food]) => ({ key: `food:${id}`, food }));
+    while (purse.energy < full) {
+      menu = menu.filter(({ food }) => purse.energy + food.energy <= ENERGY.max + 5);
+      const dish = pickWeighted(menu.map(({ key, food }) => ({ key, food, weight: dishWeight(food, budget, traits.fresh(this.id, key, now)) })));
+      if (!dish) break;
+      if (!take(dish.food)) {
+        menu = menu.filter(({ key }) => key !== dish.key);
+        continue;
       }
+      purse.addEnergy(dish.food.energy);
+      traits.tire(this.id, dish.key, now);
+      eaten.push(dish.food.icon);
     }
     return eaten;
   }
@@ -512,7 +581,7 @@ export class RestBehavior {
 
   vendorOut() {
     const vendor = this.town.vendor;
-    return !vendor || vendor.state === 'away' || vendor.task === 'home';
+    return !this.town.started || !vendor || vendor.state === 'away' || vendor.task === 'home';
   }
 
   snack() {

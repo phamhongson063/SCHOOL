@@ -11,6 +11,7 @@ import { quests } from './quests.js';
 import { dayOf } from './clock.js';
 import { economy } from './economy.js';
 import { netFunds } from './holdings.js';
+import { strollOdds } from './lifeRules.js';
 import { seedCash } from './market.js';
 
 const SIGN_SECONDS = 2.4;
@@ -318,7 +319,7 @@ export class WorkBehavior {
         return;
       }
     }
-    const townie = this.tasteFor('farm') < 1;
+    const townie = Math.random() < strollOdds(this.tasteFor('farm'));
     if (r < 0.75 || townie) {
       const point = townie ? this.town.strollPoint() : this.town.fieldEdgePoint();
       this.travel(point, {
