@@ -1,6 +1,6 @@
 import { ARENA } from './config.js';
 import { amount } from './format.js';
-import { capacityOf, nextAt, nextStart, roundName, standingsOf } from './arena.js';
+import { capacityOf, lastRound, nextAt, nextStart, roundName, standingsOf } from './arena.js';
 import { onStage } from './arenaReplay.js';
 import { closable } from './dialog.js';
 import { clockText } from './clock.js';
@@ -18,6 +18,7 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 export const END_REASONS = {
   ko: 'Hạ gục',
   turns: `Hết ${ARENA.turns} lượt, so máu`,
+  time: 'Hết giờ, so máu',
   empty: 'Không còn từ chung để ra đề',
   forfeit: 'Vắng mặt',
   bye: 'Không có đối thủ',
@@ -32,7 +33,7 @@ export function waitText(event, now) {
   const next = nextAt(event);
   if (next === null) return null;
   if (event.round < 0) return `Khai mạc sau ${countdown(next - now)}`;
-  return event.round === event.rounds.length - 1 ? `Trao thưởng sau ${countdown(next - now)}` : `${roundName(event, event.round + 1)} sau ${countdown(next - now)}`;
+  return lastRound(event) ? `Trao thưởng sau ${countdown(next - now)}` : `${roundName(event, event.round + 1)} sau ${countdown(next - now)}`;
 }
 
 export function bracketKey(event, now) {
@@ -145,7 +146,7 @@ export function drawBracket(ctx, { width, height }, event, { nameOf, now, palett
   const pairW = width - margin - pairX;
   const headH = 40 * s;
   const rowH = Math.min(58 * s, (bottom - top - headH) / Math.max(1, rows.length));
-  const textSize = Math.min(24 * s, rowH * 0.5);
+  const textSize = Math.min(24 * s, rowH * 0.6);
   const cols = { rank: margin + 34 * s, name: margin + 70 * s, wins: margin + tableW * 0.62, losses: margin + tableW * 0.76, damage: margin + tableW * 0.91 };
   ctx.font = `bold ${20 * s}px ${font}`;
   ctx.fillStyle = palette.dim;

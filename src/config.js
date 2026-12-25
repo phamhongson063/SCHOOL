@@ -455,8 +455,9 @@ export const ABSORB = {
 };
 
 export const ARENA = {
-  deck: 'n2',
-  size: 8,
+  decks: ['n2', 'kanjiN2', 'kanjiN3'],
+  size: 12,
+  matches: 8,
   stages: 8,
   schedule: [
     { weekdays: [1, 2, 3, 4, 5], hours: [5, 9, 13, 15, 21] },
@@ -464,14 +465,16 @@ export const ARENA = {
   ],
   lead: 30,
   opening: 0.25,
-  breather: 15,
+  breather: 10,
   rush: 2,
   pause: 1.5,
   endPause: 4,
+  live: { opening: 3.2, reveal: 1.3, strike: 1.9, closing: 2.2 },
+  matchSeconds: 210,
   grace: 2,
   fee: 2,
   draftCut: 0.3,
-  hp: 140,
+  hp: 130,
   hit: 18,
   speed: 0.4,
   seconds: 15,
@@ -482,11 +485,11 @@ export const ARENA = {
   combo: { step: 0.15, max: 3 },
   rage: { below: 0.3, boost: 1.5 },
   guard: 0.5,
-  reward: { base: 1, perWin: 1, champion: 1 },
+  reward: { base: 1, perWin: 1, champion: 2 },
   intellectPerWin: 1,
   intellectCap: 20,
   champions: 30,
-  npc: { reserve: 10, eager: 0.15, rethink: 5, quicken: 0.15 },
+  npc: { reserve: 10, eager: 0.15, rethink: 5, quicken: 0.2 },
   prep: { before: 120, minCards: 5 },
 };
 
@@ -496,7 +499,7 @@ export const TOWNHALL = {
   reserveDays: 5,
   spend: 0.45,
   blessingShare: 0.3,
-  arenaPrize: 500,
+  arenaPrize: 800,
   history: 14,
   lanternShare: 0.2,
   questShare: 0.15,

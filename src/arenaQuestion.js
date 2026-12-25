@@ -30,16 +30,18 @@ function hashOf(text) {
 
 export const seeded = (seed) => makeRandom(hashOf(seed));
 
+const lookalikes = (card) => card.writeChoices ?? card.kanjiChoices ?? [];
+
 function kanjiQuestion(card, rand) {
   const answer = plainText(card.word);
   const near = KANJI_WORDS.filter((word) => word !== answer && word.length === answer.length);
-  const wrong = [...new Set([...(card.kanjiChoices ?? []).map(plainText), ...shuffle([...near], rand)])].filter((word) => word !== answer).slice(0, LETTERS.length - 1);
+  const wrong = [...new Set([...lookalikes(card).map(plainText), ...shuffle([...near], rand)])].filter((word) => word !== answer).slice(0, LETTERS.length - 1);
   return { word: card.reading, hint: card.meaning, kind: 'kanji', answer, options: shuffle([answer, ...wrong], rand) };
 }
 
 export function buildQuestion(key, tier, rand = Math.random) {
   const card = unitOf(key);
-  if (tier === 'hard' && card.reading && card.kanjiChoices?.length) return kanjiQuestion(card, rand);
+  if (tier === 'hard' && card.reading && lookalikes(card).length) return kanjiQuestion(card, rand);
   const reading = !!card.reading && (card.distractors?.length ?? 0) >= LETTERS.length - 1 && rand() < 0.5;
   const answer = reading ? card.reading : card.meaning;
   const word = shownWord(card);

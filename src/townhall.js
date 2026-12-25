@@ -21,6 +21,8 @@ export function planDay({ fund, wages, starts }) {
   };
 }
 
+export const arenaGrant = ({ fund, reserve, prize }) => Math.max(0, Math.min(prize, Math.floor(fund - reserve)));
+
 export function bookDay(book, day) {
   book[day] ??= { in: {}, out: {} };
   return book[day];

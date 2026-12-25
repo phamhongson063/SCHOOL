@@ -15,6 +15,7 @@ import { LAMP_SAVING } from './fireflyRules.js';
 import { affordableJobs, tripMinutes } from './farmTrip.js';
 import { readingFee } from './reading.js';
 import { castGain, rodOf } from './fishRules.js';
+import { pickWeighted } from './lifeRules.js';
 
 const weighted = (entries) => {
   const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
@@ -110,8 +111,8 @@ export class MindBehavior {
     if (!event || event.phase !== 'open' || !event.entrants.includes(this.id)) return null;
     const left = event.at - ctx.minutes;
     if (left > ARENA.prep.before || left < (CERTIFY.sitSeconds / 60) * 1.5) return null;
-    if (certify.certifiedCount(this.id, event.deck) < ARENA.prep.minCards || this.purse.money < certify.studyFee(event.deck, 'review')) return null;
-    return event.deck;
+    const ready = ARENA.decks.filter((deck) => certify.certifiedCount(this.id, deck) >= ARENA.prep.minCards && this.purse.money >= certify.studyFee(deck, 'review'));
+    return pickWeighted(ready.map((deck) => ({ deck, weight: 1 - fluency.deckAverage(this.id, deck, ctx.day) })))?.deck ?? null;
   }
 
   prepGain(need, sit, deck, day) {

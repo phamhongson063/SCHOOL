@@ -8,11 +8,12 @@ import { wait } from './wait.js';
 import { LETTERS } from './format.js';
 
 const COUNTDOWN = ['3', '2', '1', 'Đấu!'];
-const BEAT_MS = 800;
-const REVEAL_MS = 1300;
-const STRIKE_MS = 1900;
-const END_MS = 2200;
+const BEAT_MS = (ARENA.live.opening * 1000) / COUNTDOWN.length;
+const REVEAL_MS = ARENA.live.reveal * 1000;
+const STRIKE_MS = ARENA.live.strike * 1000;
+const END_MS = ARENA.live.closing * 1000;
 const CHOICE_MS = 20000;
+const CALL_CHECK_MS = 200;
 const SHOT = { back: 9, rise: 2.4, aim: -1.55 };
 
 function cardView(root) {
@@ -101,17 +102,22 @@ export function createArenaDuel({ arena, nameOf, portraitOf, now, sounds = null,
 
   function choose(labels) {
     return new Promise((resolve) => {
-      const timer = setTimeout(() => resolve(0), CHOICE_MS);
+      const finish = (index) => {
+        clearTimeout(timer);
+        clearInterval(calls);
+        resolve(index);
+      };
+      const timer = setTimeout(() => finish(0), CHOICE_MS);
+      const calls = setInterval(() => {
+        if (arena.liveMatch(PLAYER)) finish(0);
+      }, CALL_CHECK_MS);
       options.replaceChildren(
         ...labels.map((text, i) => {
           const button = document.createElement('button');
           button.type = 'button';
           button.className = i === 0 ? 'duel-option picked' : 'duel-option';
           button.textContent = text;
-          button.addEventListener('click', () => {
-            clearTimeout(timer);
-            resolve(i);
-          });
+          button.addEventListener('click', () => finish(arena.liveMatch(PLAYER) ? 0 : i));
           return button;
         }),
       );

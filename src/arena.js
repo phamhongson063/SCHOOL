@@ -4,19 +4,23 @@ import { absorption } from './absorption.js';
 import { fluency } from './fluency.js';
 import { traits } from './traits.js';
 import { economy } from './economy.js';
-import { DECKS } from './studyDecks.js';
+import { plainText, unitOf } from './studyDecks.js';
 import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
 import { worldKey } from './saveKeys.js';
 import { DAY_MINUTES, dayOf } from './clock.js';
 import { shuffle } from './random.js';
 import { arenaStarts } from './arenaSchedule.js';
+import { pairRound, roundCount } from './arenaPairing.js';
 
 const KEY = worldKey('arena');
 const DATA_VERSION = 2;
 const PHASES = ['open', 'running', 'done'];
 export const SIDES = ['a', 'b'];
-const LIVE_MINUTES = (ARENA.turns * (ARENA.read + ARENA.seconds + ARENA.pause)) / 60 + ARENA.grace;
+const MATCH_MINUTES = ARENA.matchSeconds / 60;
+const LIVE_MINUTES = MATCH_MINUTES + ARENA.grace;
+const LIVE_PACE = { opening: ARENA.live.opening, pause: ARENA.live.reveal + ARENA.live.strike, closing: ARENA.live.closing };
+const REPLAY_PACE = { opening: 0, pause: ARENA.pause, closing: ARENA.endPause };
 
 const other = (side) => (side === 'a' ? 'b' : 'a');
 
@@ -28,19 +32,17 @@ function npcAnswer(id, key, limit, at) {
 }
 const isHuman = (id) => id === PLAYER;
 const sideOf = (match, id) => (match.a === id ? 'a' : match.b === id ? 'b' : null);
-const signature = (event) => `${event.phase}:${event.round}:${event.rounds[event.round]?.filter((match) => match.winner).length ?? 0}`;
+const signature = (event) => `${event.phase}:${event.round}:${event.rounds[event.round]?.filter((match) => match.winner).length ?? 0}:${event.rounds.length}`;
 
 export const capacityOf = (event) => event.size ?? ARENA.size;
 
 export function arenaMinutes(size) {
-  const turn = (ARENA.read + ARENA.seconds + ARENA.pause) / 60;
-  const seats = size + (size % 2);
-  return ARENA.opening + Math.max(0, seats - 1) * (Math.ceil(seats / 2 / ARENA.stages) * ARENA.turns * turn + ARENA.breather / 60);
+  return ARENA.opening + roundCount(size) * (Math.ceil(size / 2 / ARENA.stages) * MATCH_MINUTES + ARENA.breather / 60);
 }
 
 export const arenaWindow = (event) => ({ from: event.at, to: event.at + arenaMinutes(capacityOf(event)) });
 
-const blankEvent = (at) => ({ at, size: ARENA.size, phase: 'open', deck: ARENA.deck, entrants: [], drafted: [], away: [], pot: 0, rounds: [], round: -1, places: [] });
+const blankEvent = (at) => ({ at, size: ARENA.size, phase: 'open', entrants: [], drafted: [], away: [], pot: 0, rounds: [], round: -1, places: [] });
 
 function slotOf(now) {
   const day = dayOf(now);
@@ -66,7 +68,11 @@ export function nextStart(now) {
   return best;
 }
 
-export const roundName = (event, index) => `Vòng ${index + 1}/${event.rounds.length}`;
+const roundsOf = (event) => event.total ?? (event.rounds.length || roundCount(capacityOf(event)));
+
+export const lastRound = (event) => event.round >= roundsOf(event) - 1;
+
+export const roundName = (event, index) => `Vòng ${index + 1}/${roundsOf(event)}`;
 
 const isIdList = (list) => Array.isArray(list) && list.every((id) => typeof id === 'string');
 
@@ -76,7 +82,6 @@ function validEvent(raw) {
     typeof raw === 'object' &&
     Number.isFinite(raw.at) &&
     PHASES.includes(raw.phase) &&
-    DECKS[raw.deck] &&
     isIdList(raw.entrants) &&
     (raw.away === undefined || isIdList(raw.away)) &&
     Number.isFinite(raw.pot) &&
@@ -115,7 +120,9 @@ function load() {
   return { event: null, champions: [], damage: {}, settledAt: null, purged: false };
 }
 
-export const turnSeconds = (turn) => ARENA.read + Math.max(turn.a.seconds, turn.b.seconds) + ARENA.pause + (turn.final ? ARENA.endPause : 0);
+const playSeconds = (turn) => ARENA.read + Math.max(turn.a.seconds, turn.b.seconds);
+
+export const turnSeconds = (turn) => playSeconds(turn) + ARENA.pause + (turn.final ? ARENA.endPause : 0);
 
 export const matchMinutes = (match) => match.turns.reduce((sum, turn) => sum + turnSeconds(turn), 0) / 60;
 
@@ -173,18 +180,45 @@ export function tierOf(match) {
 
 export const limitOf = (tier) => (tier === 'hard' ? ARENA.hardSeconds : ARENA.seconds);
 
-function pickKey(match, deck, tier = 'normal') {
-  const mine = new Set(certify.certified(match.a, deck));
-  const theirs = new Set(certify.certified(match.b, deck));
-  const pool = [...new Set([...mine, ...theirs])];
-  if (!pool.length) return null;
-  const asked = new Set(match.asked);
-  const source = match.asked.length % 2 === 0 ? mine : theirs;
-  const own = source.size ? [...source] : pool;
-  const weak = (key) => certify.familiarity(match.a, key) === 'weak' || certify.familiarity(match.b, key) === 'weak';
-  const preferred = tier === 'easy' ? pool.filter((key) => mine.has(key) && theirs.has(key)) : tier === 'hard' ? own.filter(weak) : own;
-  for (const list of [preferred.filter((key) => !asked.has(key)), own.filter((key) => !asked.has(key)), pool.filter((key) => !asked.has(key)), pool]) {
-    if (list.length) return list[Math.floor(Math.random() * list.length)];
+function outOfTime(match) {
+  const { opening, pause, closing } = match.live ? LIVE_PACE : REPLAY_PACE;
+  const played = match.turns.reduce((sum, turn) => sum + playSeconds(turn) + pause, opening);
+  return played + ARENA.read + limitOf(tierOf(match)) + pause + closing > ARENA.matchSeconds;
+}
+
+const arenaCards = (id) => ARENA.decks.reduce((sum, deck) => sum + certify.certifiedCount(id, deck), 0);
+
+const words = new Map();
+
+function wordOf(key) {
+  if (!words.has(key)) words.set(key, plainText(unitOf(key)?.word ?? key));
+  return words.get(key);
+}
+
+const oneOf = (list) => list[Math.floor(Math.random() * list.length)];
+
+function handOf(match, deck) {
+  const a = certify.certified(match.a, deck);
+  const b = certify.certified(match.b, deck);
+  return { a, b, pool: [...new Set([...a, ...b])] };
+}
+
+function pickKey(match, tier = 'normal') {
+  const hands = ARENA.decks.map((deck) => handOf(match, deck));
+  const asked = new Set(match.asked.map(wordOf));
+  const side = SIDES[match.asked.length % 2];
+  const source = hands.some((hand) => hand[side].length) ? side : 'pool';
+  const own = (hand) => hand[source];
+  const shared = (hand) => {
+    const theirs = new Set(hand.b);
+    return hand.a.filter((key) => theirs.has(key));
+  };
+  const weak = (hand) => own(hand).filter((key) => certify.familiarity(match.a, key) === 'weak' || certify.familiarity(match.b, key) === 'weak');
+  const preferred = { easy: shared, hard: weak }[tier] ?? own;
+  const fresh = (list) => list.filter((key) => !asked.has(wordOf(key)));
+  for (const level of [(hand) => fresh(preferred(hand)), (hand) => fresh(own(hand)), (hand) => fresh(hand.pool), (hand) => hand.pool]) {
+    const lists = hands.map(level).filter((list) => list.length);
+    if (lists.length) return oneOf(oneOf(lists));
   }
   return null;
 }
@@ -250,13 +284,14 @@ function resolveTurn(match, key, answers, tier = 'normal') {
   turn.hp = { ...match.hp };
   if (match.hp.a <= 0 || match.hp.b <= 0) endMatch(match, turn, 'ko');
   else if (match.turns.length >= ARENA.turns) endMatch(match, turn, 'turns');
+  else if (outOfTime(match)) endMatch(match, turn, 'time');
   return turn;
 }
 
-function simulate(match, deck, at) {
+function simulate(match, at) {
   while (!match.winner) {
     const tier = tierOf(match);
-    const key = pickKey(match, deck, tier);
+    const key = pickKey(match, tier);
     if (!key) {
       decide(match, 'empty');
       break;
@@ -266,17 +301,16 @@ function simulate(match, deck, at) {
   }
 }
 
+function drawRound(event) {
+  event.rounds.push(pairRound(event).map(([a, b]) => newMatch(a, b)));
+}
+
 function draw(event) {
-  const seats = shuffle([...event.entrants]);
-  event.entrants = [...seats];
-  if (seats.length % 2) seats.push(null);
-  const count = seats.length;
-  event.rounds = Array.from({ length: Math.max(0, count - 1) }, (_, r) => {
-    const pairs = Array.from({ length: count / 2 }, (_, i) => (r % 2 && i === 0 ? newMatch(seats[count - 1 - i], seats[i]) : newMatch(seats[i], seats[count - 1 - i])));
-    seats.splice(1, 0, seats.pop());
-    return pairs;
-  });
+  event.entrants = shuffle([...event.entrants]);
+  event.total = roundCount(event.entrants.length);
+  event.rounds = [];
   event.round = -1;
+  if (event.total) drawRound(event);
 }
 
 function dealt(match, side) {
@@ -284,7 +318,7 @@ function dealt(match, side) {
 }
 
 export function standingsOf(event, counted = (match) => !!match.winner) {
-  const rows = new Map(event.entrants.map((id, order) => [id, { id, order, wins: 0, losses: 0, damage: 0, fought: false }]));
+  const rows = new Map(event.entrants.map((id, order) => [id, { id, order, wins: 0, losses: 0, damage: 0, fought: false, rivals: [] }]));
   for (const round of event.rounds) {
     for (const match of round) {
       if (!match.a || !match.b || !counted(match)) continue;
@@ -292,16 +326,18 @@ export function standingsOf(event, counted = (match) => !!match.winner) {
         const row = rows.get(match[side]);
         if (!row) continue;
         row.damage += dealt(match, side);
+        row.rivals.push(match[other(side)]);
         if (match.winner === match[side]) row.wins += 1;
         else row.losses += 1;
         if (match.forfeit !== match[side]) row.fought = true;
       }
     }
   }
-  return [...rows.values()].sort((a, b) => b.wins - a.wins || b.damage - a.damage || a.order - b.order).map((row, i) => ({ ...row, rank: i + 1 }));
+  const schedule = new Map([...rows.values()].map(({ id, rivals }) => [id, rivals.reduce((sum, rival) => sum + (rows.get(rival)?.wins ?? 0), 0)]));
+  return [...rows.values()].sort((a, b) => b.wins - a.wins || schedule.get(b.id) - schedule.get(a.id) || b.damage - a.damage || a.order - b.order).map((row, i) => ({ ...row, rank: i + 1 }));
 }
 
-function startMatch(match, at, present, deck) {
+function startMatch(match, at, present) {
   match.startAt = at;
   if (!match.a || !match.b) {
     match.winner = match.a ?? match.b;
@@ -315,7 +351,7 @@ function startMatch(match, at, present, deck) {
     else forfeit(match, human, at);
     return;
   }
-  simulate(match, deck, at);
+  simulate(match, at);
   match.endAt = replayEnd(match);
 }
 
@@ -331,7 +367,7 @@ function rush(event, at) {
 function startRound(event, at, present) {
   event.round += 1;
   event.rounds[event.round].forEach((match, i) => {
-    if (i < ARENA.stages || !match.a || !match.b) startMatch(match, at, present, event.deck);
+    if (i < ARENA.stages || !match.a || !match.b) startMatch(match, at, present);
   });
 }
 
@@ -342,7 +378,7 @@ function startWaiting(event, now, present) {
     const before = round[i - ARENA.stages];
     if (!before.winner) return;
     const at = freeAt(before);
-    if (now >= at) startMatch(match, Number.isFinite(now) ? Math.max(at, now) : at, present, event.deck);
+    if (now >= at) startMatch(match, Number.isFinite(now) ? Math.max(at, now) : at, present);
   });
 }
 
@@ -438,9 +474,10 @@ export function createArena({ ledger, roster = () => [] }) {
         rush(event, at);
       }
       startWaiting(event, now, present);
+      if (event.rounds.length < roundsOf(event) && round.every((match) => match.winner)) drawRound(event);
       const next = nextAt(event);
       if (next === null || now < next) return;
-      if (event.round === event.rounds.length - 1) {
+      if (lastRound(event)) {
         event.doneAt = next;
         finish(event);
       } else startRound(event, Number.isFinite(now) ? Math.max(next, now) : next, present);
@@ -460,15 +497,15 @@ export function createArena({ ledger, roster = () => [] }) {
   }
 
   function outlook(event, id) {
-    const strength = new Map(roster().map((who) => [who, certify.certifiedCount(who, event.deck) + 1]));
-    const power = (who) => strength.get(who) ?? certify.certifiedCount(who, event.deck) + 1;
+    const strength = new Map(roster().map((who) => [who, arenaCards(who) + 1]));
+    const power = (who) => strength.get(who) ?? arenaCards(who) + 1;
     const rivals = event.entrants.filter((who) => who !== id);
     const taken = new Set([id, ...rivals]);
     const hopefuls = draftOrder(roster().filter((who) => !taken.has(who) && !isHuman(who)));
     const field = [...rivals, ...hopefuls].slice(0, capacityOf(event) - 1);
     const total = field.reduce((sum, who) => sum + power(who), 0);
     const odds = field.length ? power(id) / (power(id) + total / field.length) : 1;
-    return { share: power(id) / (total + power(id)), wins: odds * field.length };
+    return { share: power(id) / (total + power(id)), wins: odds * roundCount(field.length + 1) };
   }
 
   function blocked(id) {
@@ -509,11 +546,12 @@ export function createArena({ ledger, roster = () => [] }) {
     },
     winsLeft(id, at, now) {
       const event = state.event?.at === at ? state.event : null;
-      if (!event) return at > now ? ARENA.size - 1 : 0;
+      if (!event) return at > now ? roundCount(ARENA.size) : 0;
       const joined = event.entrants.includes(id);
-      if (event.phase === 'open') return joined || (at > now && event.entrants.length < capacityOf(event)) ? capacityOf(event) - 1 : 0;
+      if (event.phase === 'open') return joined || (at > now && event.entrants.length < capacityOf(event)) ? roundCount(capacityOf(event)) : 0;
       if (event.phase === 'done' || !joined) return 0;
-      return event.rounds.flat().filter((match) => match.a && match.b && sideOf(match, id) && (!match.winner || match.winner === id)).length;
+      const undrawn = roundsOf(event) - event.rounds.length;
+      return undrawn + event.rounds.flat().filter((match) => match.a && match.b && sideOf(match, id) && (!match.winner || match.winner === id)).length;
     },
     totalDamage(id) {
       return state.damage[id] ?? 0;
@@ -593,7 +631,7 @@ export function createArena({ ledger, roster = () => [] }) {
       const rival = other(side);
       if (!match.pending) {
         const tier = tierOf(match);
-        match.pending = pickKey(match, state.event.deck, tier);
+        match.pending = pickKey(match, tier);
         if (!match.pending) {
           decide(match, 'empty');
           match.endAt = now;

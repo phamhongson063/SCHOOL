@@ -4,7 +4,7 @@ import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
 import { holdWrites } from './seal.js';
 import { worldKey } from './saveKeys.js';
-import { foldArenaSurplus, planDay, pruneBook, record, sumBook } from './townhall.js';
+import { arenaGrant, foldArenaSurplus, planDay, pruneBook, record, sumBook } from './townhall.js';
 import { blessingReward, parseSession, sessionShare } from './blessingRules.js';
 import { NPC, classTeacherOf } from './npcIds.js';
 import { DECKS, DECK_IDS, READINGS, READING_IDS, RELEARN } from './studyDecks.js';
@@ -674,7 +674,8 @@ export const economy = {
     return true;
   },
   arenaPrize(at = gameNow()) {
-    return planOf(dayOf(at))?.arenaPrize ?? 0;
+    const plan = planOf(dayOf(at));
+    return ctx && plan ? arenaGrant({ fund: ctx.ledger.purse(FUND).money, reserve: plan.reserve ?? 0, prize: plan.arenaPrize ?? 0 }) : 0;
   },
   sponsorArena(at) {
     return ctx ? takeFund(economy.arenaPrize(at)) : 0;
