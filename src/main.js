@@ -42,6 +42,8 @@ import { createBubble, updateBubbles, setBubbleOcclusion } from './bubble.js';
 import { createHudMotion } from './hudMotion.js';
 import { ITEMS, Ledger, PLAYER } from './inventory.js';
 import { createBag } from './bag.js';
+import { ticketsOf } from './tickets.js';
+import { ticketText } from './ticketText.js';
 import { createMailbox, RECORD_DAYS } from './mailbox.js';
 import { createAtms, createAtmUI } from './atm.js';
 import { LOW_POWER } from './quality.js';
@@ -374,7 +376,12 @@ trade.start({ ledger });
 const purse = ledger.purse(PLAYER);
 if (purse.sleeping && purse.lodging) book(purse.lodging, PLAYER);
 else if (purse.heldRoom) book(purse.heldRoom.room, PLAYER);
-createBag(purse);
+createBag(purse, { tickets: playerTickets });
+function playerTickets() {
+  if (!hasEntered()) return [];
+  const now = gameNow();
+  return ticketsOf(PLAYER, now, { arena, lanterns, loto, fireworks, held: purse.heldRoom }).map((ticket) => ticketText(ticket, now));
+}
 const mailbox = createMailbox({
   onTravel: travelTo,
   onClaim({ money = 0, intellect = 0 }) {

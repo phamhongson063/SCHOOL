@@ -1199,6 +1199,15 @@ body.dex-open #toolbar {
   font: 700 14px/1.3 var(--font-ui);
 }
 
+.bag-ticket-line {
+  display: block;
+  margin-top: 2px;
+  color: var(--cream);
+  font-weight: 600;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .bag-eat {
   margin-left: 10px;
   padding: 3px 14px;
