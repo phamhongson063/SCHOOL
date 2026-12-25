@@ -2,6 +2,7 @@ import { LANTERN, ROUTINE } from './config.js';
 import { DAY_MINUTES, dayOf } from './clock.js';
 import { lotoEnd, lotoStart } from './lotoRules.js';
 import { fireworksWindow } from './fireworksSchedule.js';
+import { huntEnd, huntStart } from './boarRules.js';
 import { heldTonight } from './lodging.js';
 import { isNight } from './stamina.js';
 
@@ -23,6 +24,12 @@ function fireworksTicket(id, now, fireworks) {
   return { kind: 'fireworks', from: window.start, to: window.end };
 }
 
+function boarTicket(id, now, boarHunt) {
+  const day = dayOf(now);
+  if (!boarHunt.joined(id, now) || boarHunt.over(now) || now >= huntEnd(day)) return null;
+  return { kind: 'boar', from: huntStart(day), to: huntEnd(day) };
+}
+
 function arenaTicket(id, arena) {
   const { event } = arena;
   if (!event || event.phase === 'done' || !event.entrants.includes(id)) return null;
@@ -34,8 +41,8 @@ function roomTicket(held, now) {
   return { kind: 'room', room: held.room, from: null, to: (held.night + 1) * DAY_MINUTES + ROUTINE.wake };
 }
 
-export function ticketsOf(id, now, { arena, lanterns, loto, fireworks, held = null }) {
-  return [arenaTicket(id, arena), lanternTicket(id, now, lanterns), lotoTicket(id, now, loto), fireworksTicket(id, now, fireworks), roomTicket(held, now)]
+export function ticketsOf(id, now, { arena, lanterns, loto, fireworks, boarHunt, held = null }) {
+  return [arenaTicket(id, arena), lanternTicket(id, now, lanterns), lotoTicket(id, now, loto), fireworksTicket(id, now, fireworks), boarTicket(id, now, boarHunt), roomTicket(held, now)]
     .filter(Boolean)
     .sort((a, b) => (a.from ?? a.to) - (b.from ?? b.to));
 }

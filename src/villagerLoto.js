@@ -45,11 +45,11 @@ export class LotoBehavior {
   }
 
   eventSeatWanted(ctx = this.town.context) {
-    return this.lotoSeatWanted(ctx) || this.fireworksSeatWanted(ctx);
+    return this.lotoSeatWanted(ctx) || this.fireworksSeatWanted(ctx) || this.boarSeatWanted(ctx);
   }
 
   eventBusy(ctx, minutes) {
-    return this.lotoBusy(ctx, minutes) || this.fireworksBusy(ctx, minutes);
+    return this.lotoBusy(ctx, minutes) || this.fireworksBusy(ctx, minutes) || this.boarBusy(ctx, minutes);
   }
 
   goLotoSeat() {

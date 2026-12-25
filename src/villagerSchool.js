@@ -211,7 +211,7 @@ export class SchoolBehavior {
   }
 
   wantsInternal(deck) {
-    if (this.town.arena?.clash(this.id, this.town.context.minutes, INTERNAL_SPAN) || this.fireworksBusy(this.town.context, INTERNAL_SPAN)) return false;
+    if (this.town.arena?.clash(this.id, this.town.context.minutes, INTERNAL_SPAN) || this.fireworksBusy(this.town.context, INTERNAL_SPAN) || this.boarBusy(this.town.context, INTERNAL_SPAN)) return false;
     return !this.learnLeftOf(deck).length && this.canTakeInternal(deck) && !!this.town.queues[`teacher:${deck}`];
   }
 
@@ -540,14 +540,14 @@ export class SchoolBehavior {
 
   examDeckWanted(ctx) {
     if (!this.seated || ctx.night || !examOpen(ctx.minutes)) return null;
-    if (this.town.arena?.clash(this.id, ctx.minutes, EXAM_SPAN) || this.fireworksBusy(ctx, EXAM_SPAN)) return null;
+    if (this.town.arena?.clash(this.id, ctx.minutes, EXAM_SPAN) || this.fireworksBusy(ctx, EXAM_SPAN) || this.boarBusy(ctx, EXAM_SPAN)) return null;
     if (this.purse.intellect < CERTIFY.examIntellect) return null;
     return STUDY_DECKS.find((deck) => this.examReady(deck) && this.affordsExam(deck)) ?? null;
   }
 
   trainingWanted(ctx) {
     if (!this.seated || ctx.night || !examOpen(ctx.minutes)) return false;
-    if (this.town.arena?.clash(this.id, ctx.minutes, TRAINING_SPAN) || this.fireworksBusy(ctx, TRAINING_SPAN)) return false;
+    if (this.town.arena?.clash(this.id, ctx.minutes, TRAINING_SPAN) || this.fireworksBusy(ctx, TRAINING_SPAN) || this.boarBusy(ctx, TRAINING_SPAN)) return false;
     return this.purse.money >= TRAINING.fee && trainingTriesLeft(this.id) > 0 && certify.poolSize(this.id) > 0;
   }
 

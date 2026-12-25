@@ -15,6 +15,7 @@ import { PLAYER } from './inventory.js';
 import { economy } from './economy.js';
 import { absorption } from './absorption.js';
 import { traits } from './traits.js';
+import { inBoarField } from './boarRules.js';
 import { heldTonight, leaveRoom, lodgeNightOf } from './lodging.js';
 import { centroid, homeExit, pickEatery } from './placeRules.js';
 
@@ -500,6 +501,10 @@ export class Town {
       member.stayFireworks();
       return true;
     }
+    if ((member.boarSeatWanted(ctx) || member.boarWaitWanted(ctx)) && inBoarField(member.position.x, member.position.z)) {
+      member.stayBoar();
+      return true;
+    }
     member.wait(between(0.2, 1.5));
     return true;
   }
@@ -593,6 +598,10 @@ export class Town {
       }
       if (member.fireworksSeatWanted(ctx) || member.fireworksWaitWanted(ctx)) {
         member.seatFireworks();
+        continue;
+      }
+      if (member.boarSeatWanted(ctx) || member.boarWaitWanted(ctx)) {
+        member.seatBoar();
         continue;
       }
       if (this.resumeInn(member, jobs.inns.get(member.id), ctx)) continue;
@@ -689,6 +698,22 @@ export class Town {
     this.separate(player, dt);
     this.restGlow.update(t);
     this.updateLamps(t, ctx);
+  }
+
+  boarCrew() {
+    return this.members.filter((member) => member.inBoarCrew).map((member) => ({ id: member.id, at: member.position }));
+  }
+
+  boarEvent(event) {
+    const memberOf = (id) => this.members.find((member) => member.id === id && member.state === 'boar');
+    if (event.type === 'windup') memberOf(event.target)?.boarSay('target', 0.6);
+    else if (event.type === 'hit') memberOf(event.id)?.tossBoar(event.dx, event.dz);
+    else if (event.type === 'smash') {
+      memberOf(event.target)?.boarSay(event.right ? 'lure' : 'wrong', 0.9);
+      if (event.right) for (const id of event.backers) if (id !== event.target) memberOf(id)?.boarSay('right', 0.35);
+    } else if (event.type === 'finish') {
+      for (const member of this.members) if (member.state === 'boar') member.boarSay(event.won ? 'won' : 'lost', 0.7);
+    }
   }
 
   catchFireflies(ctx) {

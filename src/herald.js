@@ -1,4 +1,4 @@
-import { ARENA, FIREWORKS, HERALD, LANTERN, LOTO } from './config.js';
+import { ARENA, BOAR, FIREWORKS, HERALD, LANTERN, LOTO } from './config.js';
 import { DAY_MINUTES, dayOf } from './clock.js';
 import { blessingSlots } from './economy.js';
 import { slotStarts } from './fireworksSchedule.js';
@@ -10,6 +10,7 @@ const EVENTS = [
   { kind: 'lantern', starts: () => [LANTERN.start], lead: LANTERN.heraldLead },
   { kind: 'loto', starts: () => [LOTO.start], lead: LOTO.heraldLead },
   { kind: 'fireworks', starts: (day) => slotStarts(day), lead: FIREWORKS.heraldLead },
+  { kind: 'boar', starts: () => [BOAR.start], lead: BOAR.heraldLead },
 ];
 
 function nextAt(now, starts) {

@@ -1,4 +1,4 @@
-import { ARENA, AWAY, BLESSING, CERTIFY, ECONOMY, FIREWORKS, ENERGY_PRICE, QUEST, QUIZ, STIPEND, VILLAGER } from './config.js';
+import { ARENA, AWAY, BLESSING, BOAR, CERTIFY, ECONOMY, FIREWORKS, ENERGY_PRICE, QUEST, QUIZ, STIPEND, VILLAGER } from './config.js';
 import { atGameTime, dayOf, gameMinutesOf, gameNow, DAY_MINUTES } from './clock.js';
 import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
@@ -476,6 +476,9 @@ export const economy = {
   get catching() {
     return catching;
   },
+  get behind() {
+    return !!ctx && state.seen !== null && ctx.now() - state.seen > ONLINE_GAP;
+  },
   async start({ ledger, bank, estate, staff, people, villagers: roster = null, now, paused = () => false, away, totals = {}, progress = null }) {
     ctx = { ledger, bank, estate, staff, people, villagers: roster, now, paused, away, totals };
     if (!state.seeded) {
@@ -703,6 +706,23 @@ export const economy = {
     if (!ctx) return;
     trackEarn(purse.id, amount);
     record(state.book, today(), 'out', 'fireworks', amount);
+    store.save();
+  },
+  boarPrize() {
+    return ctx ? Math.min(BOAR.purse, Math.floor(ctx.ledger.purse(FUND).money)) : 0;
+  },
+  sponsorBoar(value) {
+    return ctx ? takeFund(value) : 0;
+  },
+  returnBoar(value) {
+    if (ctx && value > 0) ctx.ledger.purse(FUND).earn(value);
+  },
+  payBoar(purse, amount) {
+    if (!(amount > 0)) return;
+    purse.earn(amount);
+    if (!ctx) return;
+    trackEarn(purse.id, amount);
+    record(state.book, today(), 'out', 'boar', amount);
     store.save();
   },
   get treasury() {

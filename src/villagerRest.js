@@ -156,7 +156,7 @@ export class RestBehavior {
   stirAtNight(ctx) {
     if (!ctx.night || this.now < (this.stirAt ?? 0) || !this.sleepingAtNight()) return;
     this.stirAt = this.now + between(...VILLAGER.nightStir);
-    if (this.state === 'inn' && !this.purse.full && !this.lotoSeatWanted(ctx)) return;
+    if (this.state === 'inn' && !this.purse.full && !this.lotoSeatWanted(ctx) && !this.boarSeatWanted(ctx)) return;
     if (this.wantsSleep(ctx)) return;
     if (this.state === 'away') this.wakeAt = this.now + between(0.5, 3);
     else if (this.state === 'inn') this.leaveInn(true);
@@ -458,8 +458,8 @@ export class RestBehavior {
   }
 
   wantsSleep(ctx) {
-    if (!ctx.night) return false;
-    return this.needsSleep(ctx) || (!this.lotoSeatWanted(ctx) && !this.plan(ctx) && !this.fireworksWaitWanted(ctx));
+    if (!ctx.night || this.boarSeatWanted(ctx)) return false;
+    return this.needsSleep(ctx) || (!this.lotoSeatWanted(ctx) && !this.plan(ctx) && !this.fireworksWaitWanted(ctx) && !this.boarWaitWanted(ctx));
   }
 
   heldSpot() {

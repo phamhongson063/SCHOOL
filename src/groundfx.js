@@ -94,6 +94,19 @@ export class Dust {
     this.points.visible = true;
   }
 
+  burst(x, y, z, count, { power = 1, size = 1 } = {}) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      this.puff(x, y, z, Math.sin(angle), Math.cos(angle), true);
+      const p = this.puffs[(this.cursor + this.max - 1) % this.max];
+      p.vx *= power * 4;
+      p.vz *= power * 4;
+      p.vy *= power * 2;
+      p.size *= size;
+    }
+    this.points.visible = true;
+  }
+
   update(now) {
     const dt = this.last === null ? 0 : Math.min(0.1, Math.max(0, now - this.last));
     this.last = now;

@@ -20,6 +20,7 @@ import { book, heldTonight, keepsRoom, leaveRoom, lodgeNightOf } from './lodging
 import { applySpeech, planSpeech } from './speaking.js';
 import { lotoEnd, lotoGatherAt, lotoMinutes, lotoSignOpen } from './lotoRules.js';
 import { fireworksSignOpen, fireworksStayMinutes, fireworksWindow } from './fireworksSchedule.js';
+import { huntEnd, huntGatherAt, huntStayMinutes } from './boarRules.js';
 import { payTraining, trainingAnswers, trainingIntellect } from './training.js';
 import { browseSeconds } from './drillRules.js';
 import { advancePatrol, patrolEnergyRate } from './patrol.js';
@@ -196,7 +197,7 @@ export function createAwaySim({ town, contextAt }) {
 
   function memoOf(member) {
     if (!memos.has(member.id)) {
-      const memo = { night: null, room: null, stay: null, paidRoom: null, studyAt: -Infinity, busyUntil: -Infinity, fireworks: -Infinity, busy: [], lantern: savedLanternJob(member) };
+      const memo = { night: null, room: null, stay: null, paidRoom: null, studyAt: -Infinity, busyUntil: -Infinity, fireworks: -Infinity, boar: -Infinity, busy: [], lantern: savedLanternJob(member) };
       if (memo.lantern) {
         occupy(memo, -Infinity, memo.lantern.at, 'walk');
         town.lanterns?.claim(member.id, memo.lantern.id);
@@ -640,6 +641,26 @@ export function createAwaySim({ town, contextAt }) {
     return true;
   }
 
+  function boarPlan(member, clock, need) {
+    const worth = member.boarWorth(contextAt(clock), need);
+    return worth > 0 ? { worth, minutes: AWAY.walk + huntStayMinutes(clock) } : null;
+  }
+
+  function joinBoar(member, clock) {
+    town.boarHunt.register(member.id, clock);
+    return AWAY.walk;
+  }
+
+  function boarAt(member, clock, end) {
+    if (!member.boarSeatWanted(contextAt(clock))) return false;
+    const memo = memoOf(member);
+    const until = huntEnd(dayOf(clock));
+    occupy(memo, clock, until, 'walk');
+    memo.boar = until;
+    town.boarHunt.attend(member.id, clock, Math.min(until, end));
+    return true;
+  }
+
   function choose(member, ctx, slots, clock, end) {
     const need = member.moneyNeed();
     const options = [];
@@ -649,6 +670,8 @@ export function createAwaySim({ town, contextAt }) {
     if (loto) options.push({ kind: 'loto', as: 'idle', minutes: loto.minutes, rate: (loto.worth * need) / loto.minutes, run: () => playLoto(member, clock) });
     const fireworks = fireworksPlan(member, clock, need);
     if (fireworks) options.push({ kind: 'fireworks', as: 'idle', minutes: fireworks.minutes, rate: fireworks.worth / fireworks.minutes, run: () => playFireworks(member, clock) });
+    const boar = boarPlan(member, clock, need);
+    if (boar) options.push({ kind: 'boar', as: 'walk', minutes: boar.minutes, rate: boar.worth / boar.minutes, run: () => joinBoar(member, clock) });
     const lantern = lanternPlan(member, clock);
     if (lantern) options.push({ kind: 'lantern', as: 'walk', rate: lanternWorth(member.id, lantern.lantern.key, need, member.diligence, town.lanterns.energyAt(clock), town.lanterns.intellectLeft(member.id)) / (lantern.ready + lantern.solve), run: () => solveLantern(member, clock, end, lantern) });
     const trip = member.farmTrip(need);
@@ -693,12 +716,17 @@ export function createAwaySim({ town, contextAt }) {
     const end = ctx.minutes + minutes;
     let clock = Math.max(ctx.minutes, memo.busyUntil);
     while (clock < end && member.purse.energy >= ENERGY.workMin) {
-      if (examAt(member, clock) || lotoAt(member, clock) || fireworksAt(member, clock, end)) {
+      if (examAt(member, clock) || lotoAt(member, clock) || fireworksAt(member, clock, end) || boarAt(member, clock, end)) {
         clock = memo.busyUntil;
         continue;
       }
       const option = choose(member, ctx, slots, clock, end);
-      if (!option) break;
+      if (!option) {
+        const gather = huntGatherAt(dayOf(clock));
+        if (!(gather > clock && gather < end && member.boarWaitWanted(contextAt(clock)))) break;
+        clock = gather;
+        continue;
+      }
       const spent = option.run();
       traits.did(member.id, option.kind, ctx.day, spent, clock);
       occupy(memo, clock, clock + spent, option.as);
@@ -744,6 +772,7 @@ export function createAwaySim({ town, contextAt }) {
     const memo = memoOf(member);
     memo.busy = memo.busy.filter((part) => part.to > ctx.minutes);
     if (memo.fireworks > ctx.minutes) town.fireworks?.attend(member.id, ctx.minutes, Math.min(memo.fireworks, end));
+    if (memo.boar > ctx.minutes) town.boarHunt?.attend(member.id, ctx.minutes, Math.min(memo.boar, end));
     if (!ctx.night && !memo.stay) lodgeIn(member, paidRoomOf(member, ctx));
     const hold = town.arena?.holdOf(member.id, ctx.minutes, end);
     if (hold) {
@@ -753,7 +782,7 @@ export function createAwaySim({ town, contextAt }) {
     finishLantern(member, end);
     member.settleBlessing();
     if (memo.busyUntil < end) {
-      if (ctx.night && member.needsSleep(ctx)) return sleep(member, ctx, end);
+      if (ctx.night && member.needsSleep(ctx) && !member.boarSeatWanted(ctx)) return sleep(member, ctx, end);
       if (!ctx.night) {
         eatStored(member, ctx);
         if (lodged(member, ctx, end)) return;
@@ -793,6 +822,7 @@ export function createAwaySim({ town, contextAt }) {
       town.lanterns?.tick(from);
       town.loto?.tick(from);
       town.fireworks?.tick(from);
+      town.boarHunt?.tick(from);
       farm.grow();
       river.restock(from);
       for (const bookings of allSeats()) bookings.splice(0, bookings.length, ...bookings.filter(([, stop]) => stop > from));

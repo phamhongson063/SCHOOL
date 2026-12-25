@@ -1,4 +1,4 @@
-import { ARENA, FIREWORKS, LANTERN, LOTO, TRAINING } from './config.js';
+import { ARENA, BOAR, FIREWORKS, LANTERN, LOTO, TRAINING } from './config.js';
 import { DAY_MINUTES, dayOf } from './clock.js';
 import { arenaStarts } from './arenaSchedule.js';
 import { certify } from './certify.js';
@@ -6,6 +6,7 @@ import { blessingSlots, economy } from './economy.js';
 import { EXAM_HOURS } from './examRules.js';
 import { lotoEnd, lotoStart } from './lotoRules.js';
 import { showEnd, showStart, slotStarts } from './fireworksSchedule.js';
+import { huntEnd, huntStart } from './boarRules.js';
 import { TRAINING_SPAN, trainingTriesLeft } from './training.js';
 
 const ORDER = ['live', 'anytime', 'soon', 'spent'];
@@ -50,6 +51,11 @@ function fireworksRow(id, now, fireworks) {
   return timed('fireworks', left, slots, now);
 }
 
+function boarRow(now, boarHunt) {
+  const day = dayOf(now);
+  return timed('boar', boarHunt.over(now) ? 0 : BOAR.intellectCap, [{ from: huntStart(day), to: huntEnd(day) }], now);
+}
+
 function trainingRow(id, now, base, until) {
   const open = base + EXAM_HOURS.open;
   const close = base + EXAM_HOURS.close;
@@ -59,7 +65,7 @@ function trainingRow(id, now, base, until) {
   return now < open ? timed('training', left, [{ from: open, to: close }], now) : anytime('training', left);
 }
 
-export function intellectToday(id, now, { arena, lanterns, loto, fireworks, trainingUntil = null }) {
+export function intellectToday(id, now, { arena, lanterns, loto, fireworks, boarHunt, trainingUntil = null }) {
   const studied = certify.poolSize(id) > 0;
   const base = dayOf(now) * DAY_MINUTES;
   const blessing = blessingSlots().map(({ start, end }) => ({ from: base + start, to: base + end }));
@@ -69,6 +75,7 @@ export function intellectToday(id, now, { arena, lanterns, loto, fireworks, trai
     lanternRow(id, now, base, lanterns),
     lotoRow(id, now, loto),
     fireworksRow(id, now, fireworks),
+    boarRow(now, boarHunt),
     studied ? trainingRow(id, now, base, trainingUntil) : spent('training'),
     anytime('harvest', studied ? economy.harvestIntellectLeft(id) : 0),
     anytime('quiz', studied ? economy.quizIntellectLeft(id) : 0),

@@ -6,6 +6,7 @@ import { blessingSlots } from './economy.js';
 import { el } from './dialog.js';
 import { lotoEnd, lotoStart } from './lotoRules.js';
 import { showEnd, showStart, slotStarts } from './fireworksSchedule.js';
+import { huntEnd, huntStart } from './boarRules.js';
 
 const REFRESH_MS = 3000;
 const TABS = [
@@ -18,6 +19,7 @@ const SOURCES = {
   lantern: ['🏮', 'Đèn trời'],
   loto: ['🎴', 'Lô tô chữ'],
   fireworks: ['🎆', 'Pháo hoa'],
+  boar: ['🐗', 'Vua Heo Rừng'],
   training: ['🏫', 'Tổng rèn luyện'],
   harvest: ['🌾', 'Việc đồng'],
   quiz: ['❓', 'Câu hỏi định kỳ'],
@@ -62,7 +64,7 @@ function nearestSlot(slots, now) {
   return best;
 }
 
-export function createEventBoard({ now, arenaOver, lotoOver, intellect }) {
+export function createEventBoard({ now, arenaOver, lotoOver, boarOver, intellect }) {
   const button = document.getElementById('eventBtn');
   const panel = document.getElementById('eventPanel');
   const veil = document.getElementById('eventVeil');
@@ -100,13 +102,15 @@ export function createEventBoard({ now, arenaOver, lotoOver, intellect }) {
     const loto = [{ from: lotoStart(day), to: lotoEnd(day), text: clockText(lotoStart(day)), over: lotoOver(time) }];
     const lantern = [span(base + LANTERN.start, base + LANTERN.end)];
     const fireworks = slotStarts(day).map((slot) => span(showStart(day, slot), showEnd(day, slot)));
-    const nearest = nearestSlot([...blessing, ...arena, ...loto, ...lantern, ...fireworks], time);
+    const boar = [{ ...span(huntStart(day), huntEnd(day)), over: boarOver(time) }];
+    const nearest = nearestSlot([...blessing, ...arena, ...loto, ...lantern, ...fireworks, ...boar], time);
     return [
       eventCard('✨', 'Chúc phúc', `${blessing.length}/${BLESSING.windows.length} buổi`, blessing, nearest),
       eventCard('🏆', 'Lôi đài', `${arena.length} trận`, arena, nearest),
       eventCard('🎴', 'Lô tô chữ', '', loto, nearest),
       eventCard('🏮', 'Đèn trời', '', lantern, nearest),
       eventCard('🎆', 'Pháo hoa', '', fireworks, nearest),
+      eventCard('🐗', 'Vua Heo Rừng', '', boar, nearest),
     ];
   }
 

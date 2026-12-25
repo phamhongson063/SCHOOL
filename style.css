@@ -486,7 +486,8 @@ dialog.paper.theme-sage,
 #picker,
 #lanternBoard,
 #fireworksBoard,
-#fireworksPanel {
+#fireworksPanel,
+#boarPanel {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -6301,12 +6302,6 @@ dialog.map.locked .map-label {
   line-height: 1;
 }
 
-.rank-tab-art {
-  flex: none;
-  font-size: 26px;
-  line-height: 1;
-}
-
 .rank-list {
   display: grid;
   align-content: start;
@@ -8524,8 +8519,41 @@ body.in-duel > :not(#app):not(#duelDialog) {
   vertical-align: -0.08em;
 }
 
-#rankDialog .bank-tabs {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+.rank-tabs {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.rank-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.rank-tabs button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1.5px solid var(--tone-e2cfa4);
+  border-radius: 999px;
+  background: var(--tone-fdf6e6);
+  color: var(--bark);
+  font: 700 14px/1.2 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rank-tabs button[aria-selected="true"] {
+  border-color: var(--tone-8a5a34);
+  background: var(--wood);
+  color: var(--cream);
 }
 
 #lanternBtn {
@@ -8876,6 +8904,142 @@ body.in-duel > :not(#app):not(#duelDialog) {
 
 .fireworks-flash.wrong {
   color: #ff8a9a;
+}
+
+.boar-panel {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + var(--pill-gap) + var(--bar-height) + 8px);
+  z-index: var(--z-hud);
+  display: grid;
+  gap: 6px;
+  width: min(380px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 8px 12px 10px;
+  border: 1.5px solid rgb(var(--tone-785030-rgb) / 0.9);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(52, 34, 24, 0.92) 0%, rgba(28, 18, 13, 0.92) 100%);
+  color: var(--cream);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.boar-panel[hidden],
+.boar-choices[hidden] {
+  display: none;
+}
+
+.boar-health {
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.boar-health i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #e2604a;
+  transform-origin: left;
+  transition: transform 0.35s ease-out;
+}
+
+.boar-panel.angry .boar-health i {
+  background: #ff3b2a;
+}
+
+.boar-ask {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+
+.boar-ask p {
+  margin: 0;
+}
+
+.boar-word {
+  font: 800 24px/1.2 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  white-space: nowrap;
+}
+
+.boar-reading {
+  font: 600 14px/1.2 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.boar-status {
+  flex: 1;
+  min-width: 0;
+  font: 700 13px/1.2 var(--font-ui);
+  text-align: right;
+}
+
+.boar-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.boar-choice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  font: 600 12px/1.25 var(--font-ui);
+  opacity: 0.8;
+}
+
+.boar-choice b {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: #b8402f;
+  color: #fff8e6;
+  font: 800 12px/18px var(--font-ui);
+  text-align: center;
+}
+
+.boar-choice[data-board="2"] b {
+  background: #2f6ea8;
+}
+
+.boar-choice[data-board="3"] b {
+  background: #3f8a4a;
+}
+
+.boar-choice[data-board="4"] b {
+  background: #7a4a9c;
+}
+
+.boar-choice span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.boar-choice.on {
+  background: rgba(255, 255, 255, 0.24);
+  opacity: 1;
+}
+
+.boar-choice.right {
+  background: rgba(76, 160, 84, 0.75);
+  opacity: 1;
+}
+
+.boar-choice.wrong {
+  background: rgba(190, 58, 44, 0.75);
+  opacity: 1;
 }
 
 body.fireworks-watch .speech-layer {

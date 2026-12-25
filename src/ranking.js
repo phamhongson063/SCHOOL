@@ -42,12 +42,13 @@ function richSpan(className, text) {
   return node;
 }
 
-export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks, people, learners, now, onPick = () => {} }) {
+export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks, boarHunt, people, learners, now, onPick = () => {} }) {
   const dialog = document.getElementById('rankDialog');
   const list = document.getElementById('rankList');
   const stamp = document.getElementById('rankStamp');
   const names = new Map(people.map(({ id, name }) => [id, name]));
-  const tabs = [...dialog.querySelectorAll('[data-tab]')];
+  const tabBar = dialog.querySelector('.rank-tabs');
+  const tabs = [...tabBar.querySelectorAll('[data-tab]')];
   let board = load();
   let tab = 'worth';
 
@@ -71,6 +72,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const certsOf = (id) => certify.certifiedTotal(id);
   const lanternsOf = (id) => lanterns.totalOf(id);
   const fireworksOf = (id) => fireworks.totalOf(id);
+  const boarOf = (id) => boarHunt.totalOf(id);
 
   function dayBase(kind, base, latest, ids, score, day) {
     const marked = dayStart.rows(day, kind);
@@ -87,6 +89,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const arenaBaseFor = (day) => dayBase('arena', board?.arenaBase, board?.arenaVersion === arena.version ? board.arena : null, learnerIds, damageOf, day);
   const lanternBaseFor = (day) => dayBase('lantern', board?.lanternBase, board?.lantern, learnerIds, lanternsOf, day);
   const fireworksBaseFor = (day) => dayBase('fireworks', board?.fireworksBase, board?.fireworksTotal, learnerIds, fireworksOf, day);
+  const boarBaseFor = (day) => dayBase('boar', board?.boarBase, board?.boar, learnerIds, boarOf, day);
 
   const learnersOnly = (rows) => !!rows?.every(({ id }) => learners.has(id));
   const arenaFresh = (previous) => previous?.arenaSettled === arena.settledAt && previous.arenaVersion === arena.version && learnersOnly(previous.arena);
@@ -123,7 +126,15 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     return { arena: sinceDayStart(rows, arenaBase), arenaBase, arenaVersion: arena.version, arenaSettled: arena.settledAt };
   }
 
-  const eventBoards = (day) => ({ ...arenaBoard(board, day), ...lanternBoard(board, day), ...fireworksBoard(board, day) });
+  const boarFresh = (previous) => previous?.boarSettled === boarHunt.settledAt && learnersOnly(previous.boar);
+
+  function boarBoard(previous, day) {
+    const boarBase = boarBaseFor(day);
+    const rows = boarFresh(previous) ? previous.boar : standings(boarOf, null, learnerIds);
+    return { boar: sinceDayStart(rows, boarBase), boarBase, boarSettled: boarHunt.settledAt };
+  }
+
+  const eventBoards = (day) => ({ ...arenaBoard(board, day), ...lanternBoard(board, day), ...fireworksBoard(board, day), ...boarBoard(board, day) });
 
   function snapshot({ slot, at }) {
     const certsBase = certsBaseFor(dayOf(at));
@@ -155,6 +166,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     arena: (count) => el('span', 'rank-worth', `⚔️ ${amount(count)}`),
     lantern: (count) => el('span', 'rank-worth', `🏮 ${amount(count)}`),
     fireworks: (count) => el('span', 'rank-worth', `🎆 ${amount(count)}`),
+    boar: (count) => el('span', 'rank-worth', `🐗 ${amount(count)}`),
   };
 
   function nameButton(id) {
@@ -176,12 +188,17 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     return item;
   }
 
+  function centerTab(behavior) {
+    const node = tabs.find((item) => item.dataset.tab === tab);
+    tabBar.scrollTo({ left: node.offsetLeft - (tabBar.clientWidth - node.offsetWidth) / 2, behavior });
+  }
+
   function render() {
     for (const node of tabs) node.setAttribute('aria-selected', String(node.dataset.tab === tab));
-    const pick = { certs: board.certs, intellect: board.intellect, diamond: board.diamond, arena: board.arena.filter((entry) => entry.score > 0), lantern: board.lantern.filter((entry) => entry.score > 0), fireworks: board.fireworksTotal.filter((entry) => entry.score > 0) };
+    const pick = { certs: board.certs, intellect: board.intellect, diamond: board.diamond, arena: board.arena.filter((entry) => entry.score > 0), lantern: board.lantern.filter((entry) => entry.score > 0), fireworks: board.fireworksTotal.filter((entry) => entry.score > 0), boar: board.boar.filter((entry) => entry.score > 0) };
     const rows = (pick[tab] ?? board.rows).filter((entry) => names.has(entry.id));
     list.replaceChildren(...(rows.length ? rows.map(row) : [el('li', 'rank-empty', 'Chưa có nhà vô địch.')]));
-    const times = { arena: board.arenaSettled, lantern: board.lanternAt, fireworks: board.fireworksAt };
+    const times = { arena: board.arenaSettled, lantern: board.lanternAt, fireworks: board.fireworksAt, boar: board.boarSettled };
     const at = tab in times ? times[tab] : board.at;
     stamp.textContent = Number.isFinite(at) ? `Cập nhật lúc ${clockText(at)}` : '';
   }
@@ -190,7 +207,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     const checkpoint = latestCheckpoint(now());
     const learnerBoardsFresh = learnersOnly(board?.certs) && learnersOnly(board?.intellect) && learnersOnly(board?.diamond);
     if (board?.slot !== checkpoint.slot || (board.dayMark ?? null) !== dayStart.day || !learnerBoardsFresh) snapshot(checkpoint);
-    else if (!arenaFresh(board) || !lanternFresh(board) || !fireworksFresh(board) || liveChanged()) refresh();
+    else if (!arenaFresh(board) || !lanternFresh(board) || !fireworksFresh(board) || !boarFresh(board) || liveChanged()) refresh();
     else return;
     if (dialog.open) render();
   }
@@ -202,12 +219,14 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     update();
     render();
     dialog.showModal();
+    centerTab('auto');
   });
   button.addEventListener('pointerup', () => button.blur());
   for (const node of tabs) {
     node.addEventListener('click', () => {
       tab = node.dataset.tab;
       render();
+      centerTab('smooth');
     });
   }
   list.addEventListener('click', (event) => {

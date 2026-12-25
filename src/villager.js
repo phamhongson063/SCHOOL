@@ -29,11 +29,12 @@ import { MindBehavior } from './villagerMind.js';
 import { LanternBehavior } from './villagerLantern.js';
 import { LotoBehavior } from './villagerLoto.js';
 import { FireworksBehavior } from './villagerFireworks.js';
+import { BoarBehavior } from './villagerBoar.js';
 
 const LOTO_SWAY = { speed: 1.8, roll: 0.07, tiltSpeed: 0.8, tilt: 0.16, turnSpeed: 0.45, turn: 0.3, ease: 3 };
 const QUEST_TEND_SECONDS = 60;
 const QUEUE_STAY_SECONDS = 1;
-const FLAGLESS_TASKS = new Set(['blessing', 'loto', 'fireworks']);
+const FLAGLESS_TASKS = new Set(['blessing', 'loto', 'fireworks', 'boar']);
 
 export class Villager {
   constructor(profile, town) {
@@ -54,6 +55,7 @@ export class Villager {
     this.bankAt = null;
     this.bankRoll = Math.random();
     this.rodWish = null;
+    this.tossed = null;
     const model = profile.model && hasModel(profile.model) ? profile.model : null;
     this.walker = model ? createModel(model) : createWalker(profile.look);
     this.walker.group.rotation.order = 'YXZ';
@@ -158,7 +160,7 @@ export class Villager {
   }
 
   get roaming() {
-    return this.state === 'walking' || this.state === 'idle' || this.state === 'working' || this.state === 'queued' || this.state === 'fishing';
+    return this.state === 'walking' || this.state === 'idle' || this.state === 'working' || this.state === 'queued' || this.state === 'fishing' || this.state === 'boar';
   }
 
   get inSchool() {
@@ -226,8 +228,10 @@ export class Villager {
     }
     if (this.lotoSeatWanted(ctx)) return this.goLotoSeat();
     if (this.fireworksSeatWanted(ctx)) return this.goFireworksSeat();
+    if (this.boarSeatWanted(ctx)) return this.goBoar();
     const nightPlan = ctx.night ? this.plan(ctx) : null;
     if (ctx.night && !nightPlan && this.fireworksWaitWanted(ctx)) return this.goFireworksSeat();
+    if (ctx.night && !nightPlan && this.boarWaitWanted(ctx)) return this.goBoar();
     if (ctx.night && (this.needsSleep(ctx) || !nightPlan)) return this.wantsVendor() ? this.goVendor() : this.goHome();
     if (this.wantsInn()) return this.goInn();
     if (this.wantsVendor()) return this.goVendor();
@@ -356,6 +360,7 @@ export class Villager {
     this.town.lanterns?.release(this.id);
     this.bubble.setLantern(false);
     if (this.fx) for (const effect of Object.values(this.fx)) effect.busy && effect.cancel();
+    this.tossed = null;
     this.town.seatWait?.leave(this);
     if (this.targetSeat) this.town.seats.unreserve(this.targetSeat, this);
     this.targetSeat = null;
@@ -770,6 +775,9 @@ export class Villager {
       case 'arena':
         this.arenaStep(dt);
         break;
+      case 'boar':
+        this.boarStep(dt);
+        break;
       case 'fishing': {
         this.slowDown();
         const session = this.fishing;
@@ -816,11 +824,11 @@ export class Villager {
       this.shadow.place(pos.x, pos.y, pos.z, 0);
       return;
     }
-    if (this.bubble.visible && this.state === 'idle') w.rightArm.rotation.x = -0.6 - Math.sin(t * 6) * 0.25;
+    if (this.bubble.visible && (this.state === 'idle' || (this.state === 'boar' && this.velocity === 0))) w.rightArm.rotation.x = -0.6 - Math.sin(t * 6) * 0.25;
     const curious = (this.state === 'idle' && !this.lookAt) || this.pauseTimer > 0;
     const headTarget = curious ? Math.sin(t * 0.9 + this.wobbleP) * 0.55 : Math.sin(t * LOTO_SWAY.turnSpeed + this.wobbleP) * LOTO_SWAY.turn * sway;
     w.head.rotation.y += (headTarget - w.head.rotation.y) * (1 - Math.exp(-4 * dt));
-    const hop = this.velocity > 2.5 ? Math.abs(Math.sin(g.phase)) * 0.08 * Math.min(1, (this.velocity - 2.5) / 0.8) : 0;
+    const hop = this.tossLift + (this.velocity > 2.5 ? Math.abs(Math.sin(g.phase)) * 0.08 * Math.min(1, (this.velocity - 2.5) / 0.8) : 0);
     w.group.position.set(pos.x, pos.y + g.bob + hop, pos.z);
     w.group.rotation.set(g.lean, this.facing + squeezeTurn(this, dt), Math.sin(t * LOTO_SWAY.speed + this.wobbleP) * LOTO_SWAY.roll * sway);
     if (this.pop > 0) this.pop = Math.max(0, this.pop - dt);
@@ -839,4 +847,4 @@ function mixin(target, ...sources) {
   }
 }
 
-mixin(Villager, RestBehavior, SchoolBehavior, WorkBehavior, ErrandBehavior, MindBehavior, LanternBehavior, LotoBehavior, FireworksBehavior);
+mixin(Villager, RestBehavior, SchoolBehavior, WorkBehavior, ErrandBehavior, MindBehavior, LanternBehavior, LotoBehavior, FireworksBehavior, BoarBehavior);

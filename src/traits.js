@@ -10,7 +10,7 @@ import { addBored, cleanBored, freshness, sway } from './lifeRules.js';
 const KEY = worldKey('traits');
 export const SKILLS = ['farm', 'fish', 'hunt'];
 const BASE_TASTES = ['farm', 'fish', 'hunt', 'study', 'blessing'];
-const LATE_TASTES = ['loto', 'fireworks'];
+const LATE_TASTES = ['loto', 'fireworks', 'boar'];
 export const TASTES = [...BASE_TASTES, ...LATE_TASTES];
 const FACTS = ['study', 'pass', 'fail', 'tired', 'debt', 'tight', 'flush', 'cozy', 'short'];
 const MOODS = Object.keys(TRAITS.drift);
