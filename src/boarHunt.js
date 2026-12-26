@@ -283,7 +283,7 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
     close(hunt, right ? 'right' : 'wrong', right ? BOAR.stunSeconds : BOAR.shakeSeconds);
   }
 
-  function charge(hunt, crew, dt) {
+  function runCharge(hunt, crew, dt) {
     boar.speed = chargeSpeed(hunt.rage);
     const reach = BOAR_FIELD.board - BOAR.bodyReach * 2;
     const step = Math.min(boar.speed * dt, reach - round.run);
@@ -341,7 +341,7 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
       }
       return;
     }
-    if (round.stage === 'charge') charge(hunt, crew, dt);
+    if (round.stage === 'charge') runCharge(hunt, crew, dt);
     else if (round.left <= 0) round = crew.length ? newRound(crew) : null;
   }
 
