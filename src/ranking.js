@@ -151,10 +151,11 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     } catch {}
   }
 
-  const liveChanged = () => board.intellect.some(({ id, score }) => intellectOf(id) !== score) || board.diamond.some(({ id, score }) => diamondOf(id) !== score);
+  const outdated = (rows, score) => rows.some((row) => score(row.id) !== row.score);
+  const liveChanged = () => outdated(board.certs, certsOf) || outdated(board.intellect, intellectOf) || outdated(board.diamond, diamondOf);
 
   function refresh() {
-    board = { ...board, ...eventBoards(dayOf(board.at)), intellect: standings(intellectOf, board.intellectBase.rows, learnerIds), diamond: standings(diamondOf, board.diamondBase.rows, learnerIds) };
+    board = { ...board, ...eventBoards(dayOf(board.at)), certs: standings(certsOf, board.certsBase.rows, learnerIds), intellect: standings(intellectOf, board.intellectBase.rows, learnerIds), diamond: standings(diamondOf, board.diamondBase.rows, learnerIds) };
     save();
   }
 
