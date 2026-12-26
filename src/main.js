@@ -58,7 +58,7 @@ import { glyphsOf } from './fireworksRules.js';
 import { createBoarHunt } from './boarHunt.js';
 import { boarFieldObstacles, createBoarField } from './boarField.js';
 import { createBoarPanel } from './boarPanel.js';
-import { BOAR_FIELD, BOAR_NAME, BOAR_PLACE, boardOf, huntGatherAt, huntStart, huntTime, inBoarField, restSpot } from './boarRules.js';
+import { BOAR_ENTRANCE, BOAR_FIELD, BOAR_NAME, BOAR_PLACE, boardOf, huntGatherAt, huntStart, huntTime, inBoarField, restSpot } from './boarRules.js';
 import { fireworksSkyMinutes, fireworksWindow } from './fireworksSchedule.js';
 import { createLoto } from './loto.js';
 import { createLotoCourt } from './lotoCourt.js';
@@ -1736,7 +1736,8 @@ const blessingDesk = {
   },
 };
 
-const BOAR_STAND = new THREE.Vector3(restSpot(0).x, 0, restSpot(0).z);
+const boarEntrySpot = restSpot(BOAR_ENTRANCE.corner);
+const BOAR_STAND = new THREE.Vector3(boarEntrySpot.x, 0, boarEntrySpot.z);
 
 const lotoDesk = {
   act() {

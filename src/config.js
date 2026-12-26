@@ -596,7 +596,7 @@ export const BOAR = {
   hitRange: 1.15,
   rage: { max: 3, speed: 1.1, windup: 0.2 },
   dodge: { base: 0.9, rage: 0.1, tired: 0.3, skill: 0.3, range: [0.2, 0.97] },
-  pull: { lure: 0.3, near: 6, far: 0.4 },
+  pull: { lure: 0.3, near: 9, far: 0.4 },
   wordPool: 6,
 };
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Batch, shapes, vertexMaterial } from './toon.js';
 import { between } from './random.js';
+import { BOAR_FIELD } from './boarRules.js';
 
 const CHIPS = 36;
 const CHIP = { life: [0.9, 1.5], gravity: 13, bounce: 0.34, fade: 0.3 };
@@ -9,6 +10,7 @@ const STAR = { radius: 0.95, y: 2.75, speed: 3.4 };
 const HEAD = 1.35;
 const WAVE = { seconds: 0.42, size: 4.2, opacity: 0.75 };
 const TRAIL_GAP = 0.07;
+const CHIP_SPAN = BOAR_FIELD.width * 0.45;
 const HOT = new THREE.Color(0xfff2c0);
 const COLD = new THREE.Color(0xff8a70);
 
@@ -64,13 +66,13 @@ export function createBoarFx(root, dust) {
     chipMesh.visible = true;
     const side = { x: dir.z, z: -dir.x };
     for (const chip of chips) {
-      const across = between(-1.8, 1.8);
+      const across = between(-CHIP_SPAN, CHIP_SPAN);
       const push = between(1.5, 6.5);
       const spread = between(-2.6, 2.6) + across * 0.8;
       Object.assign(chip, {
         left: between(...CHIP.life),
         x: at.x + side.x * across,
-        y: between(0.6, 2.2),
+        y: between(0.9, 3.3),
         z: at.z + side.z * across,
         vx: dir.x * push + side.x * spread,
         vy: between(2.5, 6.5),

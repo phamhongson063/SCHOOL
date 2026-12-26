@@ -3,6 +3,7 @@ import { Batch, shapes, toonMaterial, indexedGeometry } from './toon.js';
 import { makeRandom } from './random.js';
 import { earthMaterial, groundColorAt, groundMaterial, groundTone, patchField, smoothstep, tileRoofMeshes, GROUND_LAYER } from './scenery.js';
 import { keepCanvas } from './canvasRestore.js';
+import { BOAR_ENTRANCE, BOAR_FIELD } from './boarRules.js';
 
 export const MOUNTAIN = { x0: -224, z0: -146, x1: 84, z1: 22 };
 const STEP = 1;
@@ -107,9 +108,12 @@ const TRAILS = [
 const TRAIL_WIDTH = 1.6;
 const TRAIL_CLEAR = 3;
 export const STUDY_LANE = { z: 3.1, x0: 33, x1: 183, width: 2.6, link: 155, road: 32.6 };
+const BOAR_LANE_OUTER = Math.abs(BOAR_ENTRANCE.x - BOAR_FIELD.x) + STUDY_LANE.width / 2;
+const BOAR_LANE_END = BOAR_FIELD.z + Math.sqrt(BOAR_FIELD.radius ** 2 - BOAR_LANE_OUTER ** 2) - 0.3;
 const LANES = [
   [[STUDY_LANE.x0, STUDY_LANE.z], [STUDY_LANE.x1, STUDY_LANE.z]],
   [[STUDY_LANE.link, STUDY_LANE.z], [STUDY_LANE.link, STUDY_LANE.road]],
+  [[BOAR_ENTRANCE.x, STUDY_LANE.z], [BOAR_ENTRANCE.x, BOAR_LANE_END]],
 ];
 
 const STREAM = [

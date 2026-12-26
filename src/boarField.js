@@ -3,6 +3,7 @@ import { Batch, freeze, shapes, toonMaterial, vertexMaterial } from './toon.js';
 import { createBlobShadow } from './groundfx.js';
 import { keepCanvas } from './canvasRestore.js';
 import { makeRandom } from './random.js';
+import { GROUND_LAYER } from './scenery.js';
 import { pooledLight } from './lightPool.js';
 import { createLanternGlow } from './lanternGlow.js';
 import { BOARDS, BOAR_FIELD, boardPoint } from './boarRules.js';
@@ -14,7 +15,10 @@ const FONT = '"BIZ UDPGothic", "Hiragino Sans", system-ui, sans-serif';
 const FACE = { width: 3.7, height: 1.5, y: 1.55, pixels: [512, 208] };
 const MARKS = ['#b8402f', '#2f6ea8', '#3f8a4a', '#7a4a9c'];
 const WORD = { width: 3.4, height: 1.06, y: 3.5, pixels: [512, 160] };
-const POSTS = 12;
+const POSTS = 16;
+const SAND_LAYER = GROUND_LAYER.earth + 0.1;
+const BOARD_SCALE = 1.5;
+const PLANK_WIDTH = BOAR_FIELD.width / BOARD_SCALE;
 const RISE = { seconds: 0.45, gap: 0.08 };
 const LEGS = [
   [0.17, 0.3],
@@ -24,17 +28,17 @@ const LEGS = [
 ];
 const WOOD = { plank: 0xa9794a, dark: 0x6e4a2c, post: 0x5a3a24, straw: 0xd8b765, strawDark: 0xb08d42, sand: 0xc9a877, line: 0xe8dcc0 };
 const LANTERN = { y: 2.98, color: 0xffd9a0, glow: 0.9 };
-const LAMP = { color: 0xffd29a, intensity: 60, distance: 26, height: 7 };
+const LAMP = { color: 0xffd29a, intensity: 135, distance: 39, height: 10.5 };
 const FACE_GLOW = 0.6;
 const BUNTING = [0xb8402f, 0x2f6ea8, 0xe8dcc0, 0x3f8a4a];
 
 export const boarFieldObstacles = () => {
   const half = BOAR_FIELD.width / 2 + 1.15;
   const boards = BOARDS.map((side, i) => {
-    const at = boardPoint(i, 0, BOAR_FIELD.board + 0.1);
-    const hx = side.x ? 0.3 : half;
-    const hz = side.x ? half : 0.3;
-    return { minX: at.x - hx, maxX: at.x + hx, minZ: at.z - hz, maxZ: at.z + hz, minY: 0, maxY: 2.4 };
+    const at = boardPoint(i, 0, BOAR_FIELD.board + 0.15);
+    const hx = side.x ? 0.45 : half;
+    const hz = side.x ? half : 0.45;
+    return { minX: at.x - hx, maxX: at.x + hx, minZ: at.z - hz, maxZ: at.z + hz, minY: 0, maxY: 3.6 };
   });
   const posts = postSpots().map(({ x, z }) => ({ minX: x - 0.14, maxX: x + 0.14, minZ: z - 0.14, maxZ: z + 0.14, minY: 0, maxY: 3 }));
   return [...boards, ...posts];
@@ -53,10 +57,10 @@ function groundMeshes() {
     const mesh = new THREE.Mesh(geometry.rotateX(-Math.PI / 2), material);
     mesh.position.set(BOAR_FIELD.x, 0.012 + order * 0.004, BOAR_FIELD.z);
     mesh.receiveShadow = true;
-    mesh.renderOrder = 1 + order * 0.1;
+    mesh.renderOrder = SAND_LAYER + order * 0.1;
     return mesh;
   };
-  return [flat(new THREE.CircleGeometry(BOAR_FIELD.radius, 56), WOOD.sand, 0), flat(new THREE.RingGeometry(BOAR_FIELD.radius - 0.55, BOAR_FIELD.radius - 0.4, 56), WOOD.line, 1, 0.8), flat(new THREE.RingGeometry(1.9, 2.02, 40), WOOD.line, 1, 0.8)];
+  return [flat(new THREE.CircleGeometry(BOAR_FIELD.radius, 72), WOOD.sand, 0), flat(new THREE.RingGeometry(BOAR_FIELD.radius - 0.55, BOAR_FIELD.radius - 0.4, 72), WOOD.line, 1, 0.8), flat(new THREE.RingGeometry(1.9, 2.02, 40), WOOD.line, 1, 0.8)];
 }
 
 function fenceMesh() {
@@ -66,7 +70,7 @@ function fenceMesh() {
   spots.forEach(({ x, z }, i) => {
     b.add(shapes.cylinder(0.08, 0.1, 2.9, 7), WOOD.post, { p: [x, 1.45, z] });
     const next = spots[(i + 1) % spots.length];
-    const flags = 7;
+    const flags = 8;
     const turn = Math.atan2(next.z - z, next.x - x);
     const point = (t) => [x + (next.x - x) * t, 2.75 - Math.sin(Math.PI * t) * 0.5, z + (next.z - z) * t];
     for (let k = 0; k < flags; k++) {
@@ -77,12 +81,12 @@ function fenceMesh() {
   });
   BOARDS.forEach((side, i) => {
     for (const across of [-1, 1]) {
-      const at = boardPoint(i, across * 2.7, BOAR_FIELD.board + 0.35);
+      const at = boardPoint(i, across * (BOAR_FIELD.width / 2 + 0.7), BOAR_FIELD.board + 0.35);
       b.add(shapes.cylinder(0.42, 0.42, 0.8, 12), WOOD.straw, { p: [at.x, 0.42, at.z], r: [Math.PI / 2, 0, side.x ? 0 : Math.PI / 2] });
       b.add(shapes.torus(0.43, 0.03, 14), WOOD.strawDark, { p: [at.x, 0.42, at.z], r: [0, side.x ? 0 : Math.PI / 2, 0] });
     }
   });
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 40; i++) {
     const angle = rand() * Math.PI * 2;
     const gap = BOAR_FIELD.radius + 0.1 + rand() * 0.7;
     b.add(shapes.ico(0.09 + rand() * 0.12), 0x9a9383, { p: [BOAR_FIELD.x + Math.cos(angle) * gap, 0.05, BOAR_FIELD.z + Math.sin(angle) * gap], flat: true });
@@ -100,7 +104,7 @@ function lanternMesh(material) {
 
 function boardGeometry() {
   const b = new Batch();
-  const { width } = BOAR_FIELD;
+  const width = PLANK_WIDTH;
   for (const [i, y] of [0.98, 1.36, 1.74, 2.12].entries()) b.add(shapes.rounded(width, 0.36, 0.1, 0.03), i % 2 ? WOOD.plank : 0xb68655, { p: [0, y, -0.06] });
   for (const side of [-1, 1]) {
     b.add(shapes.cylinder(0.09, 0.11, 2.5, 8), WOOD.post, { p: [side * (width / 2 - 0.3), 1.25, -0.16] });
@@ -111,7 +115,7 @@ function boardGeometry() {
 
 function stumpGeometry() {
   const b = new Batch();
-  const { width } = BOAR_FIELD;
+  const width = PLANK_WIDTH;
   const rand = makeRandom(77);
   for (const side of [-1, 1]) {
     b.add(shapes.cylinder(0.07, 0.11, 0.6, 7), WOOD.post, { p: [side * (width / 2 - 0.3), 0.3, -0.16], r: [0.12, 0, side * 0.1] });
@@ -252,6 +256,7 @@ export function createBoarField(scene, { dust }) {
     const at = boardPoint(i, 0, BOAR_FIELD.board);
     group.position.set(at.x, 0, at.z);
     group.rotation.y = Math.atan2(-side.x, -side.z);
+    group.scale.setScalar(BOARD_SCALE);
     const whole = new THREE.Group();
     const body = new THREE.Mesh(plank, vertexMaterial());
     body.castShadow = true;

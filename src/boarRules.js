@@ -10,7 +10,8 @@ import { pickWeighted } from './lifeRules.js';
 
 export const BOAR_NAME = 'Vua Heo Rừng';
 export const BOAR_PLACE = 'Bãi heo rừng';
-export const BOAR_FIELD = { x: -40, z: -4, radius: 10.5, board: 9, width: 4, catch: 3 };
+export const BOAR_FIELD = { x: 112, z: -36, radius: 15.75, board: 13.5, width: 6, catch: 4.5 };
+export const BOAR_ENTRANCE = { corner: 1, x: 100.6 };
 export const BOARDS = [
   { x: 0, z: -1 },
   { x: 1, z: 0 },
@@ -19,18 +20,18 @@ export const BOARDS = [
 ];
 
 const POSTS = [
-  [0, 6],
-  [1.3, 6.8],
-  [-1.3, 6.8],
-  [0, 4.6],
-  [2.2, 7.6],
-  [-2.2, 7.6],
-  [0.7, 7.8],
-  [-0.7, 7.8],
-  [1.8, 5.8],
-  [-1.8, 5.8],
+  [0, 9],
+  [2, 10.2],
+  [-2, 10.2],
+  [0, 6.9],
+  [3.3, 11.4],
+  [-3.3, 11.4],
+  [1, 11.7],
+  [-1, 11.7],
+  [2.7, 8.7],
+  [-2.7, 8.7],
 ];
-const REST_RING = 8.2;
+const REST_RING = 12.3;
 const REST_SPREAD = 0.24;
 const CORE = 2.4;
 const DETOUR = 3.8;
