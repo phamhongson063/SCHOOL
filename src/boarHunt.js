@@ -4,22 +4,21 @@ import { dayOf, gameMinutesOf } from './clock.js';
 import { worldKey } from './saveKeys.js';
 import { pickWeighted } from './lifeRules.js';
 import { certify } from './certify.js';
+import { between } from './random.js';
 import { unitOf } from './studyDecks.js';
 import {
+  BOARDS,
   BOAR_FIELD,
   ROUND_MINUTES,
   aroundBoar,
   behindBoard,
-  boardHit,
   boardOf,
   boardsFor,
-  chargeSpeed,
+  counterLane,
   dodgeOdds,
   guessBoard,
   headHp,
-  huntDamage,
   huntEnd,
-  huntPoints,
   huntPurse,
   huntShareLeft,
   huntShares,
@@ -28,13 +27,13 @@ import {
   huntGatherAt,
   huntTime,
   huntWorth,
+  inLane,
+  laneSpot,
+  leaveLane,
   nextMight,
   pickWord,
   postAt,
-  pullOf,
   restSpot,
-  sidestep,
-  windupSeconds,
 } from './boarRules.js';
 
 const KEY = worldKey('boarHunt');
@@ -45,7 +44,7 @@ const EPS = 1e-6;
 const ids = (list) => (Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []);
 const isCount = (value) => Number.isInteger(value) && value > 0;
 const amounts = (raw, keep) => (raw && typeof raw === 'object' ? Object.fromEntries(Object.entries(raw).filter(([id, value]) => keep(id, value))) : {});
-const blankHunt = (day) => ({ day, phase: 'open', entrants: [], fighters: [], here: {}, headHp: 0, hp: 0, maxHp: 0, rage: 0, lures: {}, backs: {}, settled: huntStart(day) });
+const blankHunt = (day) => ({ day, phase: 'open', entrants: [], fighters: [], here: {}, headHp: 0, hp: 0, maxHp: 0, hits: {}, settled: huntStart(day) });
 
 function cleanHunt(raw) {
   if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.day) || !PHASES.includes(raw.phase)) return null;
@@ -61,9 +60,7 @@ function cleanHunt(raw) {
     headHp: number(raw.headHp),
     hp: number(raw.hp),
     maxHp: number(raw.maxHp),
-    rage: Math.min(BOAR.rage.max, Math.max(0, Math.round(number(raw.rage)))),
-    lures: amounts(raw.lures, (id, value) => mine(id, value) && isCount(value)),
-    backs: amounts(raw.backs, (id, value) => mine(id, value) && isCount(value)),
+    hits: amounts(raw.hits, (id, value) => mine(id, value) && isCount(value)),
     settled: number(raw.settled, huntStart(raw.day)),
   };
 }
@@ -73,7 +70,7 @@ function cleanLast(raw) {
   const number = (value) => (Number.isFinite(value) ? value : 0);
   const places = raw.places
     .filter((place) => typeof place?.id === 'string')
-    .map(({ id, lures, backs, points, prize, intellect }) => ({ id, lures: number(lures), backs: number(backs), points: number(points), prize: number(prize), intellect: number(intellect) }));
+    .map(({ id, hits, prize, intellect }) => ({ id, hits: number(hits), prize: number(prize), intellect: number(intellect) }));
   return { day: raw.day, at: Number.isFinite(raw.at) ? raw.at : huntEnd(raw.day), won: raw.won === true, places };
 }
 
@@ -91,8 +88,10 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
   const state = load();
   const store = createStore(KEY, () => state);
   const listeners = [];
-  const boar = { x: BOAR_FIELD.x, z: BOAR_FIELD.z, heading: 0, speed: 0 };
+  const boar = { x: BOAR_FIELD.x, z: BOAR_FIELD.z, heading: 0, speed: 0, act: null };
+  const roam = { to: null, rest: 0, flinch: 0, calm: 0 };
   let round = null;
+  let stones = [];
   let lastWord = null;
 
   const emit = (event) => {
@@ -100,9 +99,6 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
   };
   const huntAt = (now) => (state.hunt?.day === dayOf(now) ? state.hunt : null);
   const fitCrew = (hunt) => (hunt ? hunt.entrants.filter((id) => !human(id) && able(id)).length : 0);
-  const bump = (tally, id) => {
-    tally[id] = (tally[id] ?? 0) + 1;
-  };
 
   function enlist(hunt, id, now) {
     if (hunt.fighters.includes(id)) return false;
@@ -122,20 +118,16 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
   function finish(hunt, won) {
     hunt.phase = 'done';
     round = null;
+    stones = [];
     if (!hunt.entrants.length) return;
-    const rows = hunt.entrants.map((id) => {
-      const lures = hunt.lures[id] ?? 0;
-      const backs = hunt.backs[id] ?? 0;
-      return { id, lures, backs, points: huntPoints({ lures, backs }) };
-    });
-    const pot = rows.some((row) => row.points > 0) ? sponsor(huntPurse(won)) : 0;
-    const places = huntShares(rows, pot).sort((a, b) => b.points - a.points);
+    const rows = hunt.entrants.map((id) => ({ id, hits: hunt.hits[id] ?? 0 }));
+    const pot = rows.some((row) => row.hits > 0) ? sponsor(huntPurse(won)) : 0;
+    const places = huntShares(rows, pot).sort((a, b) => b.hits - a.hits);
     let paid = 0;
     for (const place of places) {
       if (place.prize > 0) pay(place.id, place.prize);
       if (place.intellect > 0) award(place.id, place.intellect);
-      const damage = huntDamage(place);
-      if (damage > 0) state.totals[place.id] = (state.totals[place.id] ?? 0) + damage;
+      if (place.hits > 0) state.totals[place.id] = (state.totals[place.id] ?? 0) + place.hits;
       paid += place.prize;
     }
     if (pot > paid) refund(pot - paid);
@@ -144,19 +136,12 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
     emit({ type: 'finish', won });
   }
 
-  function smash(hunt, target, backers) {
-    const helpers = backers.filter((id) => id !== target);
-    bump(hunt.lures, target);
-    for (const id of helpers) bump(hunt.backs, id);
-    hunt.rage = 0;
-    hunt.hp = Math.max(0, hunt.hp - huntDamage({ lures: 1, backs: helpers.length }));
+  function score(hunt, id, count) {
+    hunt.hits[id] = (hunt.hits[id] ?? 0) + count;
+    hunt.hp = Math.max(0, hunt.hp - count);
   }
 
-  function enrage(hunt) {
-    hunt.rage = Math.min(BOAR.rage.max, hunt.rage + 1);
-  }
-
-  const dodges = (hunt, id) => Math.random() < dodgeOdds({ energy: energyOf(id), skill: skillOf(id), rage: hunt.rage });
+  const dodges = (id) => Math.random() < dodgeOdds({ energy: energyOf(id), skill: skillOf(id) });
 
   function playUnseen(hunt) {
     const present = hunt.entrants.filter((id) => !human(id) && (hunt.here[id] ?? -Infinity) > hunt.settled && energyOf(id) > BOAR.quitEnergy);
@@ -164,11 +149,16 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
     const key = present.length ? pickWord(present, lastWord) : null;
     if (!key) return;
     lastWord = key;
-    const picks = new Map(present.map((id) => [id, guessBoard(id, key, 0, hunt.day).board]));
-    const target = pickWeighted(present.map((id) => ({ id, weight: pullOf({ lures: hunt.lures[id] }) }))).id;
-    if (!dodges(hunt, target)) hurt(target);
-    else if (picks.get(target) === 0) smash(hunt, target, present.filter((id) => picks.get(id) === 0));
-    else enrage(hunt);
+    const right = 0;
+    const slots = BOARDS.map(() => 0);
+    const places = present.map((id) => {
+      const { board } = guessBoard(id, key, right, hunt.day);
+      return { id, board, at: postAt(board, slots[board]++) };
+    });
+    for (const place of places) if (place.board === right) score(hunt, place.id, BOAR.stones);
+    if (hunt.hp <= 0) return;
+    const lane = counterLane(places, right);
+    if (lane) for (const place of places) if (inLane(lane, place.at) && !dodges(place.id)) hurt(place.id);
   }
 
   function advance(now) {
@@ -204,7 +194,7 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
     const key = pickWord(crew.map((one) => one.id), lastWord);
     if (!key) return null;
     lastWord = key;
-    const next = { key, ...boardsFor(key), stage: 'think', left: BOAR.thinkSeconds, limit: BOAR.thinkSeconds, picks: new Map(), slots: [0, 0, 0, 0], goals: new Map(), frozen: null, target: null, dir: null, run: 0, backers: [], outcome: null, board: null };
+    const next = { key, ...boardsFor(key), stage: 'think', left: BOAR.thinkSeconds, limit: BOAR.thinkSeconds, picks: new Map(), slots: BOARDS.map(() => 0), places: new Map(), goals: new Map(), frozen: new Set(), struck: new Set(), lane: null, run: 0, outcome: null, board: null };
     emit({ type: 'word', key });
     return next;
   }
@@ -228,131 +218,179 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
     round.limit = seconds;
   }
 
-  function aim(hunt, crew) {
-    if (!crew.length) {
-      close(hunt, 'miss', BOAR.shakeSeconds);
-      return;
-    }
-    const lined = crew.filter((one) => boardOf(one.at.x, one.at.z) !== null);
-    const list = lined.length ? lined : crew;
-    round.target = pickWeighted(list.map((one) => ({ id: one.id, weight: pullOf({ lures: hunt.lures[one.id], distance: distance(one.at, boar) }) }))).id;
-    enter('windup', windupSeconds(hunt.rage));
-    emit({ type: 'windup', target: round.target });
-  }
-
-  function lock(hunt, crew, target) {
-    const gap = Math.max(0.01, distance(target.at, boar));
-    round.dir = { x: (target.at.x - boar.x) / gap, z: (target.at.z - boar.z) / gap };
-    boar.heading = Math.atan2(round.dir.x, round.dir.z);
-    round.backers = crew.filter((one) => boardOf(one.at.x, one.at.z) === round.right).map((one) => one.id);
-    for (const one of crew) {
-      if (human(one.id)) {
-        const board = boardOf(one.at.x, one.at.z);
-        if (board !== null) certify.markWeak(one.id, round.key, board === round.right);
-        continue;
-      }
-      if (one.id === target.id && !dodges(hunt, one.id)) {
-        round.frozen = one.id;
-        continue;
-      }
-      const goal = sidestep(one.at, boar, round.dir);
-      if (goal) round.goals.set(one.id, goal);
-    }
-  }
-
-  function close(hunt, outcome, seconds) {
+  function close(outcome, seconds) {
     round.outcome = outcome;
     boar.speed = 0;
+    boar.act = null;
     enter('stun', seconds);
     store.save();
-    if (hunt.maxHp > 0 && hunt.hp <= 0) finish(hunt, true);
   }
 
-  function crash(hunt) {
-    const board = boardHit(round.dir);
-    round.board = board;
-    if (board === null) {
-      emit({ type: 'miss', x: boar.x, z: boar.z });
-      close(hunt, 'miss', BOAR.shakeSeconds);
+  function walk(to, speed, dt) {
+    const gap = distance(boar, to);
+    const step = Math.min(gap, speed * dt);
+    if (gap > 0) {
+      face(to, 5, dt);
+      boar.x += ((to.x - boar.x) / gap) * step;
+      boar.z += ((to.z - boar.z) / gap) * step;
+    }
+    boar.speed = speed;
+    return gap - step < 0.05;
+  }
+
+  const roamPoint = (angle, radius) => ({ x: BOAR_FIELD.x + Math.cos(angle) * radius, z: BOAR_FIELD.z + Math.sin(angle) * radius });
+
+  function trot(dt) {
+    boar.act = null;
+    if (roam.rest > 0) {
+      roam.rest -= dt;
+      boar.speed = 0;
+      boar.act = roam.pawing ? 'paw' : null;
       return;
     }
-    const right = board === round.right;
-    if (right) smash(hunt, round.target, round.backers);
-    else enrage(hunt);
-    emit({ type: 'smash', board, right, target: round.target, backers: [...round.backers], dir: { ...round.dir } });
-    close(hunt, right ? 'right' : 'wrong', right ? BOAR.stunSeconds : BOAR.shakeSeconds);
+    roam.to ??= roamPoint(Math.random() * Math.PI * 2, between(0.4, 1) * BOAR.roam.radius);
+    if (!walk(roam.to, BOAR.roam.trot, dt)) return;
+    roam.to = null;
+    if (Math.random() > BOAR.roam.restChance) return;
+    roam.rest = between(...BOAR.roam.rest);
+    roam.pawing = Math.random() < 0.6;
   }
 
-  function runCharge(hunt, crew, dt) {
-    boar.speed = chargeSpeed(hunt.rage);
-    const reach = BOAR_FIELD.board - BOAR.bodyReach * 2;
-    const step = Math.min(boar.speed * dt, reach - round.run);
-    boar.x += round.dir.x * step;
-    boar.z += round.dir.z * step;
-    round.run += step;
-    const front = { x: boar.x + round.dir.x * BOAR.bodyReach, z: boar.z + round.dir.z * BOAR.bodyReach };
-    const struck = crew.find((one) => distance(one.at, front) < BOAR.hitRange);
-    if (struck) {
-      hurt(struck.id);
-      emit({ type: 'hit', id: struck.id, dx: round.dir.x, dz: round.dir.z });
-      close(hunt, 'hit', BOAR.shakeSeconds);
-    } else if (round.run >= reach - EPS) crash(hunt);
-  }
-
-  function goBack(dt) {
-    const gap = distance(boar, BOAR_FIELD);
-    if (gap < 0.05) {
+  function dash(dt) {
+    boar.act = null;
+    roam.to = null;
+    roam.rest = 0;
+    roam.calm = Math.max(0, roam.calm - dt);
+    if (roam.flinch > 0) {
+      roam.flinch -= dt;
       boar.speed = 0;
-      return true;
+      boar.act = 'flinch';
+      return;
     }
-    const step = Math.min(gap, BOAR.walkSpeed * dt);
-    face(BOAR_FIELD, 7, dt);
-    boar.x += ((BOAR_FIELD.x - boar.x) / gap) * step;
-    boar.z += ((BOAR_FIELD.z - boar.z) / gap) * step;
-    boar.speed = BOAR.walkSpeed;
-    return false;
+    const angle = Math.atan2(boar.z - BOAR_FIELD.z, boar.x - BOAR_FIELD.x);
+    walk(roamPoint(angle + 0.7, BOAR.roam.radius), BOAR.roam.dash, dt);
+  }
+
+  function lockPlaces(hunt, crew) {
+    for (const { id, at } of crew) {
+      const board = boardOf(at.x, at.z);
+      round.places.set(id, { board, stones: board === null ? 0 : BOAR.stones, next: human(id) ? 0 : between(0.15, 0.7) });
+      if (human(id) && board !== null) certify.markWeak(id, round.key, board === round.right);
+    }
+    const standing = (wanted) => [...round.places].filter(([, { board }]) => board !== null && (board === round.right) === wanted).map(([id]) => id);
+    enter('throw', BOAR.throwSeconds);
+    emit({ type: 'reveal', right: standing(true), wrong: standing(false) });
+  }
+
+  function launch({ id, at }) {
+    const place = round.places.get(id);
+    const passed = round.limit - round.left;
+    if (!place?.stones || passed < place.next) return false;
+    const right = place.board === round.right;
+    place.stones--;
+    place.next = passed + (human(id) ? BOAR.throwGap : between(0.75, 1));
+    stones.push({ id, right, left: BOAR.stoneSeconds });
+    emit({ type: 'throw', id, right, from: { x: at.x, z: at.z } });
+    return true;
+  }
+
+  function flyStones(hunt, dt) {
+    if (!stones.length) return;
+    for (const stone of stones) stone.left -= dt;
+    const landed = stones.filter((stone) => stone.left <= 0);
+    stones = stones.filter((stone) => stone.left > 0);
+    for (const { id, right } of landed) {
+      if (right) score(hunt, id, 1);
+      if (right && roam.calm <= 0) {
+        roam.flinch = BOAR.roam.flinch;
+        roam.calm = BOAR.roam.flinchGap;
+      }
+      emit({ type: 'stone', id, right });
+    }
+    if (!(hunt.maxHp > 0) || hunt.hp > 0) return;
+    finish(hunt, true);
+    store.save();
+  }
+
+  function strikeBack(crew) {
+    const standing = crew.map(({ id, at }) => ({ id, at, board: round.places.get(id)?.board ?? null }));
+    const lane = counterLane(standing, round.right, boar);
+    if (!lane) {
+      const beaten = standing.some(({ board }) => board === round.right);
+      close(beaten ? 'daze' : 'calm', beaten ? BOAR.dazeSeconds : BOAR.shakeSeconds);
+      emit({ type: beaten ? 'daze' : 'calm' });
+      return;
+    }
+    round.lane = lane;
+    enter('windup', BOAR.windupSeconds);
+    boar.speed = 0;
+    boar.act = 'paw';
+    const threatened = crew.filter(({ at }) => inLane(lane, at));
+    for (const { id, at } of threatened) {
+      if (human(id)) continue;
+      if (dodges(id)) round.goals.set(id, { ...leaveLane(lane, at), at: between(...BOAR.dodge.react) });
+      else round.frozen.add(id);
+    }
+    emit({ type: 'windup', board: lane.board, threatened: threatened.map(({ id }) => id) });
+  }
+
+  function runCharge(crew, dt) {
+    const { lane } = round;
+    const reach = lane.length - BOAR.bodyReach * 2;
+    const before = round.run;
+    round.run = Math.min(reach, round.run + BOAR.speed * dt);
+    boar.speed = BOAR.speed;
+    boar.x = lane.from.x + lane.dir.x * round.run;
+    boar.z = lane.from.z + lane.dir.z * round.run;
+    for (const { id, at } of crew) {
+      const { ahead } = laneSpot(lane, at);
+      if (round.struck.has(id) || !inLane(lane, at) || ahead < before - BOAR.bodyReach || ahead > round.run + BOAR.bodyReach) continue;
+      round.struck.add(id);
+      hurt(id);
+      emit({ type: 'hit', id, dx: lane.dir.x, dz: lane.dir.z });
+    }
+    if (round.run < reach - EPS) return;
+    round.board = lane.board;
+    emit({ type: 'smash', board: lane.board, dir: { ...lane.dir } });
+    close('charged', BOAR.shakeSeconds);
   }
 
   function play(hunt, crew, dt) {
+    flyStones(hunt, dt);
+    if (hunt.phase === 'done') return;
     if (!round && crew.length) round = newRound(crew);
     if (!round) {
-      goBack(dt);
+      trot(dt);
       return;
     }
     round.left -= dt;
     if (round.stage === 'think') {
-      const ready = goBack(dt);
-      if (ready && round.left <= 0) aim(hunt, crew);
-      return;
-    }
-    if (round.stage === 'windup') {
-      const target = crew.find((one) => one.id === round.target);
-      if (!round.dir && !target) {
-        aim(hunt, crew);
-        return;
-      }
-      if (!round.dir) {
-        face(target.at, 5, dt);
-        if (round.left <= BOAR.lockSeconds) lock(hunt, crew, target);
-      }
-      if (round.left <= 0) {
-        enter('charge', 0);
-        emit({ type: 'charge' });
-      }
-      return;
-    }
-    if (round.stage === 'charge') runCharge(hunt, crew, dt);
+      trot(dt);
+      if (round.left <= 0) lockPlaces(hunt, crew);
+    } else if (round.stage === 'throw') {
+      dash(dt);
+      for (const one of crew) if (!human(one.id)) launch(one);
+      if (round.left <= 0) strikeBack(crew);
+    } else if (round.stage === 'windup') {
+      face({ x: boar.x + round.lane.dir.x, z: boar.z + round.lane.dir.z }, 6, dt);
+      if (round.left > 0) return;
+      boar.heading = Math.atan2(round.lane.dir.x, round.lane.dir.z);
+      boar.act = null;
+      enter('charge', 0);
+    } else if (round.stage === 'charge') runCharge(crew, dt);
     else if (round.left <= 0) round = crew.length ? newRound(crew) : null;
   }
 
   function rest(dt) {
     round = null;
-    goBack(dt);
+    stones = [];
+    trot(dt);
   }
 
   function lieDown(day) {
     round = null;
     boar.speed = 0;
+    boar.act = null;
     if (state.hunt.day !== day) Object.assign(boar, { x: BOAR_FIELD.x, z: BOAR_FIELD.z });
   }
 
@@ -394,14 +432,20 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
       const hunt = state.hunt;
       if (!hunt || !hunt.entrants.includes(id)) return null;
       if (!round) return hunt.phase === 'done' ? null : { ...restSpot(hunt.entrants.indexOf(id)), run: false };
-      if (round.frozen === id) return null;
-      const dodge = round.goals.get(id);
-      if (dodge) return round.stage === 'windup' || round.stage === 'charge' ? { ...dodge, run: true } : null;
+      if (round.stage === 'windup' || round.stage === 'charge') {
+        const dodge = round.goals.get(id);
+        const passed = round.stage === 'charge' ? Infinity : round.limit - round.left;
+        return dodge && passed >= dodge.at ? { x: dodge.x, z: dodge.z, run: true } : null;
+      }
       if (round.stage !== 'think') return null;
       const pick = pickOf(hunt, id);
       if (BOAR.thinkSeconds - round.left < pick.at) return null;
-      const way = aroundBoar(at, pick.post);
+      const way = aroundBoar(at, pick.post, boar);
       return { x: way.x, z: way.z, run: true };
+    },
+    moodOf(id) {
+      if (!round) return null;
+      return { round, stage: round.stage, frozen: round.frozen.has(id) };
     },
     worth(id, now, { need, diligence, caution }) {
       const hunt = huntAt(now);
@@ -424,14 +468,17 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
     live: (now) => huntTime(now) && huntAt(now)?.phase !== 'done',
     playing: (who, now) => huntAt(now)?.phase === 'live' && huntAt(now).entrants.includes(who),
     boar,
-    view(now) {
+    get choosing() {
+      return round?.stage === 'think';
+    },
+    throwStone: (id, at) => round?.stage === 'throw' && launch({ id, at }),
+    view(now, who = null) {
       const hunt = huntAt(now);
       const card = round && unitOf(round.key);
       return {
         phase: hunt?.phase ?? 'open',
         hp: hunt?.hp ?? 0,
         maxHp: hunt?.maxHp ?? 0,
-        rage: hunt?.rage ?? 0,
         round: round && {
           id: round,
           word: card.word,
@@ -442,10 +489,11 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
           stage: round.stage,
           left: Math.max(0, round.left),
           limit: round.limit,
-          target: round.target,
-          locked: !!round.dir,
+          lane: round.lane,
           outcome: round.outcome,
           board: round.board,
+          mine: round.places.get(who) ?? null,
+          struck: round.struck.has(who),
         },
       };
     },

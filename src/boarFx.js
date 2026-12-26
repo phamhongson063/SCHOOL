@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Batch, shapes, vertexMaterial } from './toon.js';
 import { between } from './random.js';
+import { BOAR } from './config.js';
 import { BOAR_FIELD } from './boarRules.js';
 
 const CHIPS = 36;
@@ -11,8 +12,15 @@ const HEAD = 1.35;
 const WAVE = { seconds: 0.42, size: 4.2, opacity: 0.75 };
 const TRAIL_GAP = 0.07;
 const CHIP_SPAN = BOAR_FIELD.width * 0.45;
-const HOT = new THREE.Color(0xfff2c0);
-const COLD = new THREE.Color(0xff8a70);
+const SHOCK = 0xff8a70;
+const ROCKS = 48;
+const ROCK = { hand: 1.25, target: 1.5, arc: 1.6, spread: 0.7, gravity: 14, bounce: [2.5, 4.5], fall: 0.8 };
+
+function rockGeometry() {
+  const b = new Batch();
+  b.add(shapes.ico(0.17), 0x9a9383, { s: [1, 0.8, 1.1], flat: true });
+  return b.geometry();
+}
 
 function chipGeometry() {
   const b = new Batch();
@@ -44,19 +52,20 @@ export function createBoarFx(root, dust) {
   const chipMesh = instanced(chipGeometry(), vertexMaterial(), CHIPS);
   const chips = Array.from({ length: CHIPS }, () => ({ left: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, sx: 0, sy: 0, size: 1 }));
   const starMesh = instanced(starGeometry(), new THREE.MeshBasicMaterial({ color: 0xffdf6a, side: THREE.DoubleSide }), STARS);
-  const waveMaterial = new THREE.MeshBasicMaterial({ color: HOT, transparent: true, opacity: 0, depthWrite: false });
+  const waveMaterial = new THREE.MeshBasicMaterial({ color: SHOCK, transparent: true, opacity: 0, depthWrite: false });
   const waveMesh = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2), waveMaterial);
   waveMesh.visible = false;
   waveMesh.renderOrder = 2;
   root.add(waveMesh);
+  const rockMesh = instanced(rockGeometry(), vertexMaterial(), ROCKS);
+  const rocks = [];
   let flying = false;
   let wave = 0;
   let trailAt = 0;
   let starSize = 0;
 
-  function shock(x, z, tint) {
+  function shock(x, z) {
     wave = WAVE.seconds;
-    waveMaterial.color.copy(tint);
     waveMesh.position.set(x, 0.06, z);
     waveMesh.visible = true;
   }
@@ -119,15 +128,58 @@ export function createBoarFx(root, dust) {
     chipMesh.visible = alive;
   }
 
+  function bounceOff(rock) {
+    const away = Math.atan2(rock.from.z - rock.z, rock.from.x - rock.x) + between(-0.7, 0.7);
+    const push = between(...ROCK.bounce);
+    Object.assign(rock, { falling: ROCK.fall, vx: Math.cos(away) * push, vy: between(2, 3.5), vz: Math.sin(away) * push });
+  }
+
+  function flyRock(rock, dt, boar) {
+    if (rock.falling === null) {
+      rock.age += dt;
+      const k = Math.min(1, rock.age / BOAR.stoneSeconds);
+      rock.x = rock.from.x + (boar.x + rock.dx - rock.from.x) * k;
+      rock.z = rock.from.z + (boar.z + rock.dz - rock.from.z) * k;
+      rock.y = ROCK.hand + (ROCK.target - ROCK.hand) * k + Math.sin(Math.PI * k) * ROCK.arc;
+      if (k < 1) return true;
+      if (rock.right) {
+        dust.burst(rock.x, rock.y, rock.z, 5, { power: 0.7, size: 1.1 });
+        return false;
+      }
+      bounceOff(rock);
+      return true;
+    }
+    rock.falling -= dt;
+    rock.vy -= ROCK.gravity * dt;
+    rock.x += rock.vx * dt;
+    rock.y = Math.max(0.1, rock.y + rock.vy * dt);
+    rock.z += rock.vz * dt;
+    return rock.falling > 0;
+  }
+
+  function moveRocks(dt, boar) {
+    for (let i = rocks.length - 1; i >= 0; i--) if (!flyRock(rocks[i], dt, boar)) rocks.splice(i, 1);
+    rockMesh.count = rocks.length;
+    rockMesh.visible = rocks.length > 0;
+    rocks.forEach((rock, i) => {
+      dummy.position.set(rock.x, rock.y, rock.z);
+      dummy.rotation.set(rock.age * 9 + rock.y * 3, rock.dx * 5, rock.age * 7);
+      dummy.scale.setScalar(rock.falling === null ? 1 : Math.min(1, rock.falling / 0.25));
+      dummy.updateMatrix();
+      rockMesh.setMatrixAt(i, dummy.matrix);
+    });
+    rockMesh.instanceMatrix.needsUpdate = true;
+  }
+
   return {
-    smash(at, dir, right) {
-      throwChips(at, dir);
-      shock(at.x - dir.x, at.z - dir.z, right ? HOT : COLD);
-      dust.burst(at.x, 0.4, at.z, 16, { power: 1.3, size: 2 });
+    hurl({ from, right }) {
+      if (rocks.length >= ROCKS) return;
+      rocks.push({ from, right, age: 0, falling: null, x: from.x, y: ROCK.hand, z: from.z, dx: between(-ROCK.spread, ROCK.spread), dz: between(-ROCK.spread, ROCK.spread), vx: 0, vy: 0, vz: 0 });
     },
-    thud(x, z) {
-      shock(x, z, COLD);
-      dust.burst(x, 0.15, z, 8, { power: 0.9, size: 1.5 });
+    smash(at, dir) {
+      throwChips(at, dir);
+      shock(at.x - dir.x, at.z - dir.z);
+      dust.burst(at.x, 0.4, at.z, 16, { power: 1.3, size: 2 });
     },
     trail(dt, boar, pawing) {
       if (!pawing && boar.speed < 5) return;
@@ -157,7 +209,8 @@ export function createBoarFx(root, dust) {
       }
       starMesh.instanceMatrix.needsUpdate = true;
     },
-    update(dt) {
+    update(dt, boar) {
+      if (rocks.length || rockMesh.visible) moveRocks(dt, boar);
       if (flying) moveChips(dt);
       if (wave <= 0) return;
       wave = Math.max(0, wave - dt);

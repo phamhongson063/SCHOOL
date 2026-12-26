@@ -1,4 +1,4 @@
-import { BOAR, ENERGY, HUNTING, MIND } from './config.js';
+import { BOAR, ENERGY, MIND } from './config.js';
 import { DAY_MINUTES, dayOf } from './clock.js';
 import { clamp } from './math.js';
 import { shuffle } from './random.js';
@@ -10,7 +10,7 @@ import { pickWeighted } from './lifeRules.js';
 
 export const BOAR_NAME = 'Vua Heo Rừng';
 export const BOAR_PLACE = 'Bãi heo rừng';
-export const BOAR_FIELD = { x: 112, z: -36, radius: 15.75, board: 13.5, width: 6, catch: 4.5 };
+export const BOAR_FIELD = { x: 112, z: -36, radius: 15.75, board: 13.5, width: 6 };
 export const BOAR_ENTRANCE = { corner: 1, x: 100.6 };
 export const BOARDS = [
   { x: 0, z: -1 },
@@ -36,7 +36,9 @@ const REST_SPREAD = 0.24;
 const CORE = 2.4;
 const DETOUR = 3.8;
 const FRONT = { from: 2, cos: Math.cos((28 * Math.PI) / 180) };
-const SIDESTEP = { lane: 1.7, clear: 2.3 };
+const CENTER_PATH = 5;
+const AIM_SPREAD = 2;
+const LANE_CLEAR = 0.8;
 
 export const boardPoint = (board, across, ahead) => {
   const side = BOARDS[board];
@@ -69,18 +71,9 @@ export function boardOf(x, z) {
   return board < 0 ? null : board;
 }
 
-export function boardHit(dir) {
-  const board = BOARDS.findIndex((side) => {
-    const ahead = dir.x * side.x + dir.z * side.z;
-    if (ahead <= 0) return false;
-    const across = Math.abs(dir.x * side.z - dir.z * side.x);
-    return (across / ahead) * BOAR_FIELD.board <= BOAR_FIELD.catch;
-  });
-  return board < 0 ? null : board;
-}
-
-export function aroundBoar(from, to) {
-  const { x: cx, z: cz } = BOAR_FIELD;
+export function aroundBoar(from, to, boar = BOAR_FIELD) {
+  const { x: cx, z: cz } = boar;
+  if (Math.hypot(cx - BOAR_FIELD.x, cz - BOAR_FIELD.z) > CENTER_PATH) return to;
   const dx = to.x - from.x;
   const dz = to.z - from.z;
   const len2 = dx * dx + dz * dz;
@@ -100,14 +93,36 @@ export function aroundBoar(from, to) {
   return { x: cx + (ox / gap) * DETOUR, z: cz + (oz / gap) * DETOUR };
 }
 
-export function sidestep(at, origin, dir) {
-  const dx = at.x - origin.x;
-  const dz = at.z - origin.z;
-  if (dx * dir.x + dz * dir.z < 0) return null;
-  const across = dx * dir.z - dz * dir.x;
-  if (Math.abs(across) >= SIDESTEP.lane) return null;
-  const move = (across >= 0 ? 1 : -1) * SIDESTEP.clear - across;
-  return { x: at.x + dir.z * move, z: at.z - dir.x * move };
+const acrossBoard = (board, { x, z }) => BOARDS[board].x * (z - BOAR_FIELD.z) - BOARDS[board].z * (x - BOAR_FIELD.x);
+
+function laneTo(origin, board, spots) {
+  const middle = spots.reduce((sum, spot) => sum + acrossBoard(board, spot), 0) / spots.length;
+  const end = boardPoint(board, clamp(middle, -AIM_SPREAD, AIM_SPREAD), BOAR_FIELD.board);
+  const length = Math.hypot(end.x - origin.x, end.z - origin.z);
+  return { board, length, from: { x: origin.x, z: origin.z }, dir: { x: (end.x - origin.x) / length, z: (end.z - origin.z) / length } };
+}
+
+export function laneSpot({ from, dir }, at) {
+  const dx = at.x - from.x;
+  const dz = at.z - from.z;
+  return { ahead: dx * dir.x + dz * dir.z, across: dx * dir.z - dz * dir.x };
+}
+
+export function inLane(lane, at) {
+  const { ahead, across } = laneSpot(lane, at);
+  return ahead > 0 && ahead < lane.length && Math.abs(across) < BOAR.laneHalf;
+}
+
+export function leaveLane(lane, at) {
+  const { across } = laneSpot(lane, at);
+  const move = (across >= 0 ? 1 : -1) * (BOAR.laneHalf + LANE_CLEAR) - across;
+  return { x: at.x + lane.dir.z * move, z: at.z - lane.dir.x * move };
+}
+
+export function counterLane(places, right, origin = BOAR_FIELD) {
+  const crowds = BOARDS.map((_, board) => places.filter((place) => place.board === board).map((place) => place.at));
+  const target = pickWeighted(crowds.map((spots, board) => ({ board, weight: board === right ? 0 : spots.length })));
+  return target ? laneTo(origin, target.board, crowds[target.board]) : null;
 }
 
 export const huntStart = (day) => day * DAY_MINUTES + BOAR.start;
@@ -123,30 +138,21 @@ export const huntTime = (now) => now >= huntStart(dayOf(now)) && now < huntEnd(d
 export const huntShareLeft = (day, now) => clamp((huntEnd(day) - now) / BOAR.minutes, 0, 1);
 export const huntStayMinutes = (now) => huntEnd(dayOf(now)) - Math.max(now, huntGatherAt(dayOf(now)));
 
-export const chargeSpeed = (rage) => BOAR.speed + BOAR.rage.speed * rage;
-export const windupSeconds = (rage) => BOAR.windupSeconds - BOAR.rage.windup * rage;
-export const ROUND_MINUTES = (BOAR.thinkSeconds + BOAR.windupSeconds + BOAR_FIELD.board / BOAR.speed + BOAR.stunSeconds) / 60;
+export const ROUND_MINUTES = (BOAR.thinkSeconds + BOAR.throwSeconds + BOAR.windupSeconds + BOAR_FIELD.board / BOAR.speed + BOAR.shakeSeconds) / 60;
 
-export function dodgeOdds({ energy, skill, rage }) {
-  const { base, rage: cut, tired, skill: gain, range } = BOAR.dodge;
-  return clamp(base - cut * rage - (energy < ENERGY.low ? tired : 0) + (skill - 0.5) * gain, ...range);
-}
-
-export function pullOf({ lures = 0, distance = BOAR.pull.near }) {
-  const near = Math.max(BOAR.pull.far, (BOAR.pull.near / Math.max(2, distance)) ** 2);
-  return (1 + BOAR.pull.lure * Math.sqrt(lures)) * near;
+export function dodgeOdds({ energy, skill }) {
+  const { base, tired, skill: gain, range } = BOAR.dodge;
+  return clamp(base - (energy < ENERGY.low ? tired : 0) + (skill - 0.5) * gain, ...range);
 }
 
 export const nextMight = (might, won) => clamp(might * (won ? BOAR.might.up : BOAR.might.down), ...BOAR.might.range);
 export const headHp = (might) => BOAR.hpPerHead * might;
-export const huntPoints = ({ lures = 0, backs = 0 }) => lures * BOAR.points.lure + backs * BOAR.points.back;
-export const huntDamage = ({ lures = 0, backs = 0 }) => lures + backs;
-export const huntIntellect = (points) => Math.min(BOAR.intellectCap, Math.floor(points / BOAR.intellectPer));
+export const huntIntellect = (hits) => Math.min(BOAR.intellectCap, Math.floor(hits / BOAR.intellectPer));
 export const huntPurse = (won) => (won ? BOAR.purse : Math.floor(BOAR.purse * BOAR.consolation));
 
 export function huntShares(rows, pot) {
-  const total = rows.reduce((sum, row) => sum + row.points, 0);
-  return rows.map((row) => ({ ...row, prize: total > 0 ? Math.floor((pot * row.points) / total) : 0, intellect: huntIntellect(row.points) }));
+  const total = rows.reduce((sum, row) => sum + row.hits, 0);
+  return rows.map((row) => ({ ...row, prize: total > 0 ? Math.floor((pot * row.hits) / total) : 0, intellect: huntIntellect(row.hits) }));
 }
 
 const huntDeck = () => BOAR.decks.find((id) => DECKS[id]?.cards.length >= BOARDS.length) ?? null;
@@ -188,6 +194,6 @@ const RISK_HITS = 1;
 export function huntWorth({ pot, heads, need, diligence, caution, share }) {
   const money = (BOAR.hope * Math.min(pot, huntPurse(true)) + (1 - BOAR.hope) * Math.min(pot, huntPurse(false))) / (heads + 1);
   const intellect = (BOAR.intellectCap / 2) * MIND.intellectValue * diligence;
-  const risk = HUNTING.boarHit * RISK_HITS * MIND.energyCoin * (0.5 + caution);
+  const risk = BOAR.hitEnergy * RISK_HITS * MIND.energyCoin * (0.5 + caution);
   return (need * money + intellect + BOAR.joy * BOAR.minutes) * share - need * BOAR.fee - risk;
 }

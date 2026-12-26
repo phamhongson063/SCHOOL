@@ -6,8 +6,10 @@ import { makeRandom } from './random.js';
 import { GROUND_LAYER } from './scenery.js';
 import { pooledLight } from './lightPool.js';
 import { createLanternGlow } from './lanternGlow.js';
+import { BOAR } from './config.js';
 import { BOARDS, BOAR_FIELD, boardPoint } from './boarRules.js';
 import { createBoarFx } from './boarFx.js';
+import { BOAR_LEGS, boarBodyGeometry, boarLegGeometry } from './boarModel.js';
 
 const VIEW_DISTANCE = 90;
 const BOAR_SCALE = 2.3;
@@ -20,16 +22,13 @@ const SAND_LAYER = GROUND_LAYER.earth + 0.1;
 const BOARD_SCALE = 1.5;
 const PLANK_WIDTH = BOAR_FIELD.width / BOARD_SCALE;
 const RISE = { seconds: 0.45, gap: 0.08 };
-const LEGS = [
-  [0.17, 0.3],
-  [-0.17, 0.3],
-  [0.17, -0.32],
-  [-0.17, -0.32],
-];
 const WOOD = { plank: 0xa9794a, dark: 0x6e4a2c, post: 0x5a3a24, straw: 0xd8b765, strawDark: 0xb08d42, sand: 0xc9a877, line: 0xe8dcc0 };
 const LANTERN = { y: 2.98, color: 0xffd9a0, glow: 0.9 };
 const LAMP = { color: 0xffd29a, intensity: 135, distance: 39, height: 10.5 };
 const FACE_GLOW = 0.6;
+const LANE = { color: 0xff3320, faint: 0.24, strong: 0.42 };
+const AIM_BOX = [1.3, 1.5, 2.5];
+const WOUNDED = { angry: 0.5, limping: 0.2 };
 const BUNTING = [0xb8402f, 0x2f6ea8, 0xe8dcc0, 0x3f8a4a];
 
 export const boarFieldObstacles = () => {
@@ -49,6 +48,31 @@ function postSpots() {
     const angle = ((i + 0.5) * Math.PI * 2) / POSTS;
     return { x: BOAR_FIELD.x + Math.cos(angle) * (BOAR_FIELD.radius + 0.4), z: BOAR_FIELD.z + Math.sin(angle) * (BOAR_FIELD.radius + 0.4) };
   });
+}
+
+function createLane(root) {
+  const strip = (order, opacity) => {
+    const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: LANE.color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 - order, polygonOffsetUnits: -4 - order }));
+    mesh.renderOrder = SAND_LAYER + 0.3 + order * 0.1;
+    mesh.visible = false;
+    root.add(mesh);
+    return mesh;
+  };
+  const strips = [strip(0, LANE.faint), strip(1, LANE.strong)];
+  return (round, t) => {
+    const lane = round?.lane;
+    const shown = !!lane && (round.stage === 'windup' || round.stage === 'charge');
+    for (const mesh of strips) mesh.visible = shown;
+    if (!shown) return;
+    const filled = round.stage === 'windup' ? 1 - round.left / round.limit : 1;
+    strips.forEach((mesh, i) => {
+      mesh.position.set(lane.from.x, 0.03 + i * 0.004, lane.from.z);
+      mesh.rotation.y = Math.atan2(lane.dir.x, lane.dir.z);
+      mesh.scale.set(BOAR.laneHalf * 2, 1, Math.max(0.01, lane.length * (i ? filled : 1)));
+    });
+    strips[0].material.opacity = LANE.faint + Math.sin(t * 14) * 0.06;
+  };
 }
 
 function groundMeshes() {
@@ -125,41 +149,6 @@ function stumpGeometry() {
   return b.geometry();
 }
 
-function bodyGeometry() {
-  const b = new Batch();
-  const hide = 0x5a4334;
-  const dark = 0x3a2a20;
-  const mane = 0x241a14;
-  b.add(shapes.sphere(0.37, 18, 13), hide, { p: [0, 0.56, -0.08], s: [0.92, 0.88, 1.42], paint: (x, y) => (y < -0.14 ? 0x7a5e4a : hide) });
-  b.add(shapes.sphere(0.33, 16, 12), dark, { p: [0, 0.68, 0.2], s: [0.94, 0.92, 1.05] });
-  b.add(shapes.sphere(0.25, 16, 12), hide, { p: [0, 0.58, 0.56], s: [0.92, 0.9, 1.15] });
-  b.add(shapes.cylinder(0.105, 0.15, 0.24, 12), 0x6e5240, { p: [0, 0.5, 0.84], r: [Math.PI / 2, 0, 0] });
-  b.add(shapes.cylinder(0.115, 0.115, 0.05, 14), 0xb07a6a, { p: [0, 0.5, 0.97], r: [Math.PI / 2, 0, 0] });
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8;
-    b.add(shapes.cone(0.055, 0.26 - Math.abs(t - 0.35) * 0.16, 5), mane, { p: [0, 0.98 - t * t * 0.13, 0.42 - t * 0.82], r: [-0.55, 0, 0], s: [0.8, 1, 1.3] });
-  }
-  for (const side of [-1, 1]) {
-    b.add(shapes.sphere(0.02, 6, 5), 0x2a1a16, { p: [side * 0.045, 0.51, 0.995] });
-    b.limb([side * 0.11, 0.44, 0.84], [side * 0.2, 0.5, 0.98], 0.032, 0xf4ead2, { capsule: false, radiusEnd: 0.022, seg: 7 });
-    b.limb([side * 0.2, 0.5, 0.98], [side * 0.21, 0.68, 1.02], 0.023, 0xf4ead2, { capsule: false, radiusEnd: 0.004, seg: 7 });
-    b.add(shapes.sphere(0.042, 10, 8), 0xf6e3c0, { p: [side * 0.145, 0.67, 0.74] });
-    b.add(shapes.sphere(0.026, 8, 6), 0xc0281a, { p: [side * 0.16, 0.67, 0.772] });
-    b.add(shapes.box(0.12, 0.03, 0.05), mane, { p: [side * 0.145, 0.725, 0.76], r: [0.2, 0, side * 0.5] });
-    b.add(shapes.cone(0.08, 0.19, 6), dark, { p: [side * 0.17, 0.85, 0.48], r: [0.1, 0, side * -0.45], s: [1, 1, 0.55] });
-  }
-  b.limb([0, 0.66, -0.58], [0.05, 0.5, -0.74], 0.022, dark, { seg: 6 });
-  b.add(shapes.sphere(0.045, 7, 5), mane, { p: [0.05, 0.47, -0.76] });
-  return b.geometry();
-}
-
-function legGeometry() {
-  const b = new Batch();
-  b.add(shapes.cylinder(0.085, 0.055, 0.34, 9), 0x3a2a20, { p: [0, -0.15, 0] });
-  b.add(shapes.cylinder(0.06, 0.07, 0.07, 9), 0x1c1410, { p: [0, -0.32, 0.01] });
-  return b.geometry();
-}
-
 function wrapText(ctx, text, width, lines) {
   const out = [];
   let line = '';
@@ -232,6 +221,11 @@ function canvasTexture(width, height, paint) {
   return { texture, repaint };
 }
 
+function isWithin(object, group) {
+  for (let node = object; node; node = node.parent) if (node === group) return true;
+  return false;
+}
+
 export function createBoarField(scene, { dust }) {
   const root = new THREE.Group();
   scene.add(root);
@@ -276,14 +270,17 @@ export function createBoarField(scene, { dust }) {
   const beast = new THREE.Group();
   beast.scale.setScalar(BOAR_SCALE);
   const hide = toonMaterial({ vertexColors: true, muted: true, emissive: 0xc02010, emissiveIntensity: 0 });
-  const body = new THREE.Mesh(bodyGeometry(), hide);
-  const legShape = legGeometry();
-  const legs = LEGS.map(([x, z]) => {
-    const leg = new THREE.Mesh(legShape, hide);
-    leg.position.set(x, 0.355, z);
+  const body = new THREE.Mesh(boarBodyGeometry(), hide);
+  const frontLeg = boarLegGeometry(true);
+  const hindLeg = boarLegGeometry(false);
+  const legs = BOAR_LEGS.map(({ x, y, z, front }) => {
+    const leg = new THREE.Mesh(front ? frontLeg : hindLeg, hide);
+    leg.position.set(x, y, z);
     return leg;
   });
-  beast.add(body, ...legs);
+  const aimBox = new THREE.Mesh(new THREE.BoxGeometry(...AIM_BOX).translate(0, 0.7, 0.1), hide);
+  aimBox.visible = false;
+  beast.add(body, ...legs, aimBox);
   root.add(beast);
   const shadow = createBlobShadow(root, 1.5);
   let word = '';
@@ -293,6 +290,7 @@ export function createBoarField(scene, { dust }) {
   root.add(label);
 
   const fx = createBoarFx(root, dust);
+  const paintLane = createLane(root);
   let shownRound = null;
   let stride = 0;
   let nearby = false;
@@ -345,10 +343,13 @@ export function createBoarField(scene, { dust }) {
   }
 
   function animateBoar(dt, t, boar, view, beaten) {
-    const { round, rage } = view;
-    const dazed = beaten || (round?.stage === 'stun' && round.outcome === 'right');
+    const { round } = view;
+    const dazed = beaten || (round?.stage === 'stun' && round.outcome === 'daze');
+    const health = view.maxHp > 0 ? view.hp / view.maxHp : 1;
+    const limp = !beaten && health < WOUNDED.limping && boar.speed > 0.1 ? 1 : 0;
     fall += ((beaten ? 1 : 0) - fall) * (1 - Math.exp(-5 * dt));
-    const pawing = round?.stage === 'windup';
+    const pawing = boar.act === 'paw';
+    const flinch = boar.act === 'flinch' ? 1 : 0;
     stride += boar.speed * dt * 2.6;
     const swing = boar.speed > 0.1 ? 0.55 + Math.min(0.35, boar.speed * 0.04) : 0;
     legs.forEach((leg, i) => {
@@ -357,10 +358,10 @@ export function createBoarField(scene, { dust }) {
     if (pawing) legs[0].rotation.x = -0.5 + Math.sin(t * 17) * 0.5;
     const crouch = pawing ? 0.1 : 0;
     const bob = boar.speed > 0.1 ? Math.abs(Math.sin(stride)) * 0.07 : Math.sin(t * 2.2) * 0.012;
-    const shiver = round?.locked && pawing ? Math.sin(t * 70) * 0.018 : 0;
-    beast.position.set(boar.x + shiver, (bob + fall * 0.16) * BOAR_SCALE, boar.z);
-    beast.rotation.set(crouch + (boar.speed > 5 ? 0.07 : 0), boar.heading + (dazed ? Math.sin(t * 5) * 0.12 : 0), (dazed ? Math.sin(t * 3.4) * 0.11 * (1 - fall) : 0) + fall * 1.35, 'YXZ');
-    const heat = Math.min(0.42, rage * 0.12 + (pawing ? 0.08 : 0));
+    const shiver = flinch || round?.stage === 'windup' ? Math.sin(t * 70) * 0.03 : 0;
+    beast.position.set(boar.x + shiver, (bob + fall * 0.24 + flinch * 0.05) * BOAR_SCALE, boar.z);
+    beast.rotation.set(crouch - flinch * 0.12 + (boar.speed > 5 ? 0.07 : 0) + limp * Math.sin(stride) * 0.06, boar.heading + (dazed ? Math.sin(t * 5) * 0.12 : 0), (dazed ? Math.sin(t * 3.4) * 0.11 * (1 - fall) : 0) + limp * Math.sin(stride) * 0.09 + fall * 1.35, 'YXZ');
+    const heat = (health < WOUNDED.angry ? 0.2 : 0) + (round?.stage === 'windup' ? 0.16 : 0);
     hide.emissiveIntensity += (heat - hide.emissiveIntensity) * (1 - Math.exp(-6 * dt));
     shadow.place(boar.x, 0, boar.z, 0);
     label.visible = !!round;
@@ -394,10 +395,16 @@ export function createBoarField(scene, { dust }) {
       board.whole.scale.set(1, 1, 1);
       board.whole.visible = false;
       board.broken.visible = true;
-      fx.smash(board.at, event.dir, event.right);
+      fx.smash(board.at, event.dir);
     },
-    thud(x, z) {
-      if (nearby) fx.thud(x, z);
+    hurl(event) {
+      if (nearby) fx.hurl(event);
+    },
+    aimedAt: (raycaster) => beast.visible && raycaster.intersectObject(aimBox, false).length > 0,
+    boardAt(raycaster) {
+      const hit = raycaster.intersectObjects(boards.map((board) => board.group), true)[0];
+      const at = hit ? boards.findIndex(({ group }) => isWithin(hit.object, group)) : -1;
+      return at < 0 ? null : at;
     },
     update(dt, t, camera, hunt, { shown, beaten, now, night }) {
       nearby = Math.hypot(camera.position.x - BOAR_FIELD.x, camera.position.z - BOAR_FIELD.z) < VIEW_DISTANCE;
@@ -405,13 +412,14 @@ export function createBoarField(scene, { dust }) {
       if (!nearby) return;
       light(t, night);
       animateBoards(dt);
-      fx.update(dt);
+      fx.update(dt, hunt.boar);
       if (present && !shown) dust.burst(hunt.boar.x, 0.3, hunt.boar.z, 14, { power: 1, size: 2.2 });
       present = shown;
       beast.visible = shown;
       shadow.setVisible(shown);
       if (!shown) {
         label.visible = false;
+        paintLane(null, t);
         fx.stars(t, false);
         fall = 0;
         clear();
@@ -421,6 +429,7 @@ export function createBoarField(scene, { dust }) {
       if (view.round) write(view.round);
       else if (!beaten) clear();
       animateBoar(dt, t, hunt.boar, view, beaten);
+      paintLane(view.round, t);
     },
   };
 }

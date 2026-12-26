@@ -173,6 +173,7 @@ export class RestBehavior {
     if (this.state === 'resting') return this.lyingDown ? (inStudyRoom(this.position) ? 'studyRest' : 'rest') : 'idle';
     if (this.state === 'seated' && this.studying) return this.lampOn(ctx) ? 'lampStudy' : 'study';
     if (this.state === 'seated' || this.state === 'teaching') return 'seated';
+    if (this.boarAct) return 'idle';
     return activityOf(this.velocity, this.walkSpeed, this.runSpeed);
   }
 

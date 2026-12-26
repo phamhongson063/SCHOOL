@@ -2,8 +2,16 @@ import { el } from './dialog.js';
 
 const LOW_SECONDS = 3;
 const RING = 2 * Math.PI * 15;
-const STATUS = { windup: 'Nó sắp lao!', charge: 'Né!' };
-const OUTCOMES = { right: 'Trúng bia!', wrong: 'Sai bia, heo nổi điên!', hit: 'Bị húc!', miss: 'Trượt!' };
+const TIMED = new Set(['think', 'throw']);
+const DANGER = new Set(['windup', 'charge']);
+
+function statusOf(round, threatened) {
+  if (round.stage === 'throw') return round.mine?.board === null || !round.mine ? 'Chưa chọn bia!' : '🪨'.repeat(round.mine.stones);
+  if (DANGER.has(round.stage)) return round.struck ? 'Bị húc!' : threatened ? 'Né!' : '';
+  if (round.stage !== 'stun') return '';
+  if (round.struck) return 'Bị húc!';
+  return round.outcome === 'daze' ? 'Heo choáng!' : '';
+}
 
 export function createBoarPanel() {
   const panel = document.getElementById('boarPanel');
@@ -38,9 +46,9 @@ export function createBoarPanel() {
       panel.hidden = !on;
       if (!on) shown = null;
     },
-    render({ round, hp, maxHp, rage }, standing) {
+    render({ round, hp, maxHp }, standing, threatened) {
       health.style.transform = `scaleX(${maxHp > 0 ? Math.max(0, hp / maxHp) : 1})`;
-      panel.classList.toggle('angry', rage > 0);
+      panel.classList.toggle('angry', maxHp > 0 && hp / maxHp < 0.5);
       choices.hidden = !round;
       if (!round) {
         word.textContent = '🐗';
@@ -48,21 +56,23 @@ export function createBoarPanel() {
         return;
       }
       if (round.id !== shown) write(round);
-      const done = round.stage === 'stun';
-      const next = `${round.stage}:${standing}`;
+      const known = round.stage !== 'think';
+      const chosen = known ? round.mine?.board ?? null : standing;
+      const words = statusOf(round, threatened);
+      const next = `${round.stage}:${chosen}:${words}`;
       if (next !== state) {
         state = next;
-        reading.textContent = done && round.reading !== round.word ? round.reading : '';
-        status.textContent = done ? OUTCOMES[round.outcome] : STATUS[round.stage] ?? '';
+        reading.textContent = known && round.reading !== round.word ? round.reading : '';
+        status.textContent = words;
         chips.forEach((chip, i) => {
-          chip.classList.toggle('on', i === standing);
-          chip.classList.toggle('right', done && i === round.right);
-          chip.classList.toggle('wrong', done && round.outcome === 'wrong' && i === round.board);
+          chip.classList.toggle('on', i === chosen);
+          chip.classList.toggle('right', known && i === round.right);
+          chip.classList.toggle('wrong', known && i === chosen && i !== round.right);
         });
       }
-      const thinking = round.stage === 'think';
-      ring.style.strokeDashoffset = `${RING * (1 - (thinking ? round.left / round.limit : 0))}`;
-      timer.classList.toggle('low', thinking && round.left <= LOW_SECONDS);
+      const timed = TIMED.has(round.stage);
+      ring.style.strokeDashoffset = `${RING * (1 - (timed ? round.left / round.limit : 0))}`;
+      timer.classList.toggle('low', timed && round.left <= LOW_SECONDS);
     },
   };
 }

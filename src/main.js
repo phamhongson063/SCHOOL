@@ -58,7 +58,8 @@ import { glyphsOf } from './fireworksRules.js';
 import { createBoarHunt } from './boarHunt.js';
 import { boarFieldObstacles, createBoarField } from './boarField.js';
 import { createBoarPanel } from './boarPanel.js';
-import { BOAR_ENTRANCE, BOAR_FIELD, BOAR_NAME, BOAR_PLACE, boardOf, huntGatherAt, huntStart, huntTime, inBoarField, restSpot } from './boarRules.js';
+import { CheerPose } from './cheerPoses.js';
+import { BOAR_ENTRANCE, BOAR_FIELD, BOAR_NAME, BOAR_PLACE, boardOf, boardPoint, inLane, huntGatherAt, huntStart, huntTime, inBoarField, restSpot } from './boarRules.js';
 import { fireworksSkyMinutes, fireworksWindow } from './fireworksSchedule.js';
 import { createLoto } from './loto.js';
 import { createLotoCourt } from './lotoCourt.js';
@@ -1108,7 +1109,7 @@ const boarHunt = createBoarHunt({
   award: (id, intellect) => ledger.purse(id).addIntellect(intellect),
   hurt: (id) => {
     const target = ledger.purse(id);
-    const lost = Math.min(target.energy, HUNTING.boarHit);
+    const lost = Math.min(target.energy, BOAR.hitEnergy);
     if (lost > 0) target.spendEnergy(lost);
   },
   human: (id) => id === PLAYER,
@@ -1119,6 +1120,7 @@ const boarHunt = createBoarHunt({
 town.boarHunt = boarHunt;
 const boarField = createBoarField(scene, { dust });
 const boarPanel = createBoarPanel();
+const playerThrow = new CheerPose();
 town.lanternDesk = district.lanternDesk;
 town.hallDesk = district.hallDesk;
 const everyone = [{ id: PLAYER, name: 'Bạn' }, ...town.all.map((member) => ({ id: member.id, name: member.name })), ...SHOPKEEPERS, ...CLASS_TEACHERS];
@@ -1912,6 +1914,7 @@ function clickTargets() {
 function sceneClick(clientX, clientY, run) {
   pointer.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
+  if (boarClick()) return true;
   const targets = clickTargets();
   if (roof.visible) targets.push(roof);
   const hit = raycaster.intersectObjects(targets, true)[0];
@@ -2834,16 +2837,34 @@ function updateFireworks(dt, t) {
 
 const BOAR_CALL = 'boarCall';
 const BOAR_RESULT_KEY = 'langsch.boarResult';
-const BOAR_VIEW = { beaten: 5, shake: 0.32, power: 0.13 };
+const BOAR_VIEW = { beaten: 5, shake: 0.32, power: 0.13, throw: 0.45, stand: 9.5 };
 const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let boarBeatenUntil = -Infinity;
 let boarShake = 0;
+let playerThrowUntil = -Infinity;
 let boarWasInside = false;
 let boarRemindedFor = null;
 let boarAnnounced = null;
 
 const playerInBoarField = () => inBoarField(player.position.x, player.position.z);
 const playerHunting = () => boarHunt.playing(PLAYER, context.minutes) && playerInBoarField();
+
+function boarClick() {
+  if (!playerHunting()) return false;
+  if (!boarHunt.choosing) {
+    if (!boarField.aimedAt(raycaster)) return false;
+    boarHunt.throwStone(PLAYER, player.position);
+    return true;
+  }
+  const board = boarField.boardAt(raycaster);
+  if (board === null) return false;
+  leaveLine();
+  player.getUp();
+  stopWork();
+  const { x, z } = boardPoint(board, 0, BOAR_VIEW.stand);
+  player.requestMove(new THREE.Vector3(x, 0, z), true);
+  return true;
+}
 
 function boarJoinable() {
   return boarHunt.signOpen(context.minutes) && !boarHunt.joined(PLAYER, context.minutes);
@@ -2879,13 +2900,17 @@ boarHunt.onEvent((event) => {
   town.boarEvent(event);
   if (event.type === 'smash') {
     boarField.smash(event);
-    if (!watching) return;
-    boarShake = BOAR_VIEW.shake;
-    if (event.right) uiSounds.correct();
-    else uiSounds.wrong();
-  } else if (event.type === 'miss') boarField.thud(event.x, event.z);
-  else if (event.type === 'hit') {
-    boarField.thud(boarHunt.boar.x, boarHunt.boar.z);
+    if (watching) boarShake = BOAR_VIEW.shake;
+  } else if (event.type === 'throw') {
+    boarField.hurl(event);
+    if (event.id !== PLAYER) return;
+    playerThrowUntil = clock.elapsedTime + BOAR_VIEW.throw;
+    if (!player.path) player.faceToward(boarHunt.boar.x, boarHunt.boar.z);
+    uiSounds.pop();
+  } else if (event.type === 'reveal') {
+    if (event.right.includes(PLAYER)) uiSounds.correct();
+    else if (event.wrong.includes(PLAYER)) uiSounds.wrong();
+  } else if (event.type === 'hit') {
     if (event.id !== PLAYER) return;
     stopWork();
     leaveLine();
@@ -2938,7 +2963,7 @@ function reportBoar(now) {
   if (today && mine.intellect > 0) regen.intellect(mine.intellect, player.position);
   const gifts = [mine.prize > 0 ? coins(mine.prize) : '', mine.intellect > 0 ? `+${mine.intellect} trí lực` : ''].filter(Boolean).join(' · ');
   const when = today ? '' : ` ${dateText(last.day * DAY_MINUTES)}`;
-  mailbox.notify({ icon: '🐗', lines: [`${BOAR_NAME}${when}: ${last.won ? 'cả làng thắng' : 'heo chạy thoát'} · Bạn dụ đúng ${mine.lures} lần${gifts ? ` · ${gifts}` : ''}`], keep: true, expires: endOfDay() });
+  mailbox.notify({ icon: '🐗', lines: [`${BOAR_NAME}${when}: ${last.won ? 'cả làng thắng' : 'heo chạy thoát'} · Bạn ném trúng ${mine.hits} viên${gifts ? ` · ${gifts}` : ''}`], keep: true, expires: endOfDay() });
 }
 
 function updateBoar(dt, t, night) {
@@ -2949,7 +2974,11 @@ function updateBoar(dt, t, night) {
   const inside = playerInBoarField();
   const playing = playerHunting();
   boarPanel.show(playing);
-  if (playing) boarPanel.render(boarHunt.view(now), boardOf(player.position.x, player.position.z));
+  if (playing) {
+    const view = boarHunt.view(now, PLAYER);
+    boarPanel.render(view, boardOf(player.position.x, player.position.z), !!view.round?.lane && inLane(view.round.lane, player.position));
+  }
+  playerThrow.update(avatar, t < playerThrowUntil ? 'throw' : null, t, dt);
   if (inside && !boarWasInside && boarJoinable() && hasEntered() && !popupOpen()) openBoarDesk();
   boarWasInside = inside;
   if (!hasEntered()) return;

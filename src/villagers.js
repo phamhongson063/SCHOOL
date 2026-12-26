@@ -706,13 +706,23 @@ export class Town {
 
   boarEvent(event) {
     const memberOf = (id) => this.members.find((member) => member.id === id && member.state === 'boar');
-    if (event.type === 'windup') memberOf(event.target)?.boarSay('target', 0.6);
+    const fighters = () => this.members.filter((member) => member.state === 'boar');
+    if (event.type === 'throw') memberOf(event.id)?.hurlBoar();
+    else if (event.type === 'reveal') {
+      for (const id of event.right) memberOf(id)?.boarSay('right', 0.3);
+      for (const id of event.wrong) memberOf(id)?.boarSay('wrong', 0.4);
+    } else if (event.type === 'windup') for (const id of event.threatened) memberOf(id)?.boarSay('target', 0.6);
     else if (event.type === 'hit') memberOf(event.id)?.tossBoar(event.dx, event.dz);
-    else if (event.type === 'smash') {
-      memberOf(event.target)?.boarSay(event.right ? 'lure' : 'wrong', 0.9);
-      if (event.right) for (const id of event.backers) if (id !== event.target) memberOf(id)?.boarSay('right', 0.35);
+    else if (event.type === 'daze') {
+      for (const member of fighters()) {
+        member.reactBoar('daze');
+        member.boarSay('daze', 0.35);
+      }
     } else if (event.type === 'finish') {
-      for (const member of this.members) if (member.state === 'boar') member.boarSay(event.won ? 'won' : 'lost', 0.7);
+      for (const member of fighters()) {
+        member.reactBoar(event.won ? 'won' : 'lost');
+        member.boarSay(event.won ? 'won' : 'lost', 0.7);
+      }
     }
   }
 
