@@ -74,10 +74,16 @@ export class FireworksBehavior {
     this.stayFireworks();
   }
 
+  staysAtFireworks(ctx) {
+    if (this.lotoSeatWanted(ctx)) return false;
+    if (this.fireworksSeatWanted(ctx)) return true;
+    return this.fireworksWaitWanted(ctx) && !this.replanWhileWaiting(ctx);
+  }
+
   stayFireworks() {
     const field = this.town.fireworksField;
     const ctx = this.town.context;
-    if (!field || this.lotoSeatWanted(ctx) || !(this.fireworksSeatWanted(ctx) || this.fireworksWaitWanted(ctx))) {
+    if (!field || !this.staysAtFireworks(ctx)) {
       this.endFireworks();
       return;
     }

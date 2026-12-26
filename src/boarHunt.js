@@ -87,7 +87,7 @@ function load() {
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hurt, human, energyOf, skillOf }) {
+export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hurt, human, able, energyOf, skillOf }) {
   const state = load();
   const store = createStore(KEY, () => state);
   const listeners = [];
@@ -99,7 +99,7 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
     for (const listener of listeners) listener(event);
   };
   const huntAt = (now) => (state.hunt?.day === dayOf(now) ? state.hunt : null);
-  const crowd = (hunt) => (hunt ? hunt.entrants.filter((id) => !human(id)).length : 0);
+  const fitCrew = (hunt) => (hunt ? hunt.entrants.filter((id) => !human(id) && able(id)).length : 0);
   const bump = (tally, id) => {
     tally[id] = (tally[id] ?? 0) + 1;
   };
@@ -376,7 +376,7 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
       if (!huntSignOpen(now) && !(human(who) && huntTime(now))) return 'closed';
       if (huntAt(now)?.phase === 'done') return 'closed';
       if (huntAt(now)?.entrants.includes(who)) return 'already';
-      if (!human(who) && crowd(huntAt(now)) >= BOAR.crew) return 'full';
+      if (!human(who) && fitCrew(huntAt(now)) >= BOAR.crew) return 'full';
       if (!charge(who, BOAR.fee)) return 'poor';
       if (!huntAt(now)) state.hunt = blankHunt(dayOf(now));
       const { hunt } = state;
@@ -410,7 +410,7 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hur
     },
     roomFor(id, now) {
       const hunt = huntAt(now);
-      return !hunt || (hunt.phase !== 'done' && (hunt.entrants.includes(id) || crowd(hunt) < BOAR.crew));
+      return !hunt || (hunt.phase !== 'done' && (hunt.entrants.includes(id) || fitCrew(hunt) < BOAR.crew));
     },
     clash(who, now, span) {
       const hunt = huntAt(now);

@@ -1112,6 +1112,7 @@ const boarHunt = createBoarHunt({
     if (lost > 0) target.spendEnergy(lost);
   },
   human: (id) => id === PLAYER,
+  able: (id) => town.members.find((member) => member.id === id)?.boarAhead() ?? false,
   energyOf: (id) => ledger.purse(id).energy,
   skillOf: (id) => traits.skill(id, 'hunt'),
 });
@@ -1218,9 +1219,9 @@ function gainIntellect() {
   uiSounds.correct();
 }
 
-function dropIntellect(claim = null) {
+function dropIntellect(source) {
   if (Math.random() >= CERTIFY.dropChance) return;
-  if (claim && !claim()) return;
+  if (!economy.claimDrop(source, PLAYER)) return;
   gainIntellect();
 }
 
@@ -1239,7 +1240,7 @@ function harvestPrize() {
 
 const answerSound = (right) => (right ? uiSounds.correct() : uiSounds.wrong());
 
-function sideAsk(options, skipEmpty, onCorrect = () => dropIntellect()) {
+function sideAsk(options, skipEmpty, onCorrect) {
   return kanjiQuiz.ask({ closeAfter: QUIZ.closeMs, onAnswer: answerSound, ...options, keys: certify.pool(PLAYER) }).then((result) => {
     if (result.empty) return skipEmpty ? { correct: true, entry: null, skipped: true } : result;
     if (result.entry && !result.cancelled) certify.markWeak(PLAYER, result.entry.key, result.correct);
@@ -1255,11 +1256,12 @@ const sideQuiz = (skipEmpty, onCorrect) => ({
   ask: (options) => sideAsk(options, skipEmpty, onCorrect),
   cancel: () => kanjiQuiz.cancel(),
 });
-const workQuiz = sideQuiz(true);
 const harvestQuiz = sideQuiz(true, harvestPrize);
+const fishQuiz = sideQuiz(true, () => dropIntellect('fish'));
+const huntQuiz = sideQuiz(true, () => dropIntellect('hunt'));
 
 const quiz = createQuiz({
-  quiz: sideQuiz(false, () => dropIntellect(() => economy.quizDrop(PLAYER))),
+  quiz: sideQuiz(false, () => dropIntellect('quiz')),
   onPass: () => {
     purse.earn(QUIZ.reward);
     regen.coin(QUIZ.reward, player.position);
@@ -1274,7 +1276,7 @@ const fishing = createPlayerFishing({
   river,
   purse,
   angler,
-  quiz: workQuiz,
+  quiz: fishQuiz,
   harvest: effects.harvest,
   player,
   say: (text, seconds) => sayPlayer(text, seconds),
@@ -1289,7 +1291,7 @@ const mountain = createMountain({
   nav: () => player.nav,
   stepSound,
   purse,
-  quiz: workQuiz,
+  quiz: huntQuiz,
   player,
   say: (text, seconds) => sayPlayer(text, seconds),
   day: () => context.day,

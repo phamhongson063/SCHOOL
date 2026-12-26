@@ -98,7 +98,7 @@ export class WorkBehavior {
       const item = wildlife.capture(prey);
       this.purse.add(item, 1);
       quests.note(this.id, 'hunt', ctx.day);
-      this.luckyIntellect();
+      this.luckyIntellect('hunt', ctx.day);
       if (Math.random() < 0.7) this.say(`${pick(BAGGED)} ${iconTag(ITEMS[item])}`, 1.8);
     } else {
       wildlife.scare(prey, this.position);
@@ -245,8 +245,9 @@ export class WorkBehavior {
     if (!(Math.random() < skill && this.town.river.take(spot))) return null;
     const fish = rollFish(minutes, fishLuck(skill, rod));
     this.purse.add(fishId(fish), 1);
-    quests.note(this.id, 'fish', dayOf(minutes));
-    this.luckyIntellect();
+    const day = dayOf(minutes);
+    quests.note(this.id, 'fish', day);
+    this.luckyIntellect('fish', day);
     return fish;
   }
 

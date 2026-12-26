@@ -101,6 +101,12 @@ export class BoarBehavior {
     return this.state === 'boar' && !this.tossed && this.purse.energy > BOAR.quitEnergy && inBoarField(this.position.x, this.position.z);
   }
 
+  staysAtBoar(ctx) {
+    if (this.boarSeatWanted(ctx)) return true;
+    if (!this.boarWaitWanted(ctx) || this.lotoSeatWanted(ctx) || this.fireworksSeatWanted(ctx)) return false;
+    return !this.replanWhileWaiting(ctx);
+  }
+
   boarStep(dt) {
     const hunt = this.town.boarHunt;
     const ctx = this.town.context;
@@ -109,7 +115,7 @@ export class BoarBehavior {
       this.flyBoar(dt);
       return;
     }
-    if (!(this.boarSeatWanted(ctx) || this.boarWaitWanted(ctx))) {
+    if (!this.staysAtBoar(ctx)) {
       if (this.purse.energy <= BOAR.quitEnergy) this.boarGaveUp = ctx.day;
       this.endBoar();
       return;

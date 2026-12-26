@@ -110,7 +110,7 @@ export function lanternSignWorth(id, need, diligence, points, busy = 0) {
   return each * share * LANTERN.count * 0.3 * (1 - busy) - LANTERN.fee * need;
 }
 
-const blank = () => ({ day: null, seq: 0, solved: 0, list: [], locks: {}, tally: {}, paid: false });
+const blank = () => ({ day: null, seq: 0, solved: 0, list: [], locks: {}, tally: {}, paid: false, settled: {} });
 const blankSignup = () => ({ day: null, ids: [] });
 
 function validLantern(raw) {
@@ -128,11 +128,17 @@ export function lanternStandings(ids, tally) {
     .map(({ id, score }) => ({ id, score }));
 }
 
+function cleanSettled(raw, tally, paid) {
+  if (raw) return counts(raw);
+  return paid ? { ...tally } : {};
+}
+
 function load() {
   try {
     const saved = readSaved(KEY);
     if (saved && typeof saved === 'object') {
       const tally = counts(saved.tally);
+      const paid = typeof saved.paid === 'boolean' ? saved.paid : Object.keys(tally).length > 0;
       return {
         day: Number.isInteger(saved.day) ? saved.day : null,
         seq: Number.isInteger(saved.seq) ? saved.seq : 0,
@@ -140,7 +146,8 @@ function load() {
         list: Array.isArray(saved.list) ? saved.list.filter(validLantern).map((raw) => ({ ...raw, doneAt: Number.isFinite(raw.doneAt) ? raw.doneAt : null, by: raw.by ?? null })) : [],
         locks: saved.locks && typeof saved.locks === 'object' ? saved.locks : {},
         tally,
-        paid: typeof saved.paid === 'boolean' ? saved.paid : Object.keys(tally).length > 0,
+        paid,
+        settled: cleanSettled(saved.settled, tally, paid),
         totals: counts(saved.totals),
         signup: Number.isInteger(saved.signup?.day) && Array.isArray(saved.signup?.ids) ? { day: saved.signup.day, ids: saved.signup.ids.filter((id) => typeof id === 'string') } : blankSignup(),
       };
@@ -230,10 +237,11 @@ export function createLanterns({ ground, roster, reward, award, charge, budget }
   function payIntellect() {
     if (state.day === null || state.paid) return false;
     for (const [who, solved] of Object.entries(state.tally)) {
-      const gain = lanternIntellect(solved);
+      const gain = lanternIntellect(solved) - lanternIntellect(state.settled[who] ?? 0);
       if (gain > 0) award(who, gain, solved);
     }
     state.paid = true;
+    state.settled = { ...state.tally };
     return true;
   }
 
@@ -262,6 +270,10 @@ export function createLanterns({ ground, roster, reward, award, charge, budget }
         changed = true;
       }
       if (state.day === null) return;
+      if (slot && state.paid) {
+        state.paid = false;
+        changed = true;
+      }
       if (now >= endOf()) {
         if (payIntellect()) changed = true;
         for (const lantern of live()) {

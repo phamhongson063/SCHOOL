@@ -30,6 +30,7 @@ import { LanternBehavior } from './villagerLantern.js';
 import { LotoBehavior } from './villagerLoto.js';
 import { FireworksBehavior } from './villagerFireworks.js';
 import { BoarBehavior } from './villagerBoar.js';
+import { economy } from './economy.js';
 
 const LOTO_SWAY = { speed: 1.8, roll: 0.07, tiltSpeed: 0.8, tilt: 0.16, turnSpeed: 0.45, turn: 0.3, ease: 3 };
 const QUEST_TEND_SECONDS = 60;
@@ -183,9 +184,9 @@ export class Villager {
     return correct;
   }
 
-  luckyIntellect(claim = null) {
+  luckyIntellect(source, day) {
     if (Math.random() >= CERTIFY.dropChance || !certify.poolSize(this.id)) return;
-    if (claim && !claim()) return;
+    if (!economy.claimDrop(source, this.id, day)) return;
     this.purse.addIntellect(1);
     this.say('💡', 1.6);
   }

@@ -62,8 +62,9 @@ function cleanLast(raw) {
 function load() {
   try {
     const saved = readSaved(KEY);
-    if (saved && typeof saved === 'object' && Number.isInteger(saved.day) && saved.start !== LOTO.start) return blank(null, cleanLast(saved.last));
-    if (saved && typeof saved === 'object' && Number.isInteger(saved.day)) {
+    if (Number.isInteger(saved?.day)) {
+      const done = saved.done === true || Array.isArray(saved.winners);
+      if (done && saved.start !== LOTO.start) return blank(null, cleanLast(saved.last));
       const joined = Array.isArray(saved.joined) ? saved.joined.filter((id) => typeof id === 'string' && MARKS.test(saved.marks?.[id] ?? '')) : [];
       return {
         day: saved.day,
@@ -74,7 +75,7 @@ function load() {
         cards: keepCards(saved.day, joined, saved.cards),
         closed: Number.isInteger(saved.closed) && saved.closed >= 0 ? saved.closed : 0,
         places: cleanPlaces(saved.places, saved.winners, saved.prize),
-        done: saved.done === true || Array.isArray(saved.winners),
+        done,
         last: cleanLast(saved.last),
       };
     }

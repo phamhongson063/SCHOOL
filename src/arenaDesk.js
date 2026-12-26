@@ -1,5 +1,5 @@
 import { ARENA } from './config.js';
-import { capacityOf, nextStart } from './arena.js';
+import { capacityOf, nextStart, signOpensAt } from './arena.js';
 import { amount, coins } from './format.js';
 import { clockText } from './clock.js';
 import { PLAYER } from './inventory.js';
@@ -25,7 +25,7 @@ function refusal(arena, reason, now) {
   if (reason === 'money') return `Ngươi không đủ ${coins(ARENA.fee)} lệ phí.`;
   if (event?.phase === 'running') return 'Lôi đài đang tranh tài.';
   const start = nextStart(now);
-  return `Ghi danh từ ${clockText(start - ARENA.lead)} đến ${clockText(start)}.`;
+  return `Ghi danh từ ${clockText(signOpensAt(start, event))} đến ${clockText(start)}.`;
 }
 
 export function arenaLines(event, nameOf) {

@@ -7,6 +7,7 @@ import { energyRate, homeActivity } from './stamina.js';
 import { between } from './random.js';
 import { AVERAGE_CASTS, BLESSING_STAY, blessingStayMinutes } from './villagerMind.js';
 import { blessingSlots, economy } from './economy.js';
+import { sessionKey } from './blessingRules.js';
 import { answerSpeed, paperSeconds, simulateInternal } from './villagerSchool.js';
 import { DECK_IDS, READING_IDS, RELEARN } from './studyDecks.js';
 import { NPC } from './npcIds.js';
@@ -57,10 +58,10 @@ const hasRoom = (crew, member, cap) => crew.has(member) || crew.size < cap;
 
 function blessingWindow(from, to) {
   for (const day of [dayOf(from) - 1, dayOf(from)]) {
-    for (const { index, start, end } of blessingSlots(day)) {
+    for (const { start, end } of blessingSlots(day)) {
       const open = day * DAY_MINUTES + start;
       const close = day * DAY_MINUTES + end;
-      if (open < to && close > from) return { session: `${day}:${index}`, open, close };
+      if (open < to && close > from) return { session: sessionKey(day, start), open, close };
     }
   }
   return null;
@@ -341,12 +342,13 @@ export function createAwaySim({ town, contextAt }) {
 
   function signUp(member, ctx) {
     const arena = town.arena;
-    if (!town.arenaDesk || !arena?.consider(member.id, ctx.minutes, member.arenaCost(ctx.minutes))) return;
+    if (!town.arenaDesk || !arena?.consider(member.id, ctx.minutes, member.arenaCost(ctx.minutes))) return false;
     const memo = memoOf(member);
     const leave = Math.max(ctx.minutes, memo.busyUntil);
     const arrive = leave + AWAY.walk;
     occupy(memo, leave, arrive, 'walk');
     if (arrive < arena.event.at) arena.register(member.id);
+    return true;
   }
 
   function signLanterns(member, ctx) {
@@ -437,8 +439,9 @@ export function createAwaySim({ town, contextAt }) {
     slots.hunters.add(member);
     if (member.payHunt() && Math.random() < traits.skill(member.id, 'hunt')) {
       member.purse.add(gameId(pickPrey()), 1);
-      quests.note(member.id, 'hunt', town.context.day);
-      member.luckyIntellect();
+      const day = town.context.day;
+      quests.note(member.id, 'hunt', day);
+      member.luckyIntellect('hunt', day);
     }
     return AWAY.walk + HUNT;
   }
@@ -673,7 +676,7 @@ export function createAwaySim({ town, contextAt }) {
     const boar = boarPlan(member, clock, need);
     if (boar) options.push({ kind: 'boar', as: 'walk', minutes: boar.minutes, rate: boar.worth / boar.minutes, run: () => joinBoar(member, clock) });
     const lantern = lanternPlan(member, clock);
-    if (lantern) options.push({ kind: 'lantern', as: 'walk', rate: lanternWorth(member.id, lantern.lantern.key, need, member.diligence, town.lanterns.energyAt(clock), town.lanterns.intellectLeft(member.id)) / (lantern.ready + lantern.solve), run: () => solveLantern(member, clock, end, lantern) });
+    if (lantern) options.push({ kind: 'lantern', as: 'walk', minutes: lantern.ready + lantern.solve, rate: lanternWorth(member.id, lantern.lantern.key, need, member.diligence, town.lanterns.energyAt(clock), town.lanterns.intellectLeft(member.id)) / (lantern.ready + lantern.solve), run: () => solveLantern(member, clock, end, lantern) });
     const trip = member.farmTrip(need);
     if (trip.jobs.length) options.push({ kind: 'farm', as: 'walk', minutes: AWAY.walk + trip.jobs.length * FARM, rate: trip.gain / (AWAY.walk + trip.jobs.length * FARM), run: () => tend(member, trip.jobs) });
     if (canFish(member, slots)) {
@@ -725,6 +728,10 @@ export function createAwaySim({ town, contextAt }) {
         const gather = huntGatherAt(dayOf(clock));
         if (!(gather > clock && gather < end && member.boarWaitWanted(contextAt(clock)))) break;
         clock = gather;
+        continue;
+      }
+      if (ctx.night && signUp(member, ctx)) {
+        clock = Math.max(clock, memo.busyUntil);
         continue;
       }
       const spent = option.run();

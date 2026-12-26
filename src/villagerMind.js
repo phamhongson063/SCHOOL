@@ -25,6 +25,7 @@ const weighted = (entries) => {
 const HARVEST_VALUE = Object.keys(CROP_ECONOMY).reduce((sum, crop) => sum + averageYield(crop) * CROP_ECONOMY[crop].price, 0) / Object.keys(CROP_ECONOMY).length;
 const GAME_VALUE = weighted(Object.values(WILDLIFE).filter((animal) => animal.gentle).map((animal) => [animal.price, animal.count]));
 export const AVERAGE_CASTS = (FISHING.villagerCasts[0] + FISHING.villagerCasts[1]) / 2;
+const WAIT_REPLAN = 60;
 const BLESSING_ASK_SECONDS = BLESSING.quizSeconds + (BLESSING.villagerAnswer[0] + BLESSING.villagerAnswer[1]) / 2;
 export const BLESSING_STAY = (BLESSING.villagerStay[0] + BLESSING.villagerStay[1]) / 2 / 60;
 
@@ -70,7 +71,7 @@ export class MindBehavior {
 
   fishGain(need, casts) {
     const skill = traits.skill(this.id, 'fish');
-    const catchGain = castGain({ skill, rod: rodOf(this.purse), rate: trade.payRate('fish') }) * need - ENERGY.costs.fish * MIND.energyCoin;
+    const catchGain = castGain({ skill, rod: rodOf(this.purse), rate: trade.fishRate(this.purse) }) * need - ENERGY.costs.fish * MIND.energyCoin;
     const joy = (MIND.fishValue * MIND.castSeconds) / 60;
     return casts * (catchGain + joy);
   }
@@ -263,6 +264,12 @@ export class MindBehavior {
       if (option.score > floor && (!best || option.score > best.score)) best = option;
     }
     return best;
+  }
+
+  replanWhileWaiting(ctx) {
+    if (this.now < (this.replanAt ?? -Infinity)) return null;
+    this.replanAt = this.now + WAIT_REPLAN;
+    return this.plan(ctx);
   }
 
   follow(option) {

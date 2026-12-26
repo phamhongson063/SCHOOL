@@ -10,6 +10,7 @@ import { plazaFloor, PLAZA_ZONE } from './quarter.js';
 import { idleKeeper, keeperNPC, showKeeper } from './village.js';
 import { createAttention } from './attention.js';
 import { blessingSlots } from './economy.js';
+import { sessionKey } from './blessingRules.js';
 import { blessingOnDuty } from './keeperShift.js';
 import { arcSlots, claimHold, createSlotClaims, inSector, lineSlots } from './blessingSpots.js';
 import { LACQUER, STONE, STONE_DARK, TIMBER_DARK } from './palette.js';
@@ -731,14 +732,14 @@ function minutesLeftAt(minutes) {
 
 function sessionAt(minutes) {
   const index = windowIndexAt(minutes);
-  return index < 0 ? null : `${dayOf(minutes)}:${index}`;
+  return index < 0 ? null : sessionKey(dayOf(minutes), BLESSING.windows[index][0]);
 }
 
 function upcomingWindow(minutes, lead) {
   const m = minuteOfDay(minutes);
   const slot = blessingSlots(dayOf(minutes)).find(({ start }) => m >= start - lead && m < start);
   if (!slot) return null;
-  return { key: `${dayOf(minutes)}:${slot.index}`, hours: `${clockText(slot.start)}–${clockText(slot.end)}` };
+  return { key: sessionKey(dayOf(minutes), slot.start), hours: `${clockText(slot.start)}–${clockText(slot.end)}` };
 }
 
 function nextWindowText(minutes) {

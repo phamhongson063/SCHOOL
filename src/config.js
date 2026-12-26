@@ -66,9 +66,9 @@ export const FISHING = {
   skillLuck: 1,
   baitPack: 3,
   baitPerPack: 5,
-  zones: 5,
+  zones: 10,
   zoneFish: [4, 8],
-  zoneRespawn: [9, 18],
+  zoneRespawn: [2, 4],
   zoneLife: [12, 24],
   biteSeconds: 3,
   villagerAnswer: [2, 6],
@@ -81,6 +81,13 @@ export const FISHING = {
   villagerBaitPacks: 2,
   villagerRodCushion: 2,
   castPause: 1.6,
+  intellectCap: 5,
+  sellTiers: [
+    [200, 0.6],
+    [150, 0.7],
+    [100, 0.8],
+    [50, 0.9],
+  ],
 };
 
 export const PHRASE_QUIZ = { clozeSeconds: 40, meaningSeconds: 20, orderSeconds: 90, choices: 4, readFreeChars: 80, readCharsPerSecond: 3 };
@@ -104,6 +111,7 @@ export const HUNTING = {
   boarCooldown: 6,
   knockback: 6,
   villagerHunters: 2,
+  intellectCap: 5,
 };
 
 export const HOUSE_PRICES = { small: 700000, medium: 1200000, large: 2000000 };
@@ -459,11 +467,9 @@ export const ARENA = {
   size: 12,
   matches: 8,
   stages: 8,
-  schedule: [
-    { weekdays: [1, 2, 3, 4, 5], hours: [5, 9, 13, 15, 21] },
-    { weekdays: [6, 0], hours: [5, 9, 15, 17, 19, 21] },
-  ],
+  schedule: [{ hours: [20, 21, 22] }],
   lead: 30,
+  linger: 1,
   opening: 0.25,
   breather: 10,
   rush: 2,
@@ -480,7 +486,7 @@ export const ARENA = {
   seconds: 15,
   hardSeconds: 10,
   read: 5,
-  turns: 12,
+  turns: 10,
   tiers: { easy: 2, hard: 6 },
   combo: { step: 0.15, max: 3 },
   rage: { below: 0.3, boost: 1.5 },
@@ -506,13 +512,16 @@ export const TOWNHALL = {
   lotoShare: 0.1,
 };
 
+const EVENING_SIGN_OPEN = 19 * 60 + 30;
+const FIREWORKS_START = 23 * 60;
+
 export const FIREWORKS = {
   fee: 5,
   purse: 500,
   slots: [
-    { start: 22 * 60 + 30, signOpen: 18 * 60 },
+    { start: FIREWORKS_START, signOpen: EVENING_SIGN_OPEN },
   ],
-  night: 22 * 60 + 30,
+  night: FIREWORKS_START,
   dusk: 1.5,
   minutes: 15,
   gather: 5,
@@ -538,8 +547,8 @@ export const LOTO = {
   clues: ['meaning'],
   fee: 5,
   purse: 300,
-  signOpen: 18 * 60,
-  start: 22 * 60,
+  signOpen: EVENING_SIGN_OPEN,
+  start: 22 * 60 + 30,
   callSeconds: 12,
   rounds: 3,
   prizes: [0.6, 0.25, 0.15],
@@ -556,8 +565,8 @@ export const LOTO = {
 export const BOAR = {
   fee: 10,
   decks: ['goiN3', 'n2'],
-  signOpen: 22 * 60 + 30,
-  start: 23 * 60,
+  signOpen: EVENING_SIGN_OPEN,
+  start: 23 * 60 + 30,
   minutes: 10,
   gather: 8,
   lateJoin: 6,
@@ -628,7 +637,7 @@ export const QUEST = {
 export const LANTERN = {
   fee: 10,
   signOpen: 6 * 60,
-  start: 20 * 60 + 30,
+  start: 20 * 60,
   end: 21 * 60 + 30,
   heraldLead: 10,
   remindEvery: 15,
@@ -653,7 +662,7 @@ export const LANTERN = {
 
 export const BLESSING = {
   fee: 6,
-  windows: [6, 12, 14, 20].map((hour) => [hour * 60, hour * 60 + 15]),
+  windows: [19.5, 20.5, 21.5].map((hour) => [hour * 60, hour * 60 + 15]),
   quizSeconds: 3,
   quizCloseMs: 500,
   remindBefore: 10,

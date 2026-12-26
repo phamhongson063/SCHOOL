@@ -24,13 +24,16 @@ function createStallUI({ market, purse, ids, sellItems, buyItems, greeting }) {
   function sellRow(item) {
     const info = ITEMS[item];
     const have = purse.count(item);
-    const price = trade.quote(item);
+    const price = trade.quoteFor(item, purse.id);
     const buying = trade.buying(item);
     const sellSome = (count) => () => {
       const before = purse.count(item);
+      const rateBefore = trade.sellRate(item, purse.id);
       const earned = market.sell(purse, item, count);
       const sold = before - purse.count(item);
-      if (sold > 0) say(`Bán ${sold} ${info.unit} ${info.name.toLowerCase()} được ${coins(earned)}.`);
+      const rate = trade.sellRate(item, purse.id);
+      const lowered = rate < rateBefore ? ` Hôm nay mua của bạn nhiều rồi, giờ chỉ trả ${Math.round(rate * 100)}% thôi nha!` : '';
+      if (sold > 0) say(`Bán ${sold} ${info.unit} ${info.name.toLowerCase()} được ${coins(earned)}.${lowered}`);
       else say('Tiệm hết tiền mua rồi.');
       render();
     };

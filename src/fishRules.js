@@ -37,6 +37,8 @@ export function payCast(purse, rand = Math.random) {
   return { rod, broke: purse.wearRod(rod) };
 }
 
+export const soldRate = (sold) => FISHING.sellTiers.find(([least]) => sold >= least)?.[1] ?? 1;
+
 const catchValue = (luck) => Object.values(FISH).reduce((sum, fish) => sum + fish.price * weightOf(fish, luck), 0) / totalWeight(luck);
 
 export function castGain({ skill, rod, rate }) {

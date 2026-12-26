@@ -78,7 +78,9 @@ export function intellectToday(id, now, { arena, lanterns, loto, fireworks, boar
     boarRow(now, boarHunt),
     studied ? trainingRow(id, now, base, trainingUntil) : spent('training'),
     anytime('harvest', studied ? economy.harvestIntellectLeft(id) : 0),
-    anytime('quiz', studied ? economy.quizIntellectLeft(id) : 0),
+    anytime('quiz', studied ? economy.dropsLeft('quiz', id) : 0),
+    anytime('fish', studied ? economy.dropsLeft('fish', id) : 0),
+    anytime('hunt', studied ? economy.dropsLeft('hunt', id) : 0),
   ];
   rows.sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || (a.at ?? 0) - (b.at ?? 0));
   return { total: rows.reduce((sum, row) => sum + row.left, 0), rows };

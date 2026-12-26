@@ -44,28 +44,26 @@ export const arenaWindow = (event) => ({ from: event.at, to: event.at + arenaMin
 
 const blankEvent = (at) => ({ at, size: ARENA.size, phase: 'open', entrants: [], drafted: [], away: [], pot: 0, rounds: [], round: -1, places: [] });
 
-function slotOf(now) {
+const startsOn = (day) => arenaStarts(day).map((start) => day * DAY_MINUTES + start);
+const holdsBack = (event, at) => !!event && event.at < at && event.phase !== 'done';
+
+export function signOpensAt(at, event) {
+  const previous = startsOn(dayOf(at)).filter((start) => start < at).at(-1);
+  if (event && event.at === previous) return (event.doneAt ?? event.at) + ARENA.linger;
+  return at - ARENA.lead;
+}
+
+function slotOf(now, event) {
   const day = dayOf(now);
-  let best = null;
-  for (const d of [day - 1, day, day + 1]) {
-    for (const start of arenaStarts(d)) {
-      const at = d * DAY_MINUTES + start;
-      if (at - ARENA.lead <= now && (best === null || at > best)) best = at;
-    }
-  }
-  return best;
+  const isOpen = (at) => at <= now || (!holdsBack(event, at) && signOpensAt(at, event) <= now);
+  const opened = [day - 1, day, day + 1].flatMap(startsOn).filter(isOpen);
+  if (event) opened.push(event.at);
+  return opened.length ? Math.max(...opened) : null;
 }
 
 export function nextStart(now) {
   const day = dayOf(now);
-  let best = null;
-  for (const d of [day, day + 1]) {
-    for (const start of arenaStarts(d)) {
-      const at = d * DAY_MINUTES + start;
-      if (at > now && (best === null || at < best)) best = at;
-    }
-  }
-  return best;
+  return [day, day + 1].flatMap(startsOn).find((at) => at > now) ?? null;
 }
 
 const roundsOf = (event) => event.total ?? (event.rounds.length || roundCount(capacityOf(event)));
@@ -519,7 +517,7 @@ export function createArena({ ledger, roster = () => [] }) {
 
   return {
     tick(now, { present = () => false } = {}) {
-      const event = eventOf(slotOf(now), now);
+      const event = eventOf(slotOf(now, state.event), now);
       if (!event) return;
       const before = signature(event);
       const here = (id) => present(id) && !event.away?.includes(id);
@@ -542,7 +540,7 @@ export function createArena({ ledger, roster = () => [] }) {
       return state.settledAt;
     },
     isOver(at) {
-      return state.event?.at === at && state.event.phase === 'done';
+      return state.event?.at > at || (state.event?.at === at && state.event.phase === 'done');
     },
     winsLeft(id, at, now) {
       const event = state.event?.at === at ? state.event : null;

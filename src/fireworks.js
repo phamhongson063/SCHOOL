@@ -20,7 +20,7 @@ import {
   wordLimit,
   wordPoints,
 } from './fireworksRules.js';
-import { fireworksLeft, fireworksWindow, showEnd, showStart, validSlot } from './fireworksSchedule.js';
+import { fireworksLeft, fireworksSlots, fireworksWindow, showEnd, showStart, validSlot } from './fireworksSchedule.js';
 
 const KEY = worldKey('fireworks');
 const PHASES = ['open', 'live', 'done'];
@@ -48,8 +48,15 @@ function cleanPlaces(raw) {
     .map((place) => ({ id: place.id, score: Number.isFinite(place.score) ? place.score : 0, words: Number.isFinite(place.words) ? place.words : 0, prize: Number.isFinite(place.prize) ? place.prize : 0, intellect: Number.isFinite(place.intellect) ? place.intellect : 0 }));
 }
 
+function movedShow(raw) {
+  const slot = fireworksSlots(raw.day)[0];
+  if (!slot || raw.phase === 'done') return null;
+  return { ...blankShow(raw.day, slot.start), entrants: ids(raw.entrants), pot: Number.isFinite(raw.pot) ? raw.pot : 0 };
+}
+
 function cleanShow(raw) {
-  if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.day) || !PHASES.includes(raw.phase) || !validSlot(raw.start)) return null;
+  if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.day) || !PHASES.includes(raw.phase)) return null;
+  if (!validSlot(raw.start)) return movedShow(raw);
   const entrants = ids(raw.entrants);
   const shared = Array.isArray(raw.keys) ? ids(raw.keys).filter((key) => unitOf(key)) : null;
   const keys = {};
@@ -156,7 +163,7 @@ export function createFireworks({ charge, sponsor, pay, refund, award, prize, hu
       show.phase = 'done';
       return;
     }
-    show.pot = sponsor();
+    if (!(show.pot > 0)) show.pot = sponsor();
     for (const id of show.entrants) enter(show, id, show.joinedAt[id] ?? 0);
     show.phase = 'live';
   }

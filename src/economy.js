@@ -1,4 +1,4 @@
-import { ARENA, AWAY, BLESSING, BOAR, CERTIFY, ECONOMY, FIREWORKS, ENERGY_PRICE, QUEST, QUIZ, STIPEND, VILLAGER } from './config.js';
+import { ARENA, AWAY, BLESSING, BOAR, CERTIFY, ECONOMY, FIREWORKS, FISHING, HUNTING, ENERGY_PRICE, QUEST, QUIZ, STIPEND, VILLAGER } from './config.js';
 import { atGameTime, dayOf, gameMinutesOf, gameNow, DAY_MINUTES } from './clock.js';
 import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
@@ -101,6 +101,8 @@ function grantIntellect(source, id, day, amount, cap) {
   store.save();
   return granted;
 }
+
+const DROP_CAPS = { quiz: QUIZ.intellectCap, fish: FISHING.intellectCap, hunt: HUNTING.intellectCap };
 
 const sessionDay = (session) => parseSession(session)?.day ?? today();
 
@@ -232,7 +234,7 @@ function closeBlessingPool() {
 
 function shareOf(session) {
   const at = parseSession(session);
-  return at ? sessionShare(Math.max(0, state.blessingPool), blessingSlots(at.day), at.index) : 0;
+  return at ? sessionShare(Math.max(0, state.blessingPool), blessingSlots(at.day), at.start) : 0;
 }
 
 function capOf(session) {
@@ -567,11 +569,11 @@ export const economy = {
     purse.earn(amount);
     if (ctx) trackEarn(purse.id, amount);
   },
-  quizDrop(id, day = today()) {
-    return grantIntellect('quiz', id, day, 1, QUIZ.intellectCap) > 0;
+  claimDrop(source, id, day = today()) {
+    return grantIntellect(source, id, day, 1, DROP_CAPS[source]) > 0;
   },
-  quizIntellectLeft(id, day = today()) {
-    return Math.max(0, QUIZ.intellectCap - intellectGiven('quiz', id, day));
+  dropsLeft(source, id, day = today()) {
+    return Math.max(0, DROP_CAPS[source] - intellectGiven(source, id, day));
   },
   harvestIntellectLeft(id, day = today()) {
     return Math.max(0, CERTIFY.harvestIntellectCap - intellectGiven('harvest', id, day));

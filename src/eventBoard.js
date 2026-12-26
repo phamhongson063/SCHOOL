@@ -23,6 +23,8 @@ const SOURCES = {
   training: ['🏫', 'Tổng rèn luyện'],
   harvest: ['🌾', 'Việc đồng'],
   quiz: ['❓', 'Câu hỏi định kỳ'],
+  fish: ['🎣', 'Câu cá'],
+  hunt: ['🏹', 'Săn bắt'],
 };
 const OTHER_PANELS = [
   ['bagPanel', 'bagClose'],
@@ -121,7 +123,7 @@ export function createEventBoard({ now, arenaOver, lotoOver, boarOver, intellect
     return [
       sum,
       ...sources.map(({ kind, state, left, at }) => intellectRow({ icon: SOURCES[kind][0], name: SOURCES[kind][1], state, left: `còn ${left}`, at })),
-      intellectRow({ icon: '📖', name: 'Tự học, câu cá, săn', state: 'endless', left: '∞' }),
+      intellectRow({ icon: '📖', name: 'Tự học', state: 'endless', left: '∞' }),
     ];
   }
 

@@ -4,6 +4,8 @@ import { createStore, readSaved } from './persist.js';
 import { worldKey } from './saveKeys.js';
 import { economy } from './economy.js';
 import { NPC } from './npcIds.js';
+import { dayOf, gameNow } from './clock.js';
+import { soldRate } from './fishRules.js';
 
 const KEY = worldKey('trade');
 const KITCHENS = { [NPC.cook]: 'cook', [NPC.vendor]: 'vendor', [NPC.grocer]: 'grocer' };
@@ -61,6 +63,11 @@ function cleanPantry(raw) {
   return pantry;
 }
 
+function cleanFishSales(raw) {
+  const paid = Object.fromEntries(Object.entries(objectOr(raw?.paid)).filter(([, value]) => Number.isFinite(value) && value > 0));
+  return Number.isFinite(raw?.day) ? { day: raw.day, paid } : { day: null, paid: {} };
+}
+
 function load() {
   try {
     const saved = readSaved(KEY);
@@ -73,10 +80,11 @@ function load() {
         owed: objectOr(saved.owed),
         sales: objectOr(saved.sales),
         turnover: objectOr(saved.turnover),
+        fishSales: cleanFishSales(saved.fishSales),
       };
     }
   } catch {}
-  return { seeded: false, basis: {}, pantry: {}, carry: {}, owed: {}, sales: {}, turnover: {} };
+  return { seeded: false, basis: {}, pantry: {}, carry: {}, owed: {}, sales: {}, turnover: {}, fishSales: cleanFishSales(null) };
 }
 
 let ledger = null;
@@ -130,17 +138,35 @@ function fillRate(item) {
   return short(holder) ? Math.min(rate, TRADE.exportRate) : rate;
 }
 
-function quote(item) {
+const isFish = (item) => ITEMS[item]?.kind === 'fish';
+const fishSoldToday = (id) => (state.fishSales.day === dayOf(gameNow()) ? state.fishSales.paid[id] ?? 0 : 0);
+const sellRate = (item, id) => (isFish(item) ? soldRate(fishSoldToday(id)) : 1);
+
+function noteFishSale(id, value) {
+  const day = dayOf(gameNow());
+  if (state.fishSales.day !== day) state.fishSales = { day, paid: {} };
+  state.fishSales.paid[id] = fine((state.fishSales.paid[id] ?? 0) + value);
+}
+
+function marketPrice(item) {
   const holder = WHOLESALE[ITEMS[item]?.kind];
   if (!holder) return 0;
-  if (!ledger) return fine(priceOf(item) * TRADE.buyHigh);
-  return fine(priceOf(item) * fillRate(item) * lift(holder));
+  if (!ledger) return priceOf(item) * TRADE.buyHigh;
+  return priceOf(item) * fillRate(item) * lift(holder);
 }
+
+const quote = (item) => fine(marketPrice(item));
+const quoteFor = (item, id) => fine(marketPrice(item) * sellRate(item, id));
 
 function payRate(kind) {
   const items = RAW[kind];
   if (!ledger || !items?.length) return TRADE.buyHigh;
   return (items.reduce((sum, item) => sum + fillRate(item), 0) / items.length) * lift(WHOLESALE[kind]);
+}
+
+function fishRate(purse) {
+  const bagged = purse.entries('fish').reduce((sum, [item, count]) => sum + quote(item) * count, 0);
+  return payRate('fish') * soldRate(fishSoldToday(purse.id) + bagged);
 }
 
 function exportStock(holder, item, units) {
@@ -184,7 +210,7 @@ function buyRaw(purse, item, count) {
   let sold = 0;
   let gross = 0;
   while (sold < count && purse.count(item) > 0) {
-    const price = quote(item);
+    const price = quoteFor(item, purse.id);
     if (!(price > 0)) break;
     if (!spendFine(holder, price)) {
       raiseCash(holder, Math.ceil(price));
@@ -192,6 +218,7 @@ function buyRaw(purse, item, count) {
     }
     purse.take(item, 1);
     receive(holder, item, 1, price);
+    if (isFish(item)) noteFishSale(purse.id, price);
     sold += 1;
     gross += price;
   }
@@ -357,8 +384,10 @@ export const trade = {
     if (ledger && !state.seeded) open();
   },
   priceOf,
-  quote,
+  quoteFor,
   payRate,
+  sellRate,
+  fishRate,
   sell(purse, item, count) {
     return buyRaw(purse, item, count);
   },
