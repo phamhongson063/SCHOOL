@@ -396,12 +396,6 @@ function relearnExtra(actor, fresh, last) {
   return pickExtra([...fresh, ...weak, ...rest], last);
 }
 
-function revoke(state, key) {
-  delete state.certified[key];
-  delete state.weak[key];
-  if (!state.batch.includes(key) && !state.queue.includes(key)) state.queue.push(key);
-}
-
 function gradeOld(state, key, correct) {
   if (correct) {
     delete state.weak[key];
@@ -411,7 +405,7 @@ function gradeOld(state, key, correct) {
     state.weak[key] = state.day;
     return false;
   }
-  revoke(state, key);
+  lose(state, key, state.day);
   return true;
 }
 
