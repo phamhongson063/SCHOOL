@@ -1356,12 +1356,13 @@ const study = createStudy({
     regen.diamond(amount, player.position);
     uiSounds.correct();
   },
-  onSitOver() {
+  onSitOver(result) {
     const seat = player.seat;
     if (!seat?.study) return;
     playerSeats.rest(seat, 'player', clock.elapsedTime + CERTIFY.seatRest);
     player.standUp();
-    sayPlayer(`Hết lượt ngồi. Sang ghế khác hoặc đợi ${Math.round(CERTIFY.seatRest / 60)} phút.`, 3);
+    if (result) sayPlayer(result, 6);
+    else sayPlayer(`Hết lượt ngồi. Sang ghế khác hoặc đợi ${Math.round(CERTIFY.seatRest / 60)} phút.`, 3);
   },
 });
 player.lookTarget = school.teacherHead;

@@ -6,10 +6,11 @@ import { practiceHold } from './drillRules.js';
 const ANSWER_PAUSE_MS = 1200;
 
 export function createExams({ quiz, sounds = null }) {
-  let running = false;
+  let active = null;
 
-  async function run({ deck, keys, minSeconds = 0, more = null, stops = null, cardOnly = false, quickCut = false, holdWrong = false }) {
-    running = true;
+  async function run({ deck, keys, minSeconds = 0, more = null, stops = null, cardOnly = false, quickCut = false, holdWrong = false, onFold = null }) {
+    const session = {};
+    active = session;
     const results = [];
     let endAt = performance.now() + minSeconds * 1000;
     try {
@@ -30,25 +31,35 @@ export function createExams({ quiz, sounds = null }) {
           cardOnly,
           closeAfter: ANSWER_PAUSE_MS,
           holdFor: holdWrong ? () => practiceHold((endAt - performance.now()) / 1000) : null,
+          onFold,
           kind: Math.random() < 0.5 ? 'reading' : 'meaning',
           choices: DECKS[id].choices,
           onAnswer: (right) => (right ? sounds?.correct() : sounds?.wrong()),
         });
+        if (active !== session) return null;
         const result = { key, correct: !!correct };
         if (quickCut) endAt -= examQuickCut(result.correct, timeLeft) * 1000;
         results.push(result);
         if (expired || stops?.(result)) break;
       }
     } finally {
-      running = false;
+      if (active === session) active = null;
     }
     return results;
   }
 
   return {
     get running() {
-      return running;
+      return active !== null;
     },
     run,
+    unfold() {
+      if (active) quiz.unfold();
+    },
+    cancel() {
+      if (!active) return;
+      active = null;
+      quiz.cancel();
+    },
   };
 }

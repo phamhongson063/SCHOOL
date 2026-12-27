@@ -129,12 +129,12 @@ const study = createStudy({
     uiSounds.correct();
   },
   onDrillDiamond: () => uiSounds.correct(),
-  onSitOver() {
+  onSitOver(result) {
     if (!seat) return;
     seats.turnOver(seat, PLAYER, now());
     seat = null;
     study.close();
-    say(`Hết lượt ngồi. Sang ghế khác hoặc đợi ${Math.round(CERTIFY.seatRest / 60)} phút.`);
+    say(result ?? `Hết lượt ngồi. Sang ghế khác hoặc đợi ${Math.round(CERTIFY.seatRest / 60)} phút.`);
     render();
   },
 });
@@ -209,10 +209,10 @@ function openExamHall() {
   examHall.open();
 }
 
-function button(text, primary, onClick) {
+function button(text, primary, onClick, blocked = busy()) {
   const node = el('button', primary ? 'sched-primary' : 'sched-ghost', text);
   node.type = 'button';
-  node.disabled = busy() || purse.sleeping;
+  node.disabled = blocked || purse.sleeping;
   node.addEventListener('click', onClick);
   return node;
 }
@@ -236,7 +236,7 @@ function hallInfo(deck) {
 function hallRow(hall) {
   const here = seat?.deck === hall.deck;
   const actions = here
-    ? [...(study.visible ? [] : [button('Tiếp tục', true, () => study.show())]), button('Rời ghế', false, standUp)]
+    ? [...(study.visible ? [] : [button('Tiếp tục', true, () => study.show(), examSeated)]), button('Rời ghế', false, standUp, examSeated)]
     : [button('Vào học', true, () => sitStudy(hall.deck))];
   if (!READINGS[hall.deck]) actions.push(button('Thi nội bộ', false, () => askInternal(hall.deck)));
   return row(hall.name, hallInfo(hall.deck), actions);

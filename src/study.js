@@ -49,6 +49,8 @@ function speakerLine(speaker, words, className = 'study-line') {
   return line;
 }
 
+const SIT_TAIL_SECONDS = 10;
+
 const translationLine = (speaker, text) => el('span', 'study-line', speaker ? `${speaker}: ${text}` : text);
 
 export function createStudy({ purse, music = null, sounds = null, exams, onQualified = null, onSitOver = null, onPaid = null, onLearn = null, onSitMinute = null, onRead = null, onDrillIntellect = null, onDrillDiamond = null, arenaClash = () => null }) {
@@ -266,10 +268,10 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   const practiceRoom = () => practiceFits(sitSeconds - sitStartAt(paidAt ?? sitSeconds), certify.sitSeconds(deckId));
 
-  function endSit() {
+  function endSit(result = null) {
     if (!seated) return;
     seated = false;
-    onSitOver?.(paid.size > 0);
+    onSitOver?.(result);
   }
 
   function startDrill(name) {
@@ -571,9 +573,11 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     browse(shuffle(certify.certified(PLAYER, deckId)), 'review');
   }
 
-  function practiceText({ passed, right, total, score, wrong }) {
-    const line = `Luyện thi: ${right}/${total} (${Math.round(score * 100)}%) — ${passed ? 'ĐẬU' : 'RỚT'}.`;
-    return wrong.length ? `${line} Sai: ${wrong.map(unitLabel).join(', ')}.` : line;
+  const practiceScore = ({ passed, right, total, score }) => `Luyện thi: ${right}/${total} (${Math.round(score * 100)}%) — ${passed ? 'ĐẬU' : 'RỚT'}.`;
+
+  function practiceText(graded) {
+    const line = practiceScore(graded);
+    return graded.wrong.length ? `${line} Sai: ${graded.wrong.map(unitLabel).join(', ')}.` : line;
   }
 
   async function beginPractice() {
@@ -602,15 +606,19 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
         stops: (result) => certify.practiceStops(PLAYER, id, result),
         cardOnly: true,
         holdWrong: true,
+        onFold: () => setVisible(false),
       });
     } finally {
       practicing = false;
       endDrill();
       if (!mode) music?.stop();
     }
-    const text = practiceText(certify.gradePractice(PLAYER, id, results));
-    if (sitUsed() >= certify.sitSeconds(id)) endSit();
-    if (seated && deckId === id) showNotice(text);
+    if (!results) return;
+    const graded = certify.gradePractice(PLAYER, id, results);
+    if (sitUsed() >= certify.sitSeconds(id) - SIT_TAIL_SECONDS) endSit(practiceScore(graded));
+    if (!seated || deckId !== id) return;
+    showNotice(practiceText(graded));
+    setVisible(true);
   }
 
   const readingOn = () => mode === 'read' && !!passage && marks.includes(null);
@@ -1108,6 +1116,11 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     refreshFocus();
   }
 
+  function reopenPanel() {
+    setVisible(true);
+    if (practicing) exams.unfold();
+  }
+
   function focused() {
     return studying && panel.classList.contains('show');
   }
@@ -1217,7 +1230,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   next.addEventListener('click', () => (mode === 'speak' ? nextDialog() : go(1)));
   remembered.addEventListener('click', answer);
   document.getElementById('studyClose').addEventListener('click', () => setVisible(false));
-  reopen.addEventListener('click', () => setVisible(true));
+  reopen.addEventListener('click', reopenPanel);
 
   return {
     get visible() {
@@ -1246,10 +1259,11 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       setVisible(true);
     },
     show() {
-      if (seated) setVisible(true);
+      if (seated) reopenPanel();
     },
     close() {
       seated = false;
+      if (practicing) exams.cancel();
       stopMode();
       setStudying(false);
       setVisible(false);

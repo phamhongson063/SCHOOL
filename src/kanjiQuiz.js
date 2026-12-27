@@ -301,6 +301,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
       }, current.holdFor() * 1000);
       return;
     }
+    if (current.onFold && ui.min) ui.min.disabled = true;
     const delay = current.closeAfter ?? (current.quick ? QUICK_CLOSE_MS : correct ? AUTO_CLOSE_MS : null);
     if (delay !== null) current.closeAt = setTimeout(finish, delay);
   }
@@ -351,9 +352,27 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     current.resolve({ correct: false, entry: current.entry, cancelled: true, ...extra });
   }
 
+  function reveal(ui) {
+    if (!ui.dialog.open) ui.dialog.showModal();
+    if (ui === views.kanji) fitWord(ui.text);
+    fitOptions(ui.options);
+    ui.dialog.focus({ preventScroll: true });
+  }
+
+  function fold(current) {
+    current.folded = true;
+    if (current.audio) stopVoice();
+    hide(current.view);
+    current.onFold();
+  }
+
   function minimize() {
     const current = pending;
     if (!current) return;
+    if (current.onFold) {
+      fold(current);
+      return;
+    }
     current.minimized = true;
     if (current.answered) finish();
     else drop({ minimized: true });
@@ -368,7 +387,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     ui.min?.addEventListener('click', minimize);
     ui.ok.addEventListener('click', finish);
     ui.dialog.addEventListener('close', () => {
-      if (pending?.view === ui && pending.held) finish();
+      if (pending?.view === ui && pending.held && !pending.folded) finish();
     });
     bindFontButtons(ui.smaller, ui.bigger, () => {
       if (!ui.dialog.open) return;
@@ -432,9 +451,9 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
 
   return {
     get open() {
-      return !!pending || !!closing;
+      return (!!pending && !pending.folded) || !!closing;
     },
-    async ask({ keys = ALL_KEYS, key = null, fish = null, quick = false, kind = null, choices = 0, closeAfter = null, onAnswer = null, brief = false, exam = false, cardOnly = false, seconds = null, level = null, note = null, clock = null, lock = 0, minimizable = false, holdFor = null } = {}) {
+    async ask({ keys = ALL_KEYS, key = null, fish = null, quick = false, kind = null, choices = 0, closeAfter = null, onAnswer = null, brief = false, exam = false, cardOnly = false, seconds = null, level = null, note = null, clock = null, lock = 0, minimizable = false, onFold = null, holdFor = null } = {}) {
       endClosing();
       const entry = key ? unitOf(key) : keys.length ? pick(keys) : null;
       if (!entry) return { correct: false, entry: null, empty: true };
@@ -443,10 +462,13 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
       const ui = phrase ? views.phrase : views.kanji;
       const lettered = phrase || choices > 0;
       return new Promise((resolve) => {
-        pending = { view: ui, entry, answer: asked.answer, audio: asked.audio ?? null, resolve, quick: quick || !!fish, closeAfter, holdFor, held: false, expired: false, onAnswer, brief, answered: false, correct: false, tick: null, closeAt: null, blanks: [] };
+        pending = { view: ui, entry, answer: asked.answer, audio: asked.audio ?? null, resolve, quick: quick || !!fish, closeAfter, holdFor, onFold, folded: false, held: false, expired: false, onAnswer, brief, answered: false, correct: false, tick: null, closeAt: null, blanks: [] };
         ui.close.hidden = true;
         ui.ok.hidden = true;
-        if (ui.min) ui.min.hidden = !minimizable;
+        if (ui.min) {
+          ui.min.hidden = !minimizable && !onFold;
+          ui.min.disabled = false;
+        }
         ui.dialog.classList.toggle('brief', brief);
         ui.dialog.classList.toggle('exam', exam);
         ui.dialog.classList.toggle('holds', !!holdFor);
@@ -480,12 +502,14 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
           ui.bar.style.transform = `scaleX(${left})`;
           if (left <= 0) settle(false, null);
         }, 100);
-        if (!ui.dialog.open) ui.dialog.showModal();
-        if (ui === views.kanji) fitWord(ui.text);
-        fitOptions(ui.options);
-        ui.dialog.focus({ preventScroll: true });
+        reveal(ui);
         showVoice(ui, pending.audio);
       });
+    },
+    unfold() {
+      if (!pending?.folded) return;
+      pending.folded = false;
+      reveal(pending.view);
     },
     cancel() {
       drop();
