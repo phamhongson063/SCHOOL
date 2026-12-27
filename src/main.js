@@ -57,6 +57,8 @@ import { createFireworksPanel } from './fireworksPanel.js';
 import { glyphsOf } from './fireworksRules.js';
 import { createBoarHunt } from './boarHunt.js';
 import { boarFieldObstacles, createBoarField } from './boarField.js';
+import { boarDeskObstacles, createBoarDesk } from './boarDesk.js';
+import { boarClosedMenu, boarSellerLine, boarTicketMenu, boarTicketReply } from './boarTicket.js';
 import { createBoarPanel } from './boarPanel.js';
 import { CheerPose } from './cheerPoses.js';
 import { BOAR_ENTRANCE, BOAR_FIELD, BOAR_NAME, BOAR_PLACE, boardOf, boardPoint, inLane, huntGatherAt, huntStart, huntTime, inBoarField, restSpot } from './boarRules.js';
@@ -91,7 +93,7 @@ import { createFullscreenToggle } from './fullscreen.js';
 import { createRiver } from './river.js';
 import { CASTLE_LOOK, CASTLE_STAND, ISLE_BOUNDS, ISLE_LOOK, ISLE_NAME, ISLE_STAND, createRiverIsle } from './riverIsle.js';
 import { FIREWORKS_NAME, SAND_CASTLE_NAME, sandFestClosedMenu, sandFestMenu, sandFestReply, sandHostLine } from './sandFest.js';
-import { fireworksOnDuty } from './keeperShift.js';
+import { boarOnDuty, fireworksOnDuty } from './keeperShift.js';
 import { WEST_DOCK, crossingDeck, crossingFloor, dockX } from './riverShape.js';
 import { BANK_POINTS } from './fishZones.js';
 import { createAngler } from './angler.js';
@@ -325,6 +327,7 @@ school.obstacles.push(
   ...district.obstacles,
   ...streetLamps.obstacles,
   ...boarFieldObstacles(),
+  ...boarDeskObstacles(),
 );
 
 await loadingStep(0.62, 'Gieo mạ, mở chợ');
@@ -1118,6 +1121,8 @@ const boarHunt = createBoarHunt({
 });
 town.boarHunt = boarHunt;
 const boarField = createBoarField(scene, { dust });
+const boarDesk = createBoarDesk(scene);
+town.boarDesk = boarDesk;
 const boarPanel = createBoarPanel();
 const playerThrow = new CheerPose();
 town.lanternDesk = district.lanternDesk;
@@ -1748,7 +1753,7 @@ const lotoDesk = {
   },
 };
 
-const boarDesk = {
+const boarTicketDesk = {
   act() {
     openBoarDesk();
     return null;
@@ -1908,7 +1913,7 @@ function goTeacher(run = false) {
 }
 
 function clickTargets() {
-  return [...skyLanterns.clickables, ...scenery.clickables, ...regions.clickables, ...town.clickables, ...notice.clickables, ...atms.clickables, school.root, ...studyHalls.flatMap((hall) => [hall.group, hall.teacher.group]), ...blessing.clickables, ...lotoCourt.clickables, ...(boarJoinable() ? boarField.clickables : []), inn.group, ryokan.group];
+  return [...skyLanterns.clickables, ...scenery.clickables, ...regions.clickables, ...town.clickables, ...notice.clickables, ...atms.clickables, school.root, ...studyHalls.flatMap((hall) => [hall.group, hall.teacher.group]), ...blessing.clickables, ...lotoCourt.clickables, ...boarDesk.clickables, ...(boarJoinable() ? boarField.clickables : []), inn.group, ryokan.group];
 }
 
 function sceneClick(clientX, clientY, run) {
@@ -1985,10 +1990,9 @@ function sceneClick(clientX, clientY, run) {
     } else goDo(lotoDesk, { stand: lotoCourt.stand, x: lotoCourt.caller.at.x, z: lotoCourt.caller.at.z }, 'loto');
     return true;
   }
-  if (boarField.owns(hit.object)) {
+  if (boarDesk.owns(hit.object) || boarField.owns(hit.object)) {
     leaveLine();
-    if (inBoarField(player.position.x, player.position.z)) openBoarDesk();
-    else goDo(boarDesk, { stand: BOAR_STAND, x: BOAR_FIELD.x, z: BOAR_FIELD.z }, 'boar');
+    goDo(boarTicketDesk, { stand: boarDesk.stand, x: boarDesk.at.x, z: boarDesk.at.z }, 'boar');
     return true;
   }
   if (inn.owns(hit.object)) {
@@ -2117,6 +2121,7 @@ const worldMap = createWorldMap({
 const HOME_NAME = 'Nhà của bạn';
 const midRiver = BANK_POINTS[Math.floor(BANK_POINTS.length / 2)] ?? null;
 let homeLabel = null;
+let boarLabel = null;
 const HALL_LABELS = hallLabelSpots();
 for (const [name, at, stand] of [
   ['Trường khảo thí', { x: CX, z: (HOUSE.front + HOUSE.back) / 2 }, TEACHER_STAND],
@@ -2144,6 +2149,7 @@ for (const [name, at, stand] of [
 ]) {
   const label = worldMap.add(name, at, stand ?? at);
   if (name === HOME_NAME) homeLabel = label;
+  if (name === BOAR_PLACE) boarLabel = label;
 }
 
 const lanternLabels = Array.from({ length: LANTERN.count }, () => worldMap.add('🏮', null, null, { lead: true, kind: 'lantern' }));
@@ -2193,6 +2199,7 @@ function openMap(at, locked = false) {
   refreshHomeLabel();
   selfLabel ??= worldMap.add('Bạn', null, null, { lead: true, kind: 'self', image: portraitOf(PLAYER) });
   worldMap.move(selfLabel, player.position);
+  worldMap.move(boarLabel, BOAR_FIELD, boarJoinable() ? boarDesk.stand : BOAR_STAND);
   updateLanternLabels(context.minutes);
   worldMap.open(at, { locked });
 }
@@ -2842,7 +2849,6 @@ const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let boarBeatenUntil = -Infinity;
 let boarShake = 0;
 let playerThrowUntil = -Infinity;
-let boarWasInside = false;
 let boarRemindedFor = null;
 let boarAnnounced = null;
 
@@ -2871,19 +2877,27 @@ function boarJoinable() {
 }
 
 function openBoarDesk() {
-  if (!boarJoinable()) return;
-  const options = [
-    { id: 'join', name: `Ghi danh · ${coins(BOAR.fee)}`, icon: '🐗' },
-    { id: 'prize', name: `Quỹ thưởng ${coins(boarHunt.prize())}`, icon: '🏆', info: true },
-  ];
-  picker.open({ title: BOAR_NAME, options, menu: true, x: window.innerWidth / 2, y: window.innerHeight / 2 }, (option) => {
+  const now = context.minutes;
+  const place = { title: BOAR_NAME, menu: true, x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  if (!boarOnDuty(now) || !boarHunt.signOpen(now)) {
+    picker.open({ ...place, options: boarClosedMenu() });
+    return;
+  }
+  attendPlayer(boarDesk);
+  if (boarHunt.joined(PLAYER, now)) {
+    boarDesk.say(boarTicketReply('already', boarHunt.live(now)), 2.6);
+    return;
+  }
+  boarDesk.say(boarSellerLine(Math.random()), 2.2);
+  picker.open({ ...place, options: boarTicketMenu(boarHunt.prize()) }, (option) => {
     if (option.id !== 'join') return;
     const outcome = boarHunt.register(PLAYER, context.minutes);
     if (outcome === 'ok') {
       sayPlayer('🐗', 1.6);
       mailbox.removeTag(BOAR_CALL);
-    } else if (outcome === 'poor') sayPlayer(`Mình chưa đủ ${coins(BOAR.fee)} ghi danh.`, 2.4);
-    else if (outcome === 'closed') sayPlayer('Hết giờ ghi danh rồi.', 2);
+    }
+    const reply = boarTicketReply(outcome, boarHunt.live(context.minutes));
+    if (reply) boarDesk.say(reply, 2.6);
   });
 }
 
@@ -2942,7 +2956,7 @@ function remindBoar(now) {
   if (boarRemindedFor === day) return;
   boarRemindedFor = day;
   mailbox.removeTag(BOAR_CALL);
-  mailbox.notify({ icon: '🐗', lines: [`${BOAR_NAME} xuống núi lúc ${clockText(BOAR.start)}. Ra ${BOAR_PLACE.toLowerCase()} ghi danh cùng cả làng nhé.`], place: BOAR_PLACE, point: BOAR_STAND, tag: BOAR_CALL });
+  mailbox.notify({ icon: '🐗', lines: [`${BOAR_NAME} xuống núi lúc ${clockText(BOAR.start)}. Ra ${BOAR_PLACE.toLowerCase()} mua vé cùng cả làng nhé.`], place: BOAR_PLACE, point: boarDesk.stand, tag: BOAR_CALL });
 }
 
 function reportBoar(now) {
@@ -2971,7 +2985,7 @@ function updateBoar(dt, t, night) {
   const beaten = t < boarBeatenUntil;
   const waiting = now >= huntGatherAt(context.day) && now < huntStart(context.day);
   boarField.update(dt, t, camera, boarHunt, { shown: beaten || ((waiting || huntTime(now)) && !boarHunt.over(now)), beaten, now, night });
-  const inside = playerInBoarField();
+  boarDesk.update(t, camera, night, now);
   const playing = playerHunting();
   boarPanel.show(playing);
   if (playing) {
@@ -2979,8 +2993,6 @@ function updateBoar(dt, t, night) {
     boarPanel.render(view, boardOf(player.position.x, player.position.z), !!view.round?.lane && inLane(view.round.lane, player.position));
   }
   playerThrow.update(avatar, t < playerThrowUntil ? 'throw' : null, t, dt);
-  if (inside && !boarWasInside && boarJoinable() && hasEntered() && !popupOpen()) openBoarDesk();
-  boarWasInside = inside;
   if (!hasEntered()) return;
   remindBoar(now);
   if (boarHunt.live(now) && boarAnnounced !== context.day) {
@@ -3197,7 +3209,7 @@ if (!mapRestored) {
     scene,
     bounds: MAP_BOUNDS,
     hide: [villagerRoot, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, arenaIsland.region.handle?.group].filter(Boolean),
-    reveal: () => [boarField.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
+    reveal: () => [boarField.root, boarDesk.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
     light: (view, at) => sky.update(minutes, view, at, SHADOW_SPAN),
     look: (day) => applyNight(day ? 0 : Math.max(0, shownNight)),
   });

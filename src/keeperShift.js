@@ -1,4 +1,4 @@
-import { BLESSING, FIREWORKS, KEEPER_SHIFT, LOTO } from './config.js';
+import { BLESSING, BOAR, FIREWORKS, KEEPER_SHIFT, LOTO } from './config.js';
 import { DAY_MINUTES, dayOf } from './clock.js';
 import { lotoEnd } from './lotoRules.js';
 import { fireworksSlots } from './fireworksSchedule.js';
@@ -39,6 +39,9 @@ const fireworksShift = daily((day) => {
   return span(day, Math.min(...slots.map((slot) => slot.signOpen)), Math.max(...slots.map((slot) => slot.start + FIREWORKS.minutes)));
 });
 
+const boarShift = daily((day) => span(day, BOAR.signOpen, BOAR.start + BOAR.minutes));
+
 export const blessingOnDuty = (now) => onShift(now, blessingShift);
 export const lotoOnDuty = (now) => onShift(now, lotoShift);
 export const fireworksOnDuty = (now) => onShift(now, fireworksShift);
+export const boarOnDuty = (now) => onShift(now, boarShift);

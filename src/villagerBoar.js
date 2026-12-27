@@ -3,7 +3,7 @@ import { BOAR } from './config.js';
 import { traits } from './traits.js';
 import { calledToPlaces, chatCenter, dareSpot, eagerness, inspectSpot, pickPastime, strollSpot, wayAround } from './boarPastimes.js';
 import { canMove } from './villagerData.js';
-import { BOAR_FIELD, huntEnd, huntGatherAt, huntSignOpen, huntStayMinutes, huntWaitFrom, inBoarField, restSpot } from './boarRules.js';
+import { huntEnd, huntGatherAt, huntSignOpen, huntStayMinutes, huntWaitFrom, inBoarField, restSpot } from './boarRules.js';
 
 const TOSS = { seconds: 0.75, height: 1.1, speed: 5, sit: 0.9 };
 const LINES = {
@@ -69,19 +69,39 @@ export class BoarBehavior {
   }
 
   boarOption(ctx, need) {
-    if (!this.town.boarHunt) return null;
+    const desk = this.town.boarDesk;
+    if (!this.town.boarHunt || !desk) return null;
     const worth = this.boarWorth(ctx, need);
     if (!(worth > 0)) return null;
-    const minutes = this.walkMinutes(BOAR_FIELD) + huntStayMinutes(ctx.minutes);
-    return { kind: 'boar', minutes, rate: worth / minutes, go: () => this.joinBoar() };
+    const minutes = this.walkMinutes(desk.at) + huntStayMinutes(ctx.minutes);
+    return { kind: 'boar', minutes, rate: worth / minutes, go: () => this.goBoarDesk() };
   }
 
-  joinBoar() {
-    const outcome = this.town.boarHunt.register(this.id, this.town.context.minutes);
-    if (outcome !== 'ok' && outcome !== 'already') return this.wait(between(0.5, 1.5));
-    if (outcome === 'ok') this.say('🐗', 1.6);
-    if (this.boarSeatWanted()) this.goBoar();
-    else this.wait(between(0.5, 1.5));
+  goBoarDesk() {
+    const desk = this.town.boarDesk;
+    this.task = 'boarDesk';
+    this.lookAt = null;
+    this.travel(desk.spotFor(this.id, this.position, this.walkSpeed), {
+      then: () => this.buyBoarTicket(),
+      fail: () => {
+        desk.leaveSpot(this.id);
+        this.task = null;
+        this.wait(between(2, 4));
+      },
+    });
+  }
+
+  buyBoarTicket() {
+    const desk = this.town.boarDesk;
+    this.lookAt = desk.at;
+    if (this.town.boarHunt.register(this.id, this.town.context.minutes) === 'ok') {
+      this.say('🐗', 1.6);
+      desk.say('Vé đây!');
+    }
+    this.wait(between(1.5, 2.5), () => {
+      desk.leaveSpot(this.id);
+      this.think();
+    });
   }
 
   boarAhead(ctx = this.town.context) {

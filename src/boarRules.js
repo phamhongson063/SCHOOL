@@ -12,6 +12,7 @@ export const BOAR_NAME = 'Vua Heo Rừng';
 export const BOAR_PLACE = 'Bãi heo rừng';
 export const BOAR_FIELD = { x: 112, z: -36, radius: 15.75, board: 13.5, width: 6 };
 export const BOAR_ENTRANCE = { corner: 1, x: 100.6 };
+export const BOAR_DESK = { x: 97.6, z: -21, reach: 2 };
 export const BOARDS = [
   { x: 0, z: -1 },
   { x: 1, z: 0 },
