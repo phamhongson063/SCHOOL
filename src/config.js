@@ -241,6 +241,7 @@ export const CERTIFY = {
   starterIntellect: 20,
   examMinutes: 10,
   practiceMinutes: 15,
+  practiceHold: 60,
   examQuickCut: [
     [0.75, 3],
     [0.5, 2],
@@ -478,6 +479,7 @@ export const ARENA = {
   live: { opening: 3.2, reveal: 1.3, strike: 1.9, closing: 2.2 },
   matchSeconds: 210,
   grace: 2,
+  callMinutes: 1,
   fee: 2,
   draftCut: 0.3,
   hp: 130,

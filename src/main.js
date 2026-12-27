@@ -978,7 +978,7 @@ player.avoid = (position, dirX, dirZ, remaining) => town.playerAvoidance(positio
 player.blockers = () => town.restingBlockers();
 town.martStands = [quarter.martStand, fieldMart.stand];
 town.blessing = blessing;
-const arena = createArena({ ledger, roster: () => town.members.map((member) => member.id) });
+const arena = createArena({ ledger, roster: () => town.members.map((member) => member.id), present: (id) => id === PLAYER && !purse.sleeping });
 const arenaFx = createArenaFx(scene);
 arenaTrip = createArenaTrip({ arena, player, town, busy: () => exams.running || fishing.active, say: (text) => sayPlayer(text, 2.4), warp: (at, color, size) => arenaFx.beam(at, color, size), summon: createArenaSummon({ sounds: uiSounds }), gate: townGate, wake: () => purse.sleeping && wakeUp('⚔️ Dậy đi lôi đài!', true), closeMap });
 town.arena = arena;
@@ -1002,7 +1002,6 @@ arena.onFinish((event) => {
   mailbox.notify({ icon: '⚔️', lines: arenaLines(event, nameOf), keep: true, days: RECORD_DAYS, tag: 'arena' });
 });
 if (arena.purged) mailbox.removeWhere((mail) => mail.tag === 'arena' || mail.icon === '⚔️');
-const arenaPresent = (id) => id === PLAYER && !purse.sleeping;
 
 function watchStage(stage) {
   if (arenaTrip.fighting || purse.sleeping) return;
@@ -1012,7 +1011,7 @@ function watchStage(stage) {
 }
 
 function updateArena(dt) {
-  arena.tick(gameNow(), { present: arenaPresent });
+  arena.tick(gameNow());
   if (!hasEntered()) return;
   const now = gameNow();
   arenaTrip.update(now, clock.elapsedTime);

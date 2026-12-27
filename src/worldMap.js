@@ -45,7 +45,6 @@ export function createWorldMap({ bounds, onPick, onWalk, onClose }) {
     x1: label.x + label.w / 2 + GAP,
     y0: y - label.h / 2 - GAP,
     y1: y + label.h / 2 + GAP,
-    lead: label.lead,
   });
 
   const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
@@ -56,8 +55,8 @@ export function createWorldMap({ bounds, onPick, onWalk, onClose }) {
       const box = boxAt(label, y);
       const blocking = kept.filter((other) => overlaps(box, other));
       if (!blocking.length) return { box, y };
-      if (label.lead || lift === MAX_LIFTS || blocking.some((other) => !other.lead)) return null;
-      y = Math.min(...blocking.map((other) => other.y0)) - label.h / 2 - GAP;
+      if (label.lead || lift === MAX_LIFTS) return null;
+      y = Math.floor(Math.min(...blocking.map((other) => other.y0))) - label.h / 2 - GAP;
     }
     return null;
   }

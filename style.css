@@ -3630,7 +3630,8 @@ dialog.loto-sheet {
 }
 
 .study-card,
-.study-speak {
+.study-speak,
+dialog.paper.holds {
   --study-mic: 84px;
   --study-mic-gap: 14px;
 }
@@ -4179,7 +4180,8 @@ dialog.loto-sheet {
   transform: translateY(-50%);
 }
 
-.study-mic {
+.study-mic,
+.quiz-ok {
   flex: none;
   width: var(--study-mic);
   height: var(--study-mic);
@@ -4205,9 +4207,46 @@ dialog.loto-sheet {
 }
 
 @media (hover: hover) {
-  .study-mic:not(:disabled):hover {
+  .study-mic:not(:disabled):hover,
+  .quiz-ok:hover {
     background: var(--tone-f2e3bd);
   }
+}
+
+.quiz-ok {
+  position: absolute;
+  top: calc(100% + 6px + var(--study-mic-gap));
+  left: 50%;
+  font-size: 30px;
+  transform: translateX(-50%);
+}
+
+dialog.paper.holds {
+  --quiz-ok-room: calc(var(--study-mic) + var(--study-mic-gap) + 14px + var(--safe-bottom));
+  bottom: var(--quiz-ok-room);
+  max-height: none;
+  overflow: visible;
+}
+
+dialog.paper.holds.exam .quiz-body {
+  min-height: min(470px, calc(100dvh - var(--quiz-ok-room) - 54px));
+  max-height: calc(100dvh - var(--quiz-ok-room) - 54px);
+  overflow-y: auto;
+  border-radius: 8px;
+}
+
+dialog.paper.holds.exam .quiz-body > * {
+  flex-shrink: 0;
+}
+
+dialog.paper.held .kanji-options,
+dialog.paper.held .phrase-options {
+  margin-bottom: 10px;
+}
+
+dialog.paper.held .kanji-result,
+dialog.paper.held .phrase-result {
+  display: block;
 }
 
 @keyframes study-mic-pulse {

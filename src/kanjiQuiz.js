@@ -78,6 +78,7 @@ function view(prefix, textId) {
     result: node('Result'),
     close: node('Close'),
     min: node('Min'),
+    ok: node('Ok'),
     clock: node('Clock'),
     voice: node('Voice'),
     smaller: node('Smaller'),
@@ -289,6 +290,17 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     clearTimeout(current.unlock);
     current.onAnswer?.(correct, chosen);
     if (!current.brief) ui.close.hidden = false;
+    if (current.holdFor && !correct) {
+      current.held = true;
+      ui.dialog.classList.add('held');
+      ui.ok.hidden = false;
+      ui.ok.focus({ preventScroll: true });
+      current.closeAt = setTimeout(() => {
+        current.expired = true;
+        finish();
+      }, current.holdFor() * 1000);
+      return;
+    }
     const delay = current.closeAfter ?? (current.quick ? QUICK_CLOSE_MS : correct ? AUTO_CLOSE_MS : null);
     if (delay !== null) current.closeAt = setTimeout(finish, delay);
   }
@@ -313,16 +325,17 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     if (current.audio) stopVoice();
     pending = null;
     const ui = current.view;
+    const outcome = { correct: current.correct, entry: current.entry, minimized: !!current.minimized, timeLeft: current.timeLeft, expired: current.expired };
     if (!ui.dialog.open || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       hide(ui);
-      current.resolve({ correct: current.correct, entry: current.entry, minimized: !!current.minimized, timeLeft: current.timeLeft });
+      current.resolve(outcome);
       return;
     }
     ui.dialog.classList.add('closing');
     closing = {
       view: ui,
       timer: setTimeout(endClosing, CLOSE_ANIMATION_MS),
-      done: () => current.resolve({ correct: current.correct, entry: current.entry, minimized: !!current.minimized, timeLeft: current.timeLeft }),
+      done: () => current.resolve(outcome),
     };
   }
 
@@ -353,6 +366,10 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     });
     ui.close.addEventListener('click', finish);
     ui.min?.addEventListener('click', minimize);
+    ui.ok.addEventListener('click', finish);
+    ui.dialog.addEventListener('close', () => {
+      if (pending?.view === ui && pending.held) finish();
+    });
     bindFontButtons(ui.smaller, ui.bigger, () => {
       if (!ui.dialog.open) return;
       if (ui === views.kanji) fitWord(ui.text);
@@ -417,7 +434,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
     get open() {
       return !!pending || !!closing;
     },
-    async ask({ keys = ALL_KEYS, key = null, fish = null, quick = false, kind = null, choices = 0, closeAfter = null, onAnswer = null, brief = false, exam = false, cardOnly = false, seconds = null, level = null, note = null, clock = null, lock = 0, minimizable = false } = {}) {
+    async ask({ keys = ALL_KEYS, key = null, fish = null, quick = false, kind = null, choices = 0, closeAfter = null, onAnswer = null, brief = false, exam = false, cardOnly = false, seconds = null, level = null, note = null, clock = null, lock = 0, minimizable = false, holdFor = null } = {}) {
       endClosing();
       const entry = key ? unitOf(key) : keys.length ? pick(keys) : null;
       if (!entry) return { correct: false, entry: null, empty: true };
@@ -426,11 +443,14 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
       const ui = phrase ? views.phrase : views.kanji;
       const lettered = phrase || choices > 0;
       return new Promise((resolve) => {
-        pending = { view: ui, entry, answer: asked.answer, audio: asked.audio ?? null, resolve, quick: quick || !!fish, closeAfter, onAnswer, brief, answered: false, correct: false, tick: null, closeAt: null, blanks: [] };
+        pending = { view: ui, entry, answer: asked.answer, audio: asked.audio ?? null, resolve, quick: quick || !!fish, closeAfter, holdFor, held: false, expired: false, onAnswer, brief, answered: false, correct: false, tick: null, closeAt: null, blanks: [] };
         ui.close.hidden = true;
+        ui.ok.hidden = true;
         if (ui.min) ui.min.hidden = !minimizable;
         ui.dialog.classList.toggle('brief', brief);
         ui.dialog.classList.toggle('exam', exam);
+        ui.dialog.classList.toggle('holds', !!holdFor);
+        ui.dialog.classList.remove('held');
         pending.blanks = showPrompt(ui, entry, asked);
         ui.level.textContent = [level, note].filter(Boolean).join(' · ');
         ui.clock.textContent = clock ?? '';

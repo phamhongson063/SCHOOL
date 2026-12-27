@@ -1,13 +1,14 @@
 import { CERTIFY } from './config.js';
 import { DECKS, deckOf } from './studyDecks.js';
 import { examQuickCut } from './examRules.js';
+import { practiceHold } from './drillRules.js';
 
 const ANSWER_PAUSE_MS = 1200;
 
 export function createExams({ quiz, sounds = null }) {
   let running = false;
 
-  async function run({ deck, keys, minSeconds = 0, more = null, stops = null, cardOnly = false, quickCut = false }) {
+  async function run({ deck, keys, minSeconds = 0, more = null, stops = null, cardOnly = false, quickCut = false, holdWrong = false }) {
     running = true;
     const results = [];
     let endAt = performance.now() + minSeconds * 1000;
@@ -19,7 +20,7 @@ export function createExams({ quiz, sounds = null }) {
         const id = deck ?? deckOf(key);
         const count = i < keys.length ? `Câu ${i + 1}/${keys.length}` : `Câu ${i + 1}`;
         const clock = left > 0 ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
-        const { correct, timeLeft = 0 } = await quiz.ask({
+        const { correct, timeLeft = 0, expired = false } = await quiz.ask({
           key,
           seconds: CERTIFY.seconds[id],
           level: count,
@@ -28,6 +29,7 @@ export function createExams({ quiz, sounds = null }) {
           exam: true,
           cardOnly,
           closeAfter: ANSWER_PAUSE_MS,
+          holdFor: holdWrong ? () => practiceHold((endAt - performance.now()) / 1000) : null,
           kind: Math.random() < 0.5 ? 'reading' : 'meaning',
           choices: DECKS[id].choices,
           onAnswer: (right) => (right ? sounds?.correct() : sounds?.wrong()),
@@ -35,7 +37,7 @@ export function createExams({ quiz, sounds = null }) {
         const result = { key, correct: !!correct };
         if (quickCut) endAt -= examQuickCut(result.correct, timeLeft) * 1000;
         results.push(result);
-        if (stops?.(result)) break;
+        if (expired || stops?.(result)) break;
       }
     } finally {
       running = false;

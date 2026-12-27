@@ -335,7 +335,11 @@ export function standingsOf(event, counted = (match) => !!match.winner) {
   return [...rows.values()].sort((a, b) => b.wins - a.wins || schedule.get(b.id) - schedule.get(a.id) || b.damage - a.damage || a.order - b.order).map((row, i) => ({ ...row, rank: i + 1 }));
 }
 
-function startMatch(match, at, present) {
+const begun = (match) => !!match.pending || match.turns.length > 0;
+
+const deadlineOf = (match) => match.startAt + (begun(match) ? LIVE_MINUTES : ARENA.callMinutes);
+
+function startMatch(match, at, now, present) {
   match.startAt = at;
   if (!match.a || !match.b) {
     match.winner = match.a ?? match.b;
@@ -345,8 +349,12 @@ function startMatch(match, at, present) {
   }
   const human = [match.a, match.b].find(isHuman);
   if (human) {
-    if (present(human)) match.live = true;
-    else forfeit(match, human, at);
+    if (!present(human)) {
+      forfeit(match, human, at);
+      return;
+    }
+    match.live = true;
+    if (now - at <= ARENA.callMinutes) match.startAt = Math.max(at, now);
     return;
   }
   simulate(match, at);
@@ -362,10 +370,10 @@ function rush(event, at) {
   }
 }
 
-function startRound(event, at, present) {
+function startRound(event, at, now, present) {
   event.round += 1;
   event.rounds[event.round].forEach((match, i) => {
-    if (i < ARENA.stages || !match.a || !match.b) startMatch(match, at, present);
+    if (i < ARENA.stages || !match.a || !match.b) startMatch(match, at, now, present);
   });
 }
 
@@ -376,11 +384,11 @@ function startWaiting(event, now, present) {
     const before = round[i - ARENA.stages];
     if (!before.winner) return;
     const at = freeAt(before);
-    if (now >= at) startMatch(match, Number.isFinite(now) ? Math.max(at, now) : at, present);
+    if (now >= at) startMatch(match, at, now, present);
   });
 }
 
-export function createArena({ ledger, roster = () => [] }) {
+export function createArena({ ledger, roster = () => [], present = () => false }) {
   const state = load();
   const purged = state.purged;
   delete state.purged;
@@ -461,13 +469,13 @@ export function createArena({ ledger, roster = () => [] }) {
         finish(event);
         return;
       }
-      startRound(event, first, present);
+      startRound(event, first, now, present);
     }
     while (event.phase === 'running') {
       const round = event.rounds[event.round];
       for (const match of round) {
-        if (!match.live || now < match.startAt + LIVE_MINUTES) continue;
-        const at = Number.isFinite(now) ? now : match.startAt + LIVE_MINUTES;
+        if (!match.live || now < deadlineOf(match)) continue;
+        const at = deadlineOf(match);
         forfeit(match, [match.a, match.b].find(isHuman), at);
         rush(event, at);
       }
@@ -478,7 +486,7 @@ export function createArena({ ledger, roster = () => [] }) {
       if (lastRound(event)) {
         event.doneAt = next;
         finish(event);
-      } else startRound(event, Number.isFinite(now) ? Math.max(next, now) : next, present);
+      } else startRound(event, next, now, present);
     }
   }
 
@@ -516,7 +524,7 @@ export function createArena({ ledger, roster = () => [] }) {
   }
 
   return {
-    tick(now, { present = () => false } = {}) {
+    tick(now) {
       const event = eventOf(slotOf(now, state.event), now);
       if (!event) return;
       const before = signature(event);

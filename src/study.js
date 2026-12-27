@@ -601,6 +601,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
         more: (last) => certify.practiceExtra(PLAYER, id, last),
         stops: (result) => certify.practiceStops(PLAYER, id, result),
         cardOnly: true,
+        holdWrong: true,
       });
     } finally {
       practicing = false;
