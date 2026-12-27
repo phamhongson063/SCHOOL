@@ -210,6 +210,11 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     stamp.textContent = Number.isFinite(at) ? `Cập nhật lúc ${clockText(at)}` : '';
   }
 
+  function showTab() {
+    if (tab === 'intellect') refreshIntellect();
+    render();
+  }
+
   function update() {
     const checkpoint = latestCheckpoint(now());
     const learnerBoardsFresh = learnersOnly(board?.certs) && learnersOnly(board?.intellect) && learnersOnly(board?.diamond);
@@ -224,7 +229,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   const button = document.getElementById('rankBtn');
   button.addEventListener('click', () => {
     update();
-    render();
+    showTab();
     dialog.showModal();
     centerTab('auto');
   });
@@ -232,8 +237,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   for (const node of tabs) {
     node.addEventListener('click', () => {
       tab = node.dataset.tab;
-      if (tab === 'intellect') refreshIntellect();
-      render();
+      showTab();
       centerTab('smooth');
     });
   }
