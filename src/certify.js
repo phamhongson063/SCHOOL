@@ -56,7 +56,7 @@ const TRAINING_KEY = '~training';
 const STAGE = { lost: 0, learned: 1, ready: 2 };
 const STAGES = Object.values(STAGE);
 
-const blankDeck = () => ({ day: null, order: ORDER_VERSION, cursor: 0, batch: [], carry: [], queue: [], certified: {}, lost: {}, weak: {}, counts: {}, viewed: [], qualified: null, examDay: null, exams: 0, examPassed: false, tries: 0 });
+const blankDeck = () => ({ day: null, order: ORDER_VERSION, cursor: 0, batch: [], carry: [], queue: [], certified: {}, lost: {}, lostOn: {}, weak: {}, counts: {}, viewed: [], qualified: null, examDay: null, exams: 0, examPassed: false, tries: 0 });
 
 function cleanDeck(raw, id, actor) {
   const deck = blankDeck();
@@ -75,12 +75,13 @@ function cleanDeck(raw, id, actor) {
   deck.weak = Object.fromEntries(Object.entries(days(raw.weak)).filter(([key]) => deck.certified[key] !== undefined));
   const lost = raw.lost && typeof raw.lost === 'object' ? raw.lost : {};
   deck.lost = Object.fromEntries(Object.entries(lost).filter(([key, stage]) => known.has(key) && deck.certified[key] === undefined && STAGES.includes(stage)));
+  deck.lostOn = Object.fromEntries(Object.entries(days(raw.lostOn)).filter(([key]) => deck.lost[key] !== undefined));
   const open = (key) => deck.certified[key] === undefined && deck.lost[key] === undefined;
   deck.batch = keys(raw.batch).filter(open);
   deck.carry = keys(raw.carry).filter((key) => deck.batch.includes(key));
   deck.queue = keys(raw.queue).filter((key) => open(key) && !deck.batch.includes(key));
   deck.counts = tallies(raw.counts);
-  deck.viewed = keys(raw.viewed);
+  deck.viewed = keys(raw.viewed).filter((key) => deck.lost[key] === undefined);
   deck.qualified = pastDay(raw.qualified) ? raw.qualified : null;
   deck.examDay = pastDay(raw.examDay) ? raw.examDay : null;
   const legacyExams = deck.examDay === null ? 0 : CERTIFY.examTries;
@@ -220,11 +221,11 @@ const dailyForgets = (count) => CERTIFY.forgetTiers.filter((tier) => count >= ti
 
 function forgetDays(state, days) {
   let lost = 0;
-  for (let i = 0; i < days; i++) {
+  for (let i = 1; i <= days; i++) {
     const keys = Object.keys(state.certified);
     const count = dailyForgets(keys.length);
     if (!count) break;
-    for (const key of shuffle(keys).slice(0, count)) lose(state, key);
+    for (const key of shuffle(keys).slice(0, count)) lose(state, key, state.day + i);
     lost += count;
   }
   return lost;
@@ -260,10 +261,11 @@ const examsToday = (state) => (state.examDay === state.day ? state.exams : 0);
 
 const examClosed = (state) => state.examDay === state.day && (state.examPassed || state.exams >= CERTIFY.examTries);
 
-function lose(state, key) {
+function lose(state, key, day) {
   delete state.certified[key];
   delete state.weak[key];
   state.lost[key] = STAGE.lost;
+  state.lostOn[key] = day;
 }
 
 function relearnState(actor) {
@@ -310,12 +312,14 @@ function openGroup(actor, lost) {
 
 function relearnSplit(actor) {
   return memo(actor, 'relearn', () => {
-    const lost = new Map();
+    const entries = [];
     for (const deck of DECK_IDS) {
       const state = knownDeck(actor, deck);
       if (!state) continue;
-      for (const [key, stage] of Object.entries(state.lost)) lost.set(key, stage);
+      for (const [key, stage] of Object.entries(state.lost)) entries.push({ key, stage, day: state.lostOn[key] ?? Number.MIN_SAFE_INTEGER });
     }
+    entries.sort((a, b) => a.day - b.day);
+    const lost = new Map(entries.map(({ key, stage }) => [key, stage]));
     const group = openGroup(actor, lost);
     return {
       stages: Object.fromEntries(STAGES.map((stage) => [stage, group.filter((key) => lost.get(key) === stage)])),
@@ -487,7 +491,7 @@ export const certify = {
   },
   viewed(actor, deck, key) {
     const state = deckState(actor, deck);
-    if (state.viewed.includes(key)) return;
+    if (state.lost[key] !== undefined || state.viewed.includes(key)) return;
     state.viewed.push(key);
     changed(actor);
   },
@@ -820,6 +824,7 @@ export const certify = {
       const state = deckState(actor, deckOf(key));
       if (passed) {
         delete state.lost[key];
+        delete state.lostOn[key];
         state.certified[key] = state.day;
         certified.push(key);
       } else state.lost[key] = STAGE.learned;
