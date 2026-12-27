@@ -22,7 +22,7 @@ const SOURCES = {
   boar: ['🐗', 'Vua Heo Rừng'],
   training: ['🏫', 'Tổng rèn luyện'],
   harvest: ['🌾', 'Việc đồng'],
-  quiz: ['❓', 'Câu hỏi định kỳ'],
+  certView: ['🎓', 'Xem chứng chỉ'],
   fish: ['🎣', 'Câu cá'],
   hunt: ['🏹', 'Săn bắt'],
 };

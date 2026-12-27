@@ -26,7 +26,8 @@ import { createPicker } from './picker.js';
 import { createWatering } from './watering.js';
 import { createHarvesting } from './harvesting.js';
 import { createClearing } from './clearing.js';
-import { createQuiz } from './quiz.js';
+import { createCertView } from './certView.js';
+import { inTicketEvent } from './certViewRules.js';
 import { createFarm } from './farm.js';
 import { FIELDS } from './fieldPlan.js';
 import { createFireflies, createFireflyLamp } from './fireflies.js';
@@ -49,7 +50,7 @@ import { createAtms, createAtmUI } from './atm.js';
 import { LOW_POWER } from './quality.js';
 import { freeze, settleFrozen, X_AXIS } from './toon.js';
 import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, hoursText, clockText, dateText } from './clock.js';
-import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, QUIZ, BLESSING, CERTIFY, LANTERN, LOTO, TRAINING, BOAR } from './config.js';
+import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, BLESSING, CERTIFY, TRAITS, LANTERN, LOTO, TRAINING, BOAR } from './config.js';
 import { trainingIntellect } from './training.js';
 import { createFireworks } from './fireworks.js';
 import { createFireworksShow } from './fireworksShow.js';
@@ -115,7 +116,7 @@ import { examOpen } from './examRules.js';
 import { createInternalDialog } from './internalDialog.js';
 import { certify } from './certify.js';
 import { DECKS, READINGS, unitOf, RELEARN } from './studyDecks.js';
-import { activityOf, homeActivity, moodOf } from './stamina.js';
+import { OFFLINE_GAP, activityOf, homeActivity, moodOf } from './stamina.js';
 import { createFoodUI, eateryOpen, eateryHours } from './eatery.js';
 import { createBank, bankOpen, bankHours } from './bank.js';
 import { createBankUI } from './bankDialog.js';
@@ -1058,6 +1059,7 @@ const chargeFee = (kind) => (who, fee) => {
   return true;
 };
 const lanterns = createLanterns({
+  human: (id) => id === PLAYER,
   ground: openGround,
   roster: () => [PLAYER, ...town.members.map((member) => member.id)],
   budget: (now) => economy.lanternLeft(now),
@@ -1242,36 +1244,31 @@ function harvestPrize() {
 
 const answerSound = (right) => (right ? uiSounds.correct() : uiSounds.wrong());
 
-function sideAsk(options, skipEmpty, onCorrect) {
-  return kanjiQuiz.ask({ closeAfter: QUIZ.closeMs, onAnswer: answerSound, ...options, keys: certify.pool(PLAYER) }).then((result) => {
-    if (result.empty) return skipEmpty ? { correct: true, entry: null, skipped: true } : result;
+function sideAsk(options, onCorrect) {
+  return kanjiQuiz.ask({ closeAfter: CERTIFY.sideCloseMs, onAnswer: answerSound, ...options, keys: certify.pool(PLAYER) }).then((result) => {
+    if (result.empty) return { correct: true, entry: null, skipped: true };
     if (result.entry && !result.cancelled) certify.markWeak(PLAYER, result.entry.key, result.correct);
     if (result.correct) onCorrect();
     return result;
   });
 }
 
-const sideQuiz = (skipEmpty, onCorrect) => ({
+const sideQuiz = (onCorrect) => ({
   get open() {
     return kanjiQuiz.open;
   },
-  ask: (options) => sideAsk(options, skipEmpty, onCorrect),
+  ask: (options) => sideAsk(options, onCorrect),
   cancel: () => kanjiQuiz.cancel(),
 });
-const harvestQuiz = sideQuiz(true, harvestPrize);
-const fishQuiz = sideQuiz(true, () => dropIntellect('fish'));
-const huntQuiz = sideQuiz(true, () => dropIntellect('hunt'));
+const harvestQuiz = sideQuiz(harvestPrize);
+const fishQuiz = sideQuiz(() => dropIntellect('fish'));
+const huntQuiz = sideQuiz(() => dropIntellect('hunt'));
 
-const quiz = createQuiz({
-  quiz: sideQuiz(false, () => dropIntellect('quiz')),
-  onPass: () => {
-    purse.earn(QUIZ.reward);
-    regen.coin(QUIZ.reward, player.position);
-  },
-  onEmpty: () => sayPlayer('📖 Chưa có từ nào để ôn, hãy tới phòng tự học nhé!', 3),
-  onVillagers: () => {
-    town?.quizRound();
-    settlePlayerTraits();
+const certView = createCertView({
+  actor: PLAYER,
+  viewsLeft: () => economy.dropsLeft('certView', PLAYER),
+  onViewed: () => {
+    if (economy.claimDrop('certView', PLAYER)) gainIntellect();
   },
 });
 const fishing = createPlayerFishing({
@@ -2988,6 +2985,37 @@ function reportBoar(now) {
   mailbox.notify({ icon: '🐗', lines: [`${BOAR_NAME}${when}: ${last.won ? 'cả làng thắng' : 'heo chạy thoát'} · Bạn ném trúng ${mine.hits} viên${gifts ? ` · ${gifts}` : ''}`], keep: true, expires: endOfDay() });
 }
 
+function playerAtEvent() {
+  const now = context.minutes;
+  const { position } = player;
+  if (arenaTrip.here || arenaTrip.fighting || arenaTrip.emerging || exams.running || training) return true;
+  if (blessing.member(PLAYER, now) || (blessing.active(now) && blessing.onPlaza(position))) return true;
+  if (lotoLive(now) && !loto.result(now) && lotoCourt.inside(position)) return true;
+  if (fireworks.live(now) && fireworksNear()) return true;
+  if (boarHunt.live(now) && playerInBoarField()) return true;
+  return inTicketEvent(ticketsOf(PLAYER, now, { arena, lanterns, loto, fireworks, boarHunt }), now);
+}
+
+const playerBusy = () => updateOffered() || regions.active?.id === 'school' || fishing.active || study.focused || !!player.seat?.study || !!effectTask || !!playerLine || kanjiQuiz.open || popupOpen();
+
+let livesNotedIn = TRAITS.checkSeconds;
+let viewsSeenAt = null;
+function updateVillageLife(dt) {
+  livesNotedIn -= dt;
+  if (livesNotedIn <= 0) {
+    livesNotedIn = TRAITS.checkSeconds;
+    town?.noteLives();
+    settlePlayerTraits();
+  }
+  if (economy.catching || economy.behind) {
+    viewsSeenAt = null;
+    return;
+  }
+  const now = context.minutes;
+  if (viewsSeenAt !== null && now - viewsSeenAt <= OFFLINE_GAP) town.viewCertificates(viewsSeenAt, now);
+  viewsSeenAt = now;
+}
+
 function updateBoar(dt, t, night) {
   const now = context.minutes;
   const beaten = t < boarBeatenUntil;
@@ -3066,7 +3094,7 @@ function updateBlessingQuiz(dt) {
     blessingQuizIn = BLESSING.firstQuiz;
     return;
   }
-  if (kanjiQuiz.open || quiz.open || fishing.active || exams.running || popupOpen()) return;
+  if (kanjiQuiz.open || fishing.active || exams.running || popupOpen()) return;
   blessingQuizIn -= dt;
   if (blessingQuizIn > 0) return;
   blessingQuizIn = BLESSING.quizSeconds;
@@ -3365,7 +3393,7 @@ function stepFrame(time) {
   streetLamps.update(t);
   river.update(dt, context.minutes);
   clouds.update(dt, night);
-  player.held = kanjiQuiz.open || arenaTrip.fighting || arenaTrip.emerging;
+  player.held = kanjiQuiz.open || certView.open || arenaTrip.fighting || arenaTrip.emerging;
   player.update(dt);
   shakeCamera(dt);
   arenaDuel.frame(camera);
@@ -3374,11 +3402,12 @@ function stepFrame(time) {
   regen.update(dt, t, player.position, player.restAmount, player.resting, context.minutes);
   for (const effect of Object.values(effects)) effect.update(dt);
   fishing.update();
-  mountain.update(dt, { camera, night, rest: context.night, canHit: player.posture === 'free' && !player.lying && !kanjiQuiz.open && !purse.sleeping });
+  mountain.update(dt, { camera, night, rest: context.night, canHit: player.posture === 'free' && !player.lying && !kanjiQuiz.open && !certView.open && !purse.sleeping });
   angler.update(dt);
   regions.update(t, dt, player.position);
   updateSoundscape(player.position);
-  quiz.update(dt, hasEntered() && !updateOffered() && regions.active?.id !== 'school' && !arenaTrip.here && !fishing.active && !exams.running && !study.focused && !fireworks.playing(PLAYER, context.minutes) && !playerHunting());
+  updateVillageLife(simSpan);
+  if (hasEntered()) certView.update(simSpan, { event: playerAtEvent(), busy: playerBusy() });
   blessing.update(dt, context.minutes, camera, night);
   lotoCourt.update(t, camera, night, context.minutes);
   updateLoto();

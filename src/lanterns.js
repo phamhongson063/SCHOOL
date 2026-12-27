@@ -156,7 +156,7 @@ function load() {
   return { ...blank(), signup: blankSignup(), totals: {} };
 }
 
-export function createLanterns({ ground, roster, reward, award, charge, budget }) {
+export function createLanterns({ ground, roster, reward, award, charge, budget, human }) {
   let state = load();
   const store = createStore(KEY, () => state);
   const claims = new Map();
@@ -322,6 +322,7 @@ export function createLanterns({ ground, roster, reward, award, charge, budget }
       const reason = blocker(who, lantern, now);
       if (reason) return { ok: false, reason };
       if (answer !== answerOf(lantern.key)) {
+        if (human(who)) certify.markWeak(who, lantern.key, false);
         state.locks[id] = { ...state.locks[id], [who]: now + LANTERN.lock / 60 };
         store.save();
         return { ok: false, reason: 'wrong' };

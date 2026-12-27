@@ -1,4 +1,4 @@
-import { AWAY, BANK, BLESSING, CERTIFY, FIREWORKS, LOTO, ENERGY, FIREFLY, FISHING, FOODS, HUNTING, MIND, MOVE, QUIZ, SELF_STUDY, TRAINING, VENDOR, VILLAGER, WILDLIFE } from './config.js';
+import { AWAY, BANK, BLESSING, CERTIFY, FIREWORKS, LOTO, ENERGY, FIREFLY, FISHING, FOODS, HUNTING, MIND, MOVE, SELF_STUDY, TRAINING, VENDOR, VILLAGER, WILDLIFE } from './config.js';
 import { DAY_MINUTES, dayOf, isOpenAt } from './clock.js';
 import { certify } from './certify.js';
 import { gameId } from './inventory.js';
@@ -32,7 +32,6 @@ const HUNT = MIND.huntSeconds / 60;
 const FARM = MIND.workSeconds / 60;
 const SWAT = FIREFLY.villagerSwat / 60;
 const COOLDOWN = SELF_STUDY.cooldown / 60;
-const QUIZ_MINUTES = QUIZ.seconds / 60;
 const INTERNAL_TRIP = AWAY.walk + MIND.queueSeconds / 60;
 const EXAM_LONGEST = CERTIFY.examMinutes + Math.max(...Object.values(CERTIFY.seconds)) / 60;
 const INTERNAL_DECKS = [...DECK_IDS, RELEARN.id];
@@ -89,7 +88,6 @@ export function createAwaySim({ town, contextAt }) {
   const internalSeats = Object.fromEntries(INTERNAL_DECKS.map((deck) => [deck, town.internalSeats.list.filter((seat) => seat.deck === deck).map(() => [])]));
   const allSeats = () => [examSeats, trainingSeats, ...Object.values(internalSeats)].flat();
   const memos = new Map();
-  let quizCarry = 0;
 
   function savedEntry(member, create = false) {
     if (create && (!town.saved || typeof town.saved !== 'object')) town.saved = {};
@@ -845,11 +843,8 @@ export function createAwaySim({ town, contextAt }) {
       const slots = { anglers: new Set(), hunters: new Set(), study: new Map(), seats: { ...seatsOf } };
       for (const member of shuffled(town.members)) live(member, ctx, minutes, slots);
       for (const guard of town.guards) patrol(guard, ctx, to);
-      quizCarry += minutes;
-      while (quizCarry >= QUIZ_MINUTES) {
-        quizCarry -= QUIZ_MINUTES;
-        town.quizRound();
-      }
+      town.noteLives();
+      town.viewCertificates(from, to);
     },
   };
 }

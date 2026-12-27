@@ -3107,6 +3107,62 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
   height: 26px;
 }
 
+.cert-view {
+  outline: none;
+}
+
+.cert-view-card {
+  max-height: calc(100dvh - 180px);
+  overflow-y: auto;
+  text-align: center;
+}
+
+.cert-view-card p {
+  margin: 0 0 8px;
+}
+
+.cert-view-card .cert-view-word {
+  margin-top: 6px;
+  font: 700 calc(clamp(36px, 10vw, 52px) * var(--font-scale))/1.25 "BIZ UDPGothic", system-ui, sans-serif;
+}
+
+.cert-view-card .cert-view-word.long {
+  font-size: calc(24px * var(--font-scale));
+}
+
+.cert-view-reading {
+  font: 18px/1.3 "BIZ UDPGothic", system-ui, sans-serif;
+}
+
+.cert-view-han {
+  font: 700 13px/1.3 var(--font-ui);
+  letter-spacing: 0.04em;
+}
+
+.cert-view-meaning {
+  font: 700 17px/1.35 var(--font-ui);
+}
+
+.cert-view-card .cert-view-example {
+  margin-top: 14px;
+  font: 16px/1.9 "BIZ UDPGothic", system-ui, sans-serif;
+}
+
+.cert-view-example mark {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+}
+
+.cert-view-vi {
+  font: 14px/1.4 var(--font-ui);
+}
+
+.cert-view-done {
+  display: block;
+  margin: 10px auto 0;
+}
+
 .quiz-voice {
   flex: none;
   width: 30px;

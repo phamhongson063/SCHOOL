@@ -670,6 +670,7 @@ export function createArena({ ledger, roster = () => [], present = () => false }
       const rival = other(side);
       const key = match.pending;
       const tier = match.tier ?? tierOf(match);
+      certify.markWeak(id, key, answer.correct);
       const turn = resolveTurn(match, key, { [side]: answer, [rival]: match.rival ?? npcAnswer(match[rival], key, limitOf(tier), now) }, tier);
       if (match.winner) {
         match.endAt = now;

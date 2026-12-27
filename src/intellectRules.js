@@ -78,7 +78,7 @@ export function intellectToday(id, now, { arena, lanterns, loto, fireworks, boar
     boarRow(now, boarHunt),
     studied ? trainingRow(id, now, base, trainingUntil) : spent('training'),
     anytime('harvest', studied ? economy.harvestIntellectLeft(id) : 0),
-    anytime('quiz', studied ? economy.dropsLeft('quiz', id) : 0),
+    anytime('certView', certify.certifiedTotal(id) > 0 ? economy.dropsLeft('certView', id) : 0),
     anytime('fish', studied ? economy.dropsLeft('fish', id) : 0),
     anytime('hunt', studied ? economy.dropsLeft('hunt', id) : 0),
   ];

@@ -258,6 +258,7 @@ export const CERTIFY = {
   open: 5 * 60,
   close: 23 * 60,
   dropChance: 0.05,
+  sideCloseMs: 500,
   forgetTiers: [100, 300, 600, 900, 1000],
   relearnTries: 5,
   relearnGroup: 10,
@@ -396,9 +397,10 @@ export const TRADE = {
   turnoverWeight: 0.3,
 };
 
-export const QUIZ = { seconds: 5 * 60, reward: 1, closeMs: 500, intellectCap: 5 };
+export const CERT_VIEW = { seconds: 30 * 60, holdSeconds: 30, quietSeconds: 60, eventLead: 5, intellectCap: 5 };
 
 export const TRAITS = {
+  checkSeconds: 5 * 60,
   diligenceStart: [0.4, 0.8],
   diligence: [0.3, 0.97],
   skill: [0.3, 0.9],

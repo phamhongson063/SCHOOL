@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { between } from './random.js';
-import { ENERGY, QUIZ, VILLAGER } from './config.js';
+import { ENERGY, VILLAGER } from './config.js';
 import { patrolXs } from './patrol.js';
 import { INN_STAND } from './inn.js';
 import { ServiceQueue } from './queue.js';
@@ -16,6 +16,8 @@ import { economy } from './economy.js';
 import { absorption } from './absorption.js';
 import { traits } from './traits.js';
 import { inBoarField } from './boarRules.js';
+import { viewsBetween } from './certViewRules.js';
+import { dayOf } from './clock.js';
 import { heldTonight, leaveRoom, lodgeNightOf } from './lodging.js';
 import { centroid, homeExit, pickEatery } from './placeRules.js';
 
@@ -127,25 +129,25 @@ export class Town {
     for (const member of this.all) member.applyLod();
   }
 
-  quizRound() {
+  noteLives() {
     const day = this.context?.day;
+    if (!Number.isInteger(day)) return;
     for (const member of this.all) {
-      if (Number.isInteger(day)) {
-        const villager = member.kind === 'villager';
-        if (member.purse.energy < ENERGY.low) {
-          absorption.note(member.id, 'tired', day);
-          if (villager) traits.note(member.id, 'tired', day);
-        }
-        if (member.debt() > 0) {
-          absorption.note(member.id, 'debt', day);
-          if (villager) traits.note(member.id, 'debt', day);
-        }
-        if (villager) member.noteFortune(day);
+      const villager = member.kind === 'villager';
+      if (member.purse.energy < ENERGY.low) {
+        absorption.note(member.id, 'tired', day);
+        if (villager) traits.note(member.id, 'tired', day);
       }
-      if (!member.answerPool()) continue;
-      economy.reward(member.purse, QUIZ.reward);
-      member.luckyIntellect('quiz', Number.isInteger(day) ? day : undefined);
+      if (member.debt() > 0) {
+        absorption.note(member.id, 'debt', day);
+        if (villager) traits.note(member.id, 'debt', day);
+      }
+      if (villager) member.noteFortune(day);
     }
+  }
+
+  viewCertificates(from, to) {
+    for (const at of viewsBetween(from, to)) for (const member of this.all) member.viewCertificate(dayOf(at));
   }
 
   nameOf(id) {

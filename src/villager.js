@@ -15,6 +15,7 @@ import { VILLAGER, ENERGY, MOVE, CERTIFY } from './config.js';
 import { certify } from './certify.js';
 import { absorption } from './absorption.js';
 import { fluency } from './fluency.js';
+import { viewPick } from './certViewRules.js';
 import { traits } from './traits.js';
 import { holdAfterLeaving, leaveRoom } from './lodging.js';
 import { layDown, restEase } from './walk.js';
@@ -188,6 +189,13 @@ export class Villager {
     const correct = absorption.answer(this.id, key);
     fluency.recall(this.id, key, this.town.context?.day, correct);
     return correct;
+  }
+
+  viewCertificate(day) {
+    const key = viewPick(this.id);
+    if (!key || !economy.claimDrop('certView', this.id, day)) return;
+    fluency.recall(this.id, key, day);
+    this.purse.addIntellect(1);
   }
 
   luckyIntellect(source, day) {

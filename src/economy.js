@@ -1,4 +1,4 @@
-import { ARENA, AWAY, BLESSING, BOAR, CERTIFY, ECONOMY, FIREWORKS, FISHING, HUNTING, ENERGY_PRICE, QUEST, QUIZ, STIPEND, VILLAGER } from './config.js';
+import { ARENA, AWAY, BLESSING, BOAR, CERTIFY, ECONOMY, FIREWORKS, FISHING, HUNTING, ENERGY_PRICE, QUEST, CERT_VIEW, STIPEND, VILLAGER } from './config.js';
 import { atGameTime, dayOf, gameMinutesOf, gameNow, DAY_MINUTES } from './clock.js';
 import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
@@ -102,7 +102,7 @@ function grantIntellect(source, id, day, amount, cap) {
   return granted;
 }
 
-const DROP_CAPS = { quiz: QUIZ.intellectCap, fish: FISHING.intellectCap, hunt: HUNTING.intellectCap };
+const DROP_CAPS = { certView: CERT_VIEW.intellectCap, fish: FISHING.intellectCap, hunt: HUNTING.intellectCap };
 
 const sessionDay = (session) => parseSession(session)?.day ?? today();
 
