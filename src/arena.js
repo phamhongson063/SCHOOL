@@ -9,7 +9,7 @@ import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
 import { worldKey } from './saveKeys.js';
 import { DAY_MINUTES, dayOf } from './clock.js';
-import { shuffle } from './random.js';
+import { randomInt, shuffle } from './random.js';
 import { arenaStarts } from './arenaSchedule.js';
 import { pairRound, roundCount } from './arenaPairing.js';
 
@@ -270,7 +270,7 @@ function resolveTurn(match, key, answers, tier = 'normal') {
     const rage = strikes && enraged(match.hp[side]);
     const combo = move.correct ? match.streak[side] : 0;
     const guarded = strikes && moves[other(side)].correct;
-    const damage = strikes ? Math.round(damageOf(move, limit) * comboOf(combo) * (rage ? ARENA.rage.boost : 1) * (guarded ? ARENA.guard : 1)) : 0;
+    const damage = strikes ? Math.round(damageOf(move, limit) * comboOf(combo) * (rage ? ARENA.rage.boost : 1) * (guarded ? ARENA.guard : 1)) + randomInt(ARENA.bonus) : 0;
     turn[side] = { ...move, damage, combo, rage, blocked: move.correct && !strikes };
   }
   if (striker) match.hp[other(striker)] = Math.max(0, match.hp[other(striker)] - turn[striker].damage);

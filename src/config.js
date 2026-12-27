@@ -484,6 +484,7 @@ export const ARENA = {
   draftCut: 0.3,
   hp: 130,
   hit: 18,
+  bonus: [2, 8],
   speed: 0.4,
   seconds: 15,
   hardSeconds: 10,
@@ -497,7 +498,7 @@ export const ARENA = {
   intellectPerWin: 1,
   intellectCap: 20,
   champions: 30,
-  npc: { reserve: 10, eager: 0.15, rethink: 5, quicken: 0.2 },
+  npc: { reserve: 10, eager: 0.15, rethink: 5, quicken: 0.25 },
   prep: { before: 120, minCards: 5 },
 };
 

@@ -41,7 +41,8 @@ const ORB_LIGHT = { intensity: 14, reach: 2.4, boost: 0.35, pulse: 0.08, speed: 
 const DAIS = { tiers: [2.3, 1.75, 1.2], step: 0.32 };
 const DAIS_TOP = ISLAND.y + DAIS.tiers.length * DAIS.step;
 const CRYSTAL_Y = DAIS_TOP + 1.4;
-const BOARD = { width: 11, height: 6.45, y: ISLAND.y + 14, tilt: 0.26 };
+const RAIL_ORB_Y = ISLAND.y + 1.32;
+const BOARD = { x: ISLAND.x + RAIL_RADIUS, y: ISLAND.y + 10, z: ISLAND.z, width: 11, height: 6.45, tilt: 0.26 };
 const BOARD_STAND = { x: ISLAND.x, z: ISLAND.z + DAIS.tiers[0] + 1.2 };
 
 const GATE = { x: ISLAND.x, z: ISLAND.z + ISLAND.radius - 2.4, radius: 1.85, tube: 0.32 };
@@ -271,7 +272,7 @@ function glowMesh() {
   const b = new Batch();
   for (let i = 0; i < RAIL_SEGMENTS; i += 4) {
     const a = (i / RAIL_SEGMENTS) * Math.PI * 2;
-    b.add(shapes.sphere(0.13, 10, 8), GLOW, { p: [ISLAND.x + Math.cos(a) * RAIL_RADIUS, ISLAND.y + 1.32, ISLAND.z + Math.sin(a) * RAIL_RADIUS] });
+    b.add(shapes.sphere(0.13, 10, 8), GLOW, { p: [ISLAND.x + Math.cos(a) * RAIL_RADIUS, RAIL_ORB_Y, ISLAND.z + Math.sin(a) * RAIL_RADIUS] });
   }
   b.add(shapes.torus(ISLAND.radius + 0.44, 0.07, 140), GLOW, { p: [ISLAND.x, ISLAND.y - 0.2, ISLAND.z], r: [Math.PI / 2, 0, 0] });
   return b.mesh(glowMaterial(), { shadow: false });
@@ -513,7 +514,7 @@ function skyLayout() {
   ];
   for (let i = 0; i < RAIL_SEGMENTS; i += 4) {
     const a = (i / RAIL_SEGMENTS) * Math.PI * 2;
-    lamps.push({ x: ISLAND.x + Math.cos(a) * RAIL_RADIUS, y: ISLAND.y + 1.32, z: ISLAND.z + Math.sin(a) * RAIL_RADIUS, size: 1.1 });
+    lamps.push({ x: ISLAND.x + Math.cos(a) * RAIL_RADIUS, y: RAIL_ORB_Y, z: ISLAND.z + Math.sin(a) * RAIL_RADIUS, size: 1.1 });
   }
   for (const [index, stage] of PLATFORMS.entries()) {
     for (let k = 0; k < 4; k++) {
@@ -556,7 +557,7 @@ export function createArenaIsland({ onPortal, onBoard, boardSize, camera, night 
 
   function skyBoard() {
     const holder = new THREE.Group();
-    holder.position.set(ISLAND.x, BOARD.y, ISLAND.z);
+    holder.position.set(BOARD.x, BOARD.y, BOARD.z);
     const tilt = new THREE.Group();
     tilt.rotation.x = BOARD.tilt;
     holder.add(tilt);
@@ -638,17 +639,17 @@ export function createArenaIsland({ onPortal, onBoard, boardSize, camera, night 
         const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshBasicMaterial({ color: 0xbff0e0, transparent: true, opacity: 0.92 }));
         crystal.position.set(ISLAND.x, CRYSTAL_Y, ISLAND.z);
         crystal.userData.board = true;
-        const beamHeight = BOARD.y - BOARD.height / 2 - CRYSTAL_Y;
+        const beamHeight = BOARD.y - BOARD.height / 2 - RAIL_ORB_Y;
         const thread = threadTexture();
         const beam = new THREE.Group();
-        beam.position.set(ISLAND.x, CRYSTAL_Y + beamHeight / 2, ISLAND.z);
+        beam.position.set(BOARD.x, RAIL_ORB_Y + beamHeight / 2, BOARD.z);
         for (const turn of [0, Math.PI / 2]) {
           const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(0.22, beamHeight), additive({ map: thread, color: 0xffe6a8, opacity: 0.55 }));
           ribbon.rotation.y = turn;
           beam.add(ribbon);
         }
         const threadMotes = motes(36, 0.18, 0, beamHeight, 0xffe6a8, 0.22, 63);
-        threadMotes.points.position.set(ISLAND.x, CRYSTAL_Y, ISLAND.z);
+        threadMotes.points.position.set(BOARD.x, RAIL_ORB_Y, BOARD.z);
 
         const stageRunes = stageParts.map(({ stage }) => {
           const mesh = new THREE.Mesh(new THREE.PlaneGeometry(stage.r * 1.7, stage.r * 1.7), additive({ map: runes, opacity: 0.5, color: 0xffe6a8 }));
@@ -704,7 +705,7 @@ export function createArenaIsland({ onPortal, onBoard, boardSize, camera, night 
             threadMotes.update(dt * 4);
             sky.holder.position.y = BOARD.y + Math.sin(t * 0.7) * 0.3;
             camera.getWorldPosition(look);
-            sky.holder.rotation.y = Math.atan2(look.x - ISLAND.x, look.z - ISLAND.z);
+            sky.holder.rotation.y = Math.atan2(look.x - BOARD.x, look.z - BOARD.z);
             gateMotes.update(dt);
             islandMotes.update(dt);
             const dark = Math.min(1, Math.max(0, night()));

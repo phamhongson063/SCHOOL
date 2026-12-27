@@ -13,6 +13,7 @@ import { dayStart } from './dayStart.js';
 
 const KEY = worldKey('ranking');
 const CHECK_MS = 5000;
+const LIVE_TABS = new Set(['certs', 'diamond']);
 
 function load() {
   const saved = readSaved(KEY);
@@ -141,7 +142,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     const worthBase = worthBaseFor(dayOf(at));
     const intellectBase = intellectBaseFor(dayOf(at));
     const diamondBase = diamondBaseFor(dayOf(at));
-    board = { ...eventBoards(dayOf(at)), slot, at, dayMark: dayStart.day, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows, learnerIds), intellectBase, diamond: standings(diamondOf, diamondBase.rows, learnerIds), diamondBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
+    board = { ...eventBoards(dayOf(at)), slot, at, dayMark: dayStart.day, rows: standings(worthOf, worthBase.rows), worthBase, intellect: standings(intellectOf, intellectBase.rows, learnerIds), intellectAt: now(), intellectBase, diamond: standings(diamondOf, diamondBase.rows, learnerIds), diamondBase, certs: standings(certsOf, certsBase.rows, learnerIds), certsBase };
     save();
   }
 
@@ -152,10 +153,15 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   }
 
   const outdated = (rows, score) => rows.some((row) => score(row.id) !== row.score);
-  const liveChanged = () => outdated(board.certs, certsOf) || outdated(board.intellect, intellectOf) || outdated(board.diamond, diamondOf);
+  const liveChanged = () => outdated(board.certs, certsOf) || outdated(board.diamond, diamondOf);
 
   function refresh() {
-    board = { ...board, ...eventBoards(dayOf(board.at)), certs: standings(certsOf, board.certsBase.rows, learnerIds), intellect: standings(intellectOf, board.intellectBase.rows, learnerIds), diamond: standings(diamondOf, board.diamondBase.rows, learnerIds) };
+    board = { ...board, ...eventBoards(dayOf(board.at)), certs: standings(certsOf, board.certsBase.rows, learnerIds), diamond: standings(diamondOf, board.diamondBase.rows, learnerIds) };
+    save();
+  }
+
+  function refreshIntellect() {
+    board = { ...board, intellect: standings(intellectOf, board.intellectBase.rows, learnerIds), intellectAt: now() };
     save();
   }
 
@@ -199,8 +205,8 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
     const pick = { certs: board.certs, intellect: board.intellect, diamond: board.diamond, arena: board.arena.filter((entry) => entry.score > 0), lantern: board.lantern.filter((entry) => entry.score > 0), fireworks: board.fireworksTotal.filter((entry) => entry.score > 0), boar: board.boar.filter((entry) => entry.score > 0) };
     const rows = (pick[tab] ?? board.rows).filter((entry) => names.has(entry.id));
     list.replaceChildren(...(rows.length ? rows.map(row) : [el('li', 'rank-empty', 'Chưa có nhà vô địch.')]));
-    const times = { arena: board.arenaSettled, lantern: board.lanternAt, fireworks: board.fireworksAt, boar: board.boarSettled };
-    const at = tab in times ? times[tab] : board.at;
+    const times = { intellect: board.intellectAt ?? board.at, arena: board.arenaSettled, lantern: board.lanternAt, fireworks: board.fireworksAt, boar: board.boarSettled };
+    const at = LIVE_TABS.has(tab) ? now() : tab in times ? times[tab] : board.at;
     stamp.textContent = Number.isFinite(at) ? `Cập nhật lúc ${clockText(at)}` : '';
   }
 
@@ -226,6 +232,7 @@ export function createRanking({ ledger, bank, estate, arena, lanterns, fireworks
   for (const node of tabs) {
     node.addEventListener('click', () => {
       tab = node.dataset.tab;
+      if (tab === 'intellect') refreshIntellect();
       render();
       centerTab('smooth');
     });

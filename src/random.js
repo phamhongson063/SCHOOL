@@ -11,6 +11,8 @@ export function makeRandom(seed = 1) {
 
 export const between = (a, b, rand = Math.random) => a + rand() * (b - a);
 
+export const randomInt = ([lo, hi]) => lo + Math.floor(Math.random() * (hi - lo + 1));
+
 export function hashText(text) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
