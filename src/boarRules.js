@@ -128,6 +128,7 @@ export function counterLane(places, right, origin = BOAR_FIELD) {
 export const huntStart = (day) => day * DAY_MINUTES + BOAR.start;
 export const huntEnd = (day) => huntStart(day) + BOAR.minutes;
 export const huntGatherAt = (day) => huntStart(day) - BOAR.gather;
+export const huntWaitFrom = (day) => huntGatherAt(day) - BOAR.earlyWait;
 
 export function huntSignOpen(now) {
   const day = dayOf(now);

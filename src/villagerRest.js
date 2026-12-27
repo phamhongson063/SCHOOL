@@ -156,7 +156,7 @@ export class RestBehavior {
   stirAtNight(ctx) {
     if (!ctx.night || this.now < (this.stirAt ?? 0) || !this.sleepingAtNight()) return;
     this.stirAt = this.now + between(...VILLAGER.nightStir);
-    if (this.state === 'inn' && !this.purse.full && !this.lotoSeatWanted(ctx) && !this.boarSeatWanted(ctx)) return;
+    if (this.state === 'inn' && !this.purse.full && !this.eventSeatWanted(ctx)) return;
     if (this.wantsSleep(ctx)) return;
     if (this.state === 'away') this.wakeAt = this.now + between(0.5, 3);
     else if (this.state === 'inn') this.leaveInn(true);

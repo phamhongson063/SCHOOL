@@ -45,7 +45,7 @@ export class FireworksBehavior {
   }
 
   fireworksWaitWanted(ctx = this.town.context) {
-    return ctx.night && this.fireworksAhead(ctx);
+    return ctx.night && this.fireworksAhead(ctx) && ctx.minutes >= fireworksWindow(ctx.minutes).waitFrom;
   }
 
   fireworksBusy(ctx, minutes) {

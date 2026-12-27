@@ -12,7 +12,8 @@ export const showEnd = (day, slot) => showStart(day, slot) + FIREWORKS.minutes;
 
 function windowOf(day, slot) {
   const start = showStart(day, slot.start);
-  return { day, slot: slot.start, signOpen: day * DAY_MINUTES + slot.signOpen, start, gather: start - FIREWORKS.gather, end: start + FIREWORKS.minutes };
+  const gather = start - FIREWORKS.gather;
+  return { day, slot: slot.start, signOpen: day * DAY_MINUTES + slot.signOpen, start, waitFrom: gather - FIREWORKS.earlyWait, gather, end: start + FIREWORKS.minutes };
 }
 
 export function fireworksWindow(now) {

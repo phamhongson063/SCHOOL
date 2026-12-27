@@ -517,6 +517,7 @@ export const TOWNHALL = {
 
 const EVENING_SIGN_OPEN = 19 * 60 + 30;
 const FIREWORKS_START = 23 * 60;
+const EARLY_WAIT = 15;
 
 export const FIREWORKS = {
   fee: 5,
@@ -528,6 +529,7 @@ export const FIREWORKS = {
   dusk: 1.5,
   minutes: 15,
   gather: 5,
+  earlyWait: EARLY_WAIT,
   presenceSeconds: 15,
   heraldLead: 15,
   deck: 'kanjiN2',
@@ -572,6 +574,7 @@ export const BOAR = {
   start: 23 * 60 + 30,
   minutes: 10,
   gather: 8,
+  earlyWait: EARLY_WAIT,
   lateJoin: 6,
   heraldLead: 15,
   crew: 10,

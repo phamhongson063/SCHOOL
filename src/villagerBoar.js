@@ -3,7 +3,7 @@ import { BOAR } from './config.js';
 import { traits } from './traits.js';
 import { calledToPlaces, chatCenter, dareSpot, eagerness, inspectSpot, pickPastime, strollSpot, wayAround } from './boarPastimes.js';
 import { canMove } from './villagerData.js';
-import { BOAR_FIELD, huntEnd, huntGatherAt, huntSignOpen, huntStayMinutes, inBoarField, restSpot } from './boarRules.js';
+import { BOAR_FIELD, huntEnd, huntGatherAt, huntSignOpen, huntStayMinutes, huntWaitFrom, inBoarField, restSpot } from './boarRules.js';
 
 const TOSS = { seconds: 0.75, height: 1.1, speed: 5, sit: 0.9 };
 const LINES = {
@@ -96,7 +96,7 @@ export class BoarBehavior {
   }
 
   boarWaitWanted(ctx = this.town.context) {
-    return ctx.night && this.boarAhead(ctx);
+    return ctx.night && this.boarAhead(ctx) && ctx.minutes >= huntWaitFrom(ctx.day);
   }
 
   boarBusy(ctx, minutes) {

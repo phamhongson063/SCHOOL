@@ -714,6 +714,14 @@ export function createAwaySim({ town, contextAt }) {
     return best;
   }
 
+  function nextGather(member, clock) {
+    const now = contextAt(clock);
+    const gathers = [];
+    if (member.fireworksAhead(now)) gathers.push(fireworksWindow(clock).gather);
+    if (member.boarAhead(now)) gathers.push(huntGatherAt(dayOf(clock)));
+    return Math.min(...gathers.filter((gather) => gather > clock));
+  }
+
   function work(member, ctx, minutes, slots) {
     const memo = memoOf(member);
     const end = ctx.minutes + minutes;
@@ -725,8 +733,8 @@ export function createAwaySim({ town, contextAt }) {
       }
       const option = choose(member, ctx, slots, clock, end);
       if (!option) {
-        const gather = huntGatherAt(dayOf(clock));
-        if (!(gather > clock && gather < end && member.boarWaitWanted(contextAt(clock)))) break;
+        const gather = nextGather(member, clock);
+        if (gather >= end) break;
         clock = gather;
         continue;
       }
@@ -798,7 +806,7 @@ export function createAwaySim({ town, contextAt }) {
       if (member.purse.energy < ENERGY.workMin) return member.purse.tickEnergy(end, energyRate('rest', ctx.night));
     }
     const used = work(member, ctx, minutes, slots);
-    if (ctx.night && !used.walk && !used.study) return sleep(member, ctx, end);
+    if (ctx.night && !used.walk && !used.study && !used.idle) return sleep(member, ctx, end);
     if (ctx.night) sweep(member, used.walk);
     drain(member, ctx, end, minutes, used);
   }
