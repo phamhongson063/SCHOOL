@@ -186,7 +186,8 @@ export class RestBehavior {
   }
 
   tickEnergy(ctx) {
-    const activity = this.activityNow(ctx);
+    const stamina = this.boarStamina(ctx);
+    const activity = stamina === null ? this.activityNow(ctx) : 'spared';
     this.lampBurner().tick(this.lampOn(ctx), ctx.minutes, this.purse);
     const stay = this.state === 'inn' ? activity : null;
     const blessed = this.town.blessing?.blessed(this.id, this.position, ctx.minutes) ?? false;
@@ -196,11 +197,14 @@ export class RestBehavior {
       this.blessingUntil = null;
       this.think();
     }
-    this.tired = this.purse.energy <= 0;
-    const line = this.hungerLine(ctx);
-    if (this.purse.energy < line) this.purse.eatEnergy();
-    if (this.purse.energy < line && !this.canEat(ctx)) this.snack();
-    const mood = moodOf(this.purse.energy);
+    if (stamina === null) {
+      const line = this.hungerLine(ctx);
+      if (this.purse.energy < line) this.purse.eatEnergy();
+      if (this.purse.energy < line && !this.canEat(ctx)) this.snack();
+    }
+    const energy = stamina ?? this.purse.energy;
+    this.tired = energy <= 0;
+    const mood = moodOf(energy);
     this.bubble.setMood(mood);
     this.seatBubble?.setMood(mood);
   }

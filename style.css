@@ -9024,6 +9024,10 @@ body.in-duel > :not(#app):not(#duelDialog) {
   gap: 5px;
 }
 
+.boar-panel.open .boar-choices {
+  pointer-events: auto;
+}
+
 .boar-choice {
   display: flex;
   align-items: center;
@@ -9031,8 +9035,11 @@ body.in-duel > :not(#app):not(#duelDialog) {
   min-width: 0;
   padding: 4px 7px;
   border-radius: 7px;
+  border: 0;
   background: rgba(255, 255, 255, 0.08);
+  color: inherit;
   font: 600 12px/1.25 var(--font-ui);
+  text-align: left;
   opacity: 0.8;
 }
 
@@ -9079,6 +9086,33 @@ body.in-duel > :not(#app):not(#duelDialog) {
 .boar-choice.wrong {
   background: rgba(190, 58, 44, 0.75);
   opacity: 1;
+}
+
+.boar-choice.ready {
+  cursor: pointer;
+  animation: boar-ready 0.4s ease-in-out infinite alternate;
+}
+
+@keyframes boar-ready {
+  to {
+    filter: brightness(1.45);
+  }
+}
+
+@media (hover: hover) and (min-width: 601px) {
+  .boar-panel {
+    width: 460px;
+    padding: 10px 14px 12px;
+  }
+
+  .boar-word {
+    font-size: calc(24px + 2pt);
+  }
+
+  .boar-choice {
+    padding: 6px 9px;
+    font-size: calc(12px + 2pt);
+  }
 }
 
 body.fireworks-watch .speech-layer {

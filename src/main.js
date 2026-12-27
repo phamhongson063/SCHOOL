@@ -61,7 +61,7 @@ import { boarDeskObstacles, createBoarDesk } from './boarDesk.js';
 import { boarClosedMenu, boarSellerLine, boarTicketMenu, boarTicketReply } from './boarTicket.js';
 import { createBoarPanel } from './boarPanel.js';
 import { CheerPose } from './cheerPoses.js';
-import { BOAR_ENTRANCE, BOAR_FIELD, BOAR_NAME, BOAR_PLACE, boardOf, boardPoint, inLane, huntGatherAt, huntStart, huntTime, inBoarField, restSpot } from './boarRules.js';
+import { BOAR_ENTRANCE, BOAR_FIELD, BOAR_NAME, BOAR_PLACE, boardOf, boardPoint, inLane, huntGatherAt, huntStart, huntTime, inBoarField, inBoarRing, restSpot, zoneSpot } from './boarRules.js';
 import { fireworksSkyMinutes, fireworksWindow } from './fireworksSchedule.js';
 import { createLoto } from './loto.js';
 import { createLotoCourt } from './lotoCourt.js';
@@ -405,7 +405,7 @@ const mailbox = createMailbox({
     uiSounds.correct();
   },
 });
-createVitals(purse);
+const vitals = createVitals(purse);
 paintPortrait(renderer, modelReady ? createModel('player') : createPlayer(), document.getElementById('vitalsPortrait'));
 const market = createMarket();
 const shopUI = createShopUI({ market, purse });
@@ -671,6 +671,7 @@ setBubbleOcclusion((from, to) => {
     if (world.blocksView(Math.floor(from.x + dx * k), Math.floor(from.y + dy * k), Math.floor(from.z + dz * k), player.hiddenLayers)) return true;
   }
   for (const box of school.obstacles) {
+    if (box.seeThrough) continue;
     if (to.x >= box.minX && to.x <= box.maxX && to.z >= box.minZ && to.z <= box.maxZ) continue;
     if (from.x >= box.minX && from.x <= box.maxX && from.z >= box.minZ && from.z <= box.maxZ) continue;
     if (segmentHitsBox(from, to, box)) return true;
@@ -750,7 +751,8 @@ player.onArrive = () => {
   watchTrip = null;
   if (watch && Math.hypot(watch.spot.x - player.position.x, watch.spot.z - player.position.z) <= 0.8) {
     player.faceToward(watch.stage.x, watch.stage.z);
-    player.faceTarget(watch.stage, { then: () => {} });
+    if (watch.pitch) player.lookUpToward(watch.stage, watch.pitch);
+    else player.faceTarget(watch.stage, { then: () => {} });
     return;
   }
   if (vendorVisit) {
@@ -1109,21 +1111,15 @@ const boarHunt = createBoarHunt({
   pay: (id, money) => economy.payBoar(ledger.purse(id), money),
   refund: (value) => economy.returnBoar(value),
   award: (id, intellect) => ledger.purse(id).addIntellect(intellect),
-  hurt: (id) => {
-    const target = ledger.purse(id);
-    const lost = Math.min(target.energy, BOAR.hitEnergy);
-    if (lost > 0) target.spendEnergy(lost);
-  },
   human: (id) => id === PLAYER,
   able: (id) => town.members.find((member) => member.id === id)?.boarAhead() ?? false,
-  energyOf: (id) => ledger.purse(id).energy,
   skillOf: (id) => traits.skill(id, 'hunt'),
 });
 town.boarHunt = boarHunt;
 const boarField = createBoarField(scene, { dust });
 const boarDesk = createBoarDesk(scene);
 town.boarDesk = boarDesk;
-const boarPanel = createBoarPanel();
+const boarPanel = createBoarPanel({ onPick: (board) => boarHunt.throwStones(PLAYER, board) });
 const playerThrow = new CheerPose();
 town.lanternDesk = district.lanternDesk;
 town.hallDesk = district.hallDesk;
@@ -2082,7 +2078,8 @@ function sceneClick(clientX, clientY, run) {
     player.requestSeat(seat, run);
     return true;
   }
-  player.requestMove(point, run);
+  if (inBoarRing(point.x, point.z)) return false;
+  player.requestMove(point, run || huntingAt(point));
   return false;
 }
 
@@ -2844,7 +2841,9 @@ function updateFireworks(dt, t) {
 
 const BOAR_CALL = 'boarCall';
 const BOAR_RESULT_KEY = 'langsch.boarResult';
-const BOAR_VIEW = { beaten: 5, shake: 0.32, power: 0.13, throw: 0.45, stand: 9.5 };
+const BOAR_VIEW = { beaten: 5, shake: 0.32, power: 0.13, throw: 0.45, stand: 9, pitch: 0.42 };
+const boarGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const boarSpot = new THREE.Vector3();
 const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let boarBeatenUntil = -Infinity;
 let boarShake = 0;
@@ -2853,22 +2852,30 @@ let boarRemindedFor = null;
 let boarAnnounced = null;
 
 const playerInBoarField = () => inBoarField(player.position.x, player.position.z);
-const playerHunting = () => boarHunt.playing(PLAYER, context.minutes) && playerInBoarField();
+const huntingAt = ({ x, z }) => boarHunt.playing(PLAYER, context.minutes) && inBoarField(x, z);
+const playerHunting = () => huntingAt(player.position);
+const huntStamina = () => (playerHunting() ? boarHunt.staminaOf(PLAYER, context.minutes) : null);
+
+function answerSpot() {
+  const board = boarField.boardAt(raycaster);
+  if (board !== null) return boardPoint(board, 0, BOAR_VIEW.stand);
+  const at = raycaster.ray.intersectPlane(boarGround, boarSpot);
+  return at && zoneSpot(at);
+}
 
 function boarClick() {
   if (!playerHunting()) return false;
-  if (!boarHunt.choosing) {
-    if (!boarField.aimedAt(raycaster)) return false;
-    boarHunt.throwStone(PLAYER, player.position);
+  if (boarField.aimedAt(raycaster)) {
+    boarHunt.throwStones(PLAYER);
     return true;
   }
-  const board = boarField.boardAt(raycaster);
-  if (board === null) return false;
+  const spot = answerSpot();
+  if (!spot) return false;
   leaveLine();
   player.getUp();
   stopWork();
-  const { x, z } = boardPoint(board, 0, BOAR_VIEW.stand);
-  player.requestMove(new THREE.Vector3(x, 0, z), true);
+  watchTrip = { spot, stage: { x: BOAR_FIELD.x, z: BOAR_FIELD.z }, pitch: BOAR_VIEW.pitch };
+  player.requestMove(new THREE.Vector3(spot.x, 0, spot.z), true);
   return true;
 }
 
@@ -2919,7 +2926,8 @@ boarHunt.onEvent((event) => {
     boarField.hurl(event);
     if (event.id !== PLAYER) return;
     playerThrowUntil = clock.elapsedTime + BOAR_VIEW.throw;
-    if (!player.path) player.faceToward(boarHunt.boar.x, boarHunt.boar.z);
+    const { x, z } = boarHunt.boars[event.target];
+    if (!player.path) player.faceToward(x, z);
     uiSounds.pop();
   } else if (event.type === 'reveal') {
     if (event.right.includes(PLAYER)) uiSounds.correct();
@@ -3152,8 +3160,10 @@ function drainEnergy() {
   const studying = !!player.seat?.study;
   const activity = asleep ? resting : player.resting ? lying : player.posture === 'seated' ? (studying ? (playerLampLit() ? 'lampStudy' : 'study') : 'seated') : moving;
   const offline = asleep ? lodging || 'idle' : player.resting ? lying : 'idle';
-  purse.liveEnergy(context.minutes, activity, asleep ? resting : offline, offline);
-  player.tired = purse.energy <= 0;
+  const stamina = asleep ? null : huntStamina();
+  purse.liveEnergy(context.minutes, stamina === null ? activity : 'spared', asleep ? resting : offline, offline);
+  vitals.lend(stamina);
+  player.tired = (stamina ?? purse.energy) <= 0;
   if (!asleep) return;
   if (lodging && purse.full) {
     wakeUp('Khoẻ re rồi, đi tiếp thôi!');
@@ -3393,7 +3403,7 @@ function stepFrame(time) {
   playerBubble.update(t);
   hudMotion.update(t);
   showCoords();
-  playerBubble.setMood(moodOf(purse.energy));
+  playerBubble.setMood(moodOf(huntStamina() ?? purse.energy));
   if (seatedAvatar.group.visible) {
     seatedAvatar.head.rotation.x = 0.12 + Math.sin(t * 1.1) * 0.05;
     seatedAvatar.head.rotation.y = Math.sin(t * 0.4) * 0.2;

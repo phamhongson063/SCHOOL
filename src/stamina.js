@@ -13,6 +13,7 @@ const HOME = 'home:';
 export const homeActivity = (house) => (house && ENERGY.homePerHour[house.size] ? HOME + house.size : 'sleep');
 
 export function energyRate(activity, night) {
+  if (activity === 'spared') return 0;
   if (activity === 'sleep') return -ENERGY.sleepPerHour;
   if (activity.startsWith(HOME)) return -ENERGY.homePerHour[activity.slice(HOME.length)];
   if (activity === 'rest') return -ENERGY.restPerHour;

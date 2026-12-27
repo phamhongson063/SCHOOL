@@ -21,7 +21,7 @@ import { book, heldTonight, keepsRoom, leaveRoom, lodgeNightOf } from './lodging
 import { applySpeech, planSpeech } from './speaking.js';
 import { lotoEnd, lotoGatherAt, lotoMinutes, lotoSignOpen } from './lotoRules.js';
 import { fireworksSignOpen, fireworksStayMinutes, fireworksWindow } from './fireworksSchedule.js';
-import { huntEnd, huntGatherAt, huntStayMinutes } from './boarRules.js';
+import { huntEnd, huntGatherAt, huntStart, huntStayMinutes } from './boarRules.js';
 import { payTraining, trainingAnswers, trainingIntellect } from './training.js';
 import { browseSeconds } from './drillRules.js';
 import { advancePatrol, patrolEnergyRate } from './patrol.js';
@@ -657,10 +657,11 @@ export function createAwaySim({ town, contextAt }) {
   function boarAt(member, clock, end) {
     if (!member.boarSeatWanted(contextAt(clock))) return false;
     const memo = memoOf(member);
-    const until = huntEnd(dayOf(clock));
-    occupy(memo, clock, until, 'walk');
+    const until = Math.min(huntEnd(dayOf(clock)), end);
+    occupy(memo, clock, Math.min(huntStart(dayOf(clock)), until), 'walk');
+    occupy(memo, clock, until, 'spared');
     memo.boar = until;
-    town.boarHunt.attend(member.id, clock, Math.min(until, end));
+    town.boarHunt.attend(member.id, clock, until);
     return true;
   }
 
@@ -747,14 +748,14 @@ export function createAwaySim({ town, contextAt }) {
       occupy(memo, clock, clock + spent, option.as);
       clock += spent;
     }
-    const used = { walk: 0, study: 0, idle: 0 };
+    const used = { walk: 0, study: 0, idle: 0, spared: 0 };
     busyTime(memo, ctx.minutes, end, used);
     return used;
   }
 
   function drain(member, ctx, end, minutes, used) {
-    const idle = Math.max(0, minutes - used.walk - used.study);
-    const total = used.walk + used.study + idle;
+    const idle = Math.max(0, minutes - used.walk - used.study - used.spared);
+    const total = used.walk + used.study + used.spared + idle;
     const burner = member.lampBurner();
     const lamp = burner.lit(ctx.night, used.study > 0, member.purse.count('firefly'));
     if (lamp) burner.spend(member.purse, used.study);
@@ -806,7 +807,7 @@ export function createAwaySim({ town, contextAt }) {
       if (member.purse.energy < ENERGY.workMin) return member.purse.tickEnergy(end, energyRate('rest', ctx.night));
     }
     const used = work(member, ctx, minutes, slots);
-    if (ctx.night && !used.walk && !used.study && !used.idle) return sleep(member, ctx, end);
+    if (ctx.night && !used.walk && !used.study && !used.idle && !used.spared) return sleep(member, ctx, end);
     if (ctx.night) sweep(member, used.walk);
     drain(member, ctx, end, minutes, used);
   }

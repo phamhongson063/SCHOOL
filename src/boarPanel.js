@@ -1,19 +1,25 @@
 import { el } from './dialog.js';
+import { canHitBoar } from './boarRules.js';
 
 const LOW_SECONDS = 3;
 const RING = 2 * Math.PI * 15;
 const TIMED = new Set(['think', 'throw']);
 const DANGER = new Set(['windup', 'charge']);
 
+const readyToThrow = ({ stage, mine }) => canHitBoar({ stage }) && !!mine && mine.board !== null && !mine.count;
+
 function statusOf(round, threatened) {
-  if (round.stage === 'throw') return round.mine?.board === null || !round.mine ? 'Chưa chọn bia!' : '🪨'.repeat(round.mine.stones);
+  if (canHitBoar(round)) {
+    if (!round.mine || round.mine.board === null) return 'Chưa chọn bia!';
+    return round.mine.count ? '🪨'.repeat(round.mine.count) : 'Bấm đáp án!';
+  }
   if (DANGER.has(round.stage)) return round.struck ? 'Bị húc!' : threatened ? 'Né!' : '';
   if (round.stage !== 'stun') return '';
   if (round.struck) return 'Bị húc!';
   return round.outcome === 'daze' ? 'Heo choáng!' : '';
 }
 
-export function createBoarPanel() {
+export function createBoarPanel({ onPick }) {
   const panel = document.getElementById('boarPanel');
   const word = document.getElementById('boarWord');
   const reading = document.getElementById('boarReading');
@@ -32,7 +38,10 @@ export function createBoarPanel() {
     state = '';
     word.textContent = round.word;
     chips = round.texts.map((text, i) => {
-      const chip = el('span', 'boar-choice');
+      const chip = el('button', 'boar-choice');
+      chip.type = 'button';
+      chip.disabled = true;
+      chip.addEventListener('click', () => onPick(i));
       chip.dataset.board = String(i + 1);
       chip.append(el('b', '', String(i + 1)), el('span', '', text));
       return chip;
@@ -64,7 +73,11 @@ export function createBoarPanel() {
         state = next;
         reading.textContent = known && round.reading !== round.word ? round.reading : '';
         status.textContent = words;
+        const ready = readyToThrow(round);
+        panel.classList.toggle('open', canHitBoar(round));
         chips.forEach((chip, i) => {
+          chip.disabled = !(ready && i === chosen);
+          chip.classList.toggle('ready', ready && i === chosen);
           chip.classList.toggle('on', i === chosen);
           chip.classList.toggle('right', known && i === round.right);
           chip.classList.toggle('wrong', known && i === chosen && i !== round.right);

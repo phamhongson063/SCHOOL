@@ -107,8 +107,8 @@ export class BoarBehavior {
   boarAhead(ctx = this.town.context) {
     const hunt = this.town.boarHunt;
     if (!hunt || this.boarGaveUp === ctx.day || !hunt.joined(this.id, ctx.minutes) || hunt.over(ctx.minutes)) return false;
-    if (ctx.minutes >= huntEnd(ctx.day) || this.purse.energy <= BOAR.quitEnergy) return false;
-    return hunt.fought(this.id, ctx.minutes) || !this.needsSleep(ctx);
+    if (ctx.minutes >= huntEnd(ctx.day)) return false;
+    return hunt.fought(this.id, ctx.minutes) || (this.purse.energy > BOAR.quitEnergy && !this.needsSleep(ctx));
   }
 
   boarSeatWanted(ctx = this.town.context) {
@@ -161,7 +161,11 @@ export class BoarBehavior {
   }
 
   get inBoarCrew() {
-    return this.state === 'boar' && !this.tossed && this.purse.energy > BOAR.quitEnergy && inBoarField(this.position.x, this.position.z);
+    return this.state === 'boar' && !this.tossed && inBoarField(this.position.x, this.position.z);
+  }
+
+  boarStamina(ctx) {
+    return this.state === 'boar' ? this.town.boarHunt?.staminaOf(this.id, ctx.minutes) ?? null : null;
   }
 
   staysAtBoar(ctx) {
@@ -206,7 +210,7 @@ export class BoarBehavior {
     const dz = goal ? goal.z - this.position.z : 0;
     const gap = Math.hypot(dx, dz);
     if (gap < 0.12) return true;
-    const speed = goal.run ? this.runSpeed : this.walkSpeed * (this.tired ? 0.5 : 1);
+    const speed = goal.run && !this.tired ? this.runSpeed : this.walkSpeed * (this.tired ? 0.5 : 1);
     this.turnTo(Math.atan2(dx, dz), 11, dt);
     this.moveBoar((dx / gap) * Math.min(gap, speed * dt), (dz / gap) * Math.min(gap, speed * dt));
     this.velocity = speed;
@@ -225,7 +229,7 @@ export class BoarBehavior {
   }
 
   faceBoar(dt) {
-    this.facePoint(this.town.boarHunt.boar, dt);
+    this.facePoint(this.town.boarHunt.nearestBoar(this.position), dt);
   }
 
   boarMates() {
@@ -249,7 +253,7 @@ export class BoarBehavior {
       if (act.line) this.boarSay(act.line, 0.65);
       if (act.kind === 'cheer') this.spreadCheer();
     }
-    this.facePoint(act.face ?? this.town.boarHunt.boar, dt);
+    this.facePoint(act.face ?? this.town.boarHunt.nearestBoar(this.position), dt);
     act.left -= dt;
     if (act.left <= 0) this.boarAct = null;
   }
