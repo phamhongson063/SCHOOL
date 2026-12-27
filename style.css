@@ -6153,7 +6153,7 @@ dialog.paper.map[open] {
   border: 0;
   background: none;
   color: var(--tone-fff3d2);
-  font: 400 clamp(20px, 5vw, 28px)/1 "Water Brush", "Dancing Script", cursive;
+  font: 400 clamp(16px, 4vw, 22.4px)/1 "Water Brush", "Dancing Script", cursive;
   white-space: nowrap;
   text-shadow:
     0 0 2px var(--tone-2a170b),
