@@ -147,8 +147,8 @@ export class Town {
     }
   }
 
-  viewCertificates(from, to) {
-    for (const at of viewsBetween(from, to)) for (const member of this.all) member.viewCertificate(dayOf(at));
+  viewCertificates(from, to, asleep = (member) => member.state === 'inn') {
+    for (const at of viewsBetween(from, to)) for (const member of this.all) if (!asleep(member)) member.viewCertificate(dayOf(at));
   }
 
   nameOf(id) {

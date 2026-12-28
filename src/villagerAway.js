@@ -846,7 +846,7 @@ export function createAwaySim({ town, contextAt }) {
       for (const member of shuffled(town.members)) live(member, ctx, minutes, slots);
       for (const guard of town.guards) patrol(guard, ctx, to);
       town.noteLives();
-      town.viewCertificates(from, to);
+      town.viewCertificates(from, to, (member) => !!memos.get(member.id)?.stay);
     },
   };
 }
