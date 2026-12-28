@@ -4,7 +4,7 @@ import { certify } from './certify.js';
 import { studyTime } from './studyTime.js';
 import { japanese, spokenOf } from './ruby.js';
 import { CERTIFY, SPEAK } from './config.js';
-import { diamondDrill, diamondsFor, drillIntellect, practiceFits, sitStartAt } from './drillRules.js';
+import { diamondDrill, diamondsFor, drillIntellect, sitStartAt } from './drillRules.js';
 import { coins, notEnough } from './format.js';
 import { economy } from './economy.js';
 import { PLAYER } from './inventory.js';
@@ -240,7 +240,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     speakInfo.textContent = `🎓 ${certified}/${total}`;
     speakPick.disabled = certified === 0;
     practiceInfo.textContent = `${CERTIFY.practiceMinutes} phút`;
-    practicePick.disabled = !certify.canPractice(PLAYER, deckId) || !practiceRoom();
+    practicePick.disabled = !certify.canPractice(PLAYER, deckId);
   }
 
   function pay(name) {
@@ -265,8 +265,6 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   }
 
   const sitUsed = () => sitSeconds - sitStartAt(paidAt);
-
-  const practiceRoom = () => practiceFits(sitSeconds - sitStartAt(paidAt ?? sitSeconds), certify.sitSeconds(deckId));
 
   function endSit(result = null) {
     if (!seated) return;
@@ -585,10 +583,6 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     const clash = arenaClash(PRACTICE_SPAN);
     if (clash) {
       showNotice(ARENA_CLASH[clash]);
-      return;
-    }
-    if (!practiceRoom()) {
-      showNotice(`Lượt ngồi không còn đủ ${CERTIFY.practiceMinutes} phút để luyện thi.`);
       return;
     }
     if (!pay('practice')) return;
