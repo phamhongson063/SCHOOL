@@ -58,6 +58,7 @@ export class Villager {
     this.bankAt = null;
     this.bankRoll = Math.random();
     this.rodWish = null;
+    this.boatPick = null;
     this.tossed = null;
     this.boarAct = null;
     this.boarReaction = null;
@@ -257,6 +258,7 @@ export class Villager {
     if (money) return this.goMoney(money);
     if (this.wantsArena()) return this.goArena();
     if (this.wantsLanternSignup(ctx)) return this.goLanternDesk();
+    if (this.wantsBoat(ctx)) return this.goBoat();
     if (ctx.shopOpen && this.town.market.wantsTrade(this)) return this.goShop();
     if (ctx.fishOpen && this.town.market.wantsFish(this)) return this.goFishShop();
     if (ctx.chiefOpen && this.town.estate.affordableFor(this.id, this.purse.money - VILLAGER.houseReserve)) return this.goChief();

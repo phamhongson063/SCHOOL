@@ -47,6 +47,7 @@ export class Town {
       shop: new ServiceQueue(places.shop.line, places.shop.look),
       chief: new ServiceQueue(places.chief.line, places.chief.look),
       fish: new ServiceQueue(places.fish.line, places.fish.look),
+      boat: new ServiceQueue(places.boat.line, places.boat.look),
       exam: new ServiceQueue(examDesk.line, examDesk.look, examDesk.step, {
         turns: true,
         capped: true,

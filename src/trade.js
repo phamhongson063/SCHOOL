@@ -18,6 +18,8 @@ const RAW = Object.fromEntries(Object.keys(WHOLESALE).map((kind) => [kind, Objec
 const BUYERS = [...new Set(Object.values(WHOLESALE))];
 const RAW_OF = Object.fromEntries(BUYERS.map((holder) => [holder, Object.keys(RAW).filter((kind) => WHOLESALE[kind] === holder).flatMap((kind) => RAW[kind])]));
 
+const capitalOf = (id) => (BUYERS.includes(id) ? TRADE.buyerCapital : TRADE.capital);
+
 export function priceOf(item) {
   const info = ITEMS[item];
   if (!info) return 0;
@@ -47,6 +49,8 @@ const usesOf = (food) => food.uses ?? {};
 const valueOf = (uses) => Object.values(uses).reduce((sum, value) => sum + value, 0);
 const itemCap = (item) => TRADE.cap[ITEMS[item].kind] / RAW[ITEMS[item].kind].length;
 const fine = (value) => Math.round(value * 10) / 10;
+const tierRate = (fill) => TRADE.buyTiers.find(([least]) => fill >= least)[1];
+const EMPTY_RATE = tierRate(0);
 const objectOr = (value) => (value && typeof value === 'object' ? value : {});
 const emptyPantry = () => Object.fromEntries(Object.keys(PARTS).map((part) => [part, { value: 0, paid: 0 }]));
 
@@ -81,10 +85,11 @@ function load() {
         sales: objectOr(saved.sales),
         turnover: objectOr(saved.turnover),
         fishSales: cleanFishSales(saved.fishSales),
+        funded: Number(saved.funded) || 0,
       };
     }
   } catch {}
-  return { seeded: false, basis: {}, pantry: {}, carry: {}, owed: {}, sales: {}, turnover: {}, fishSales: cleanFishSales(null) };
+  return { seeded: false, basis: {}, pantry: {}, carry: {}, owed: {}, sales: {}, turnover: {}, fishSales: cleanFishSales(null), funded: 0 };
 }
 
 let ledger = null;
@@ -95,7 +100,7 @@ const purseOf = (id) => ledger.purse(id);
 
 function defaultCost(item) {
   if (GOODS.includes(item)) return recipeOf(item) ? valueOf(recipeOf(item)) : importCost(item);
-  return priceOf(item) * TRADE.buyHigh;
+  return priceOf(item) * EMPTY_RATE;
 }
 
 const costOf = (holder, item, count) => (state.basis[holder]?.[item] ?? defaultCost(item)) * count;
@@ -110,7 +115,7 @@ function receive(holder, item, count, unitCost) {
 
 function surplus(id) {
   const debt = (bank?.debt(id) ?? 0) + (state.owed[id] ?? 0);
-  return Math.min(1, Math.max(0, (purseOf(id).money - TRADE.capital - debt) / TRADE.capital));
+  return Math.min(1, Math.max(0, (purseOf(id).money - capitalOf(id) - debt) / capitalOf(id)));
 }
 
 const lift = (id) => 1 + TRADE.richLift * surplus(id);
@@ -133,8 +138,7 @@ const short = (holder) => purseOf(holder).money < cashFloor();
 
 function fillRate(item) {
   const holder = WHOLESALE[ITEMS[item].kind];
-  const fill = Math.min(1, purseOf(holder).count(item) / itemCap(item));
-  const rate = TRADE.buyHigh - (TRADE.buyHigh - TRADE.buyLow) * fill;
+  const rate = tierRate(purseOf(holder).count(item) / itemCap(item));
   return short(holder) ? Math.min(rate, TRADE.exportRate) : rate;
 }
 
@@ -151,7 +155,7 @@ function noteFishSale(id, value) {
 function marketPrice(item) {
   const holder = WHOLESALE[ITEMS[item]?.kind];
   if (!holder) return 0;
-  if (!ledger) return priceOf(item) * TRADE.buyHigh;
+  if (!ledger) return priceOf(item) * EMPTY_RATE;
   return priceOf(item) * fillRate(item) * lift(holder);
 }
 
@@ -160,7 +164,7 @@ const quoteFor = (item, id) => fine(marketPrice(item) * sellRate(item, id));
 
 function payRate(kind) {
   const items = RAW[kind];
-  if (!ledger || !items?.length) return TRADE.buyHigh;
+  if (!ledger || !items?.length) return EMPTY_RATE;
   return (items.reduce((sum, item) => sum + fillRate(item), 0) / items.length) * lift(WHOLESALE[kind]);
 }
 
@@ -169,15 +173,17 @@ function fishRate(purse) {
   return payRate('fish') * soldRate(fishSoldToday(purse.id) + bagged);
 }
 
-function exportStock(holder, item, units) {
+function exportStock(holder, item, units, unitPrice = priceOf(item) * TRADE.exportRate) {
   if (!(units > 0)) return;
   const purse = purseOf(holder);
-  const gross = units * priceOf(item) * TRADE.exportRate;
+  const gross = units * unitPrice;
   const cost = costOf(holder, item, units);
   purse.take(item, units);
   economy.trade(purse, gross, cost);
   earned(holder, gross);
 }
+
+const haulPrice = (holder, item, markup) => Math.max(priceOf(item) * TRADE.exportRate, Math.min(priceOf(item), costOf(holder, item, 1)) * (1 + markup));
 
 function fullestOf(holder) {
   let best = null;
@@ -338,7 +344,7 @@ function repayCapital() {
     const owed = state.owed[id] ?? 0;
     if (!(owed > 0)) continue;
     const purse = purseOf(id);
-    const spare = Math.floor(Math.min(owed, purse.money - TRADE.capital - (bank?.debt(id) ?? 0)));
+    const spare = Math.floor(Math.min(owed, purse.money - capitalOf(id) - (bank?.debt(id) ?? 0)));
     if (!(spare > 0) || !purse.spend(spare)) continue;
     economy.collect(spare, null, 'capital');
     state.owed[id] = owed - spare;
@@ -354,14 +360,19 @@ function rollSales() {
   }
 }
 
-function open() {
-  for (const id of MERCHANTS) {
+function lendCapital(ids) {
+  for (const id of ids) {
     const purse = purseOf(id);
-    const lent = Math.min(TRADE.capital - purse.money, economy.treasury);
+    const lent = Math.floor(Math.min(capitalOf(id) - purse.money, economy.treasury - economy.reserve()));
     if (lent > 0 && economy.payOut(lent, purse, 'capital')) state.owed[id] = (state.owed[id] ?? 0) + lent;
   }
+  state.funded = TRADE.buyerCapital;
+}
+
+function open() {
+  lendCapital(MERCHANTS);
   for (const [kind, units] of Object.entries(TRADE.opening)) {
-    for (const item of RAW[kind]) receive(WHOLESALE[kind], item, Math.ceil(units / RAW[kind].length), priceOf(item) * TRADE.buyHigh);
+    for (const item of RAW[kind]) receive(WHOLESALE[kind], item, Math.ceil(units / RAW[kind].length), priceOf(item) * EMPTY_RATE);
   }
   for (const [id, role] of Object.entries(KITCHENS)) {
     const pantry = pantryOf(id);
@@ -381,7 +392,12 @@ export const trade = {
   },
   open(shared) {
     bank = shared;
-    if (ledger && !state.seeded) open();
+    if (!ledger) return;
+    if (!state.seeded) open();
+    else if (state.funded < TRADE.buyerCapital) {
+      lendCapital(BUYERS);
+      store.save();
+    }
   },
   priceOf,
   quoteFor,
@@ -445,6 +461,14 @@ export const trade = {
       menu.some((food) => trade.serve(seller, food, purse));
     }
   },
+  haul({ kinds, leave, markup }) {
+    if (!ledger) return;
+    for (const kind of kinds) {
+      const holder = WHOLESALE[kind];
+      for (const item of RAW[kind]) exportStock(holder, item, Math.floor(purseOf(holder).count(item) - itemCap(item) * leave), haulPrice(holder, item, markup));
+    }
+    store.save();
+  },
   daily() {
     if (!ledger) return;
     restockKitchens();
@@ -458,7 +482,7 @@ export const trade = {
     return MERCHANTS.has(id);
   },
   reserveOf(id) {
-    return MERCHANTS.has(id) ? TRADE.capital : null;
+    return MERCHANTS.has(id) ? capitalOf(id) : null;
   },
   incomeOf(id) {
     return MERCHANTS.has(id) ? { earn: state.turnover[id] ?? 0 } : null;

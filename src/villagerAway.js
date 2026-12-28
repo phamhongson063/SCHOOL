@@ -269,6 +269,7 @@ export function createAwaySim({ town, contextAt }) {
 
   function eatStored(member, ctx) {
     if (member.purse.energy < member.hungerLine(ctx)) member.purse.eatEnergy();
+    member.eatHarvest(ctx);
     if (member.purse.energy < member.hungerLine(ctx) && !member.canEat(ctx)) member.snack();
   }
 
@@ -393,6 +394,7 @@ export function createAwaySim({ town, contextAt }) {
     signLanterns(member, ctx);
     member.tendQuests(ctx);
     banking(member, ctx);
+    if (member.wantsBoat(ctx)) market.boatTrade(member);
     if (ctx.shopOpen && market.wantsTrade(member)) market.trade(member);
     if (ctx.fishOpen && market.wantsFish(member)) market.fishTrade(member);
     if (ctx.chiefOpen && estate.affordableFor(member.id, purse.money - VILLAGER.houseReserve)) estate.buyFor(member.id, purse, VILLAGER.houseReserve);

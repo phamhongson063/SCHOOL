@@ -59,6 +59,8 @@ import { glyphsOf } from './fireworksRules.js';
 import { createBoarHunt } from './boarHunt.js';
 import { boarFieldObstacles, createBoarField } from './boarField.js';
 import { boarDeskObstacles, createBoarDesk } from './boarDesk.js';
+import { createBoatPier } from './boatPier.js';
+import { boatHours, boatOpen, boatTrade } from './boatTrade.js';
 import { boarClosedMenu, boarSellerLine, boarTicketMenu, boarTicketReply } from './boarTicket.js';
 import { createBoarPanel } from './boarPanel.js';
 import { CheerPose } from './cheerPoses.js';
@@ -71,7 +73,7 @@ import { HIT, LOTO_CLUE_LABELS, lotoEnd, lotoSignOpen, lotoStart } from './lotoR
 import { createBlessing, createBlessingDialog } from './blessing.js';
 import { blessingScore } from './blessingRules.js';
 import { createMarket, shopOpen, shopHours, fishShopOpen, fishShopHours, martOpen, martHours } from './market.js';
-import { createShopUI, createFishShopUI, createMartUI } from './marketDialog.js';
+import { createBoatUI, createShopUI, createFishShopUI, createMartUI } from './marketDialog.js';
 import { createEstate, chiefOpen, chiefHours } from './estate.js';
 import { createChiefUI } from './chiefDialog.js';
 import { Town } from './villagers.js';
@@ -302,6 +304,7 @@ scene.add(village.lights);
 const streetLamps = createStreetLamps();
 scene.add(streetLamps.group);
 const river = createRiver();
+const boatPier = createBoatPier(scene);
 const riverIsle = createRiverIsle({ visitHost: (host) => goDo(sandHostDesk, { stand: host.stand, x: host.at.x, z: host.at.z }, 'sandFest'), now: () => context.minutes });
 scene.add(riverIsle.lamps);
 const studyHalls = STUDY_HALLS.map((hall) => createStudyHall(scene, hall));
@@ -318,6 +321,7 @@ school.obstacles.push(
   ...atms.obstacles,
   ...village.obstacles,
   ...river.obstacles,
+  ...boatPier.obstacles,
   ...riverIsle.obstacles,
   ...studyHalls.flatMap((hall) => hall.obstacles),
   ...inn.obstacles,
@@ -412,6 +416,7 @@ const market = createMarket();
 const shopUI = createShopUI({ market, purse });
 const fishShopUI = createFishShopUI({ market, purse });
 const martUI = createMartUI({ market, purse });
+const boatUI = createBoatUI({ purse });
 const estate = createEstate({ houses: [...village.houses, ...quarter.homes, ...district.homes] });
 let town = null;
 const NAMES = new Map(villagerProfiles().map((profile) => [profile.id, profile.name]));
@@ -969,7 +974,7 @@ town = new Town({
   ledger,
   market,
   estate,
-  places: { ...village.places, eateries: [village.places.eatery, village.places.eastEatery, district.eatery].filter(Boolean), homes: new Map([...village.places.doors, ...quarter.homeDoors, ...district.homeDoors]) },
+  places: { ...village.places, boat: boatPier.place, eateries: [village.places.eatery, village.places.eastEatery, district.eatery].filter(Boolean), homes: new Map([...village.places.doors, ...quarter.homeDoors, ...district.homeDoors]) },
   lodges: [...district.lodges, ryokan.lodge],
   river,
   bank,
@@ -1189,6 +1194,7 @@ function contextAt(minutes) {
     night: minute >= ROUTINE.home || minute < ROUTINE.wake,
     shopOpen: shopOpen(minutes),
     fishOpen: fishShopOpen(minutes),
+    boatOpen: boatOpen(minutes),
     martOpen: martOpen(minutes),
     chiefOpen: chiefOpen(minutes),
     bankOpen: bankOpen(minutes),
@@ -1906,7 +1912,7 @@ function goTeacher(run = false) {
 }
 
 function clickTargets() {
-  return [...skyLanterns.clickables, ...scenery.clickables, ...regions.clickables, ...town.clickables, ...notice.clickables, ...atms.clickables, school.root, ...studyHalls.flatMap((hall) => [hall.group, hall.teacher.group]), ...blessing.clickables, ...lotoCourt.clickables, ...boarDesk.clickables, ...(boarJoinable() ? boarField.clickables : []), inn.group, ryokan.group];
+  return [...skyLanterns.clickables, ...scenery.clickables, ...regions.clickables, ...town.clickables, ...notice.clickables, ...atms.clickables, school.root, ...studyHalls.flatMap((hall) => [hall.group, hall.teacher.group]), ...blessing.clickables, ...lotoCourt.clickables, ...boarDesk.clickables, ...boatPier.clickables, ...(boarJoinable() ? boarField.clickables : []), inn.group, ryokan.group];
 }
 
 function sceneClick(clientX, clientY, run) {
@@ -1986,6 +1992,14 @@ function sceneClick(clientX, clientY, run) {
   if (boarDesk.owns(hit.object) || boarField.owns(hit.object)) {
     leaveLine();
     goDo(boarTicketDesk, { stand: boarDesk.stand, x: boarDesk.at.x, z: boarDesk.at.z }, 'boar');
+    return true;
+  }
+  if (boatPier.owns(hit.object)) {
+    if (context.boatOpen) joinLine('boat', () => boatUI.open(), boatUI);
+    else {
+      leaveLine();
+      sayPlayer(`Thuyền buôn ghé bến ${boatHours()} nhé!`, 2.4);
+    }
     return true;
   }
   if (inn.owns(hit.object)) {
@@ -2127,6 +2141,7 @@ for (const [name, at, stand] of [
   ['Quán đầu cầu', village.places.eastEatery],
   ['Tiệm buôn', village.places.shop],
   ['Hàng cá', village.places.fish],
+  ['Thuyền buôn', boatPier.at, boatPier.stand],
   ['Ngân hàng', district.bankDoor],
   ['Lôi đài', district.arenaStand],
   ['Hội đèn', district.lanternStand],
@@ -2837,6 +2852,8 @@ function updateFireworks(dt, t) {
 }
 
 const BOAR_CALL = 'boarCall';
+const BOAT_CALL = 'boatCall';
+let boatRemindedFor = null;
 const BOAR_RESULT_KEY = 'langsch.boarResult';
 const BOAR_VIEW = { beaten: 5, shake: 0.32, power: 0.13, throw: 0.45, stand: 9, pitch: 0.42 };
 const boarGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -2962,6 +2979,16 @@ function remindBoar(now) {
   boarRemindedFor = day;
   mailbox.removeTag(BOAR_CALL);
   mailbox.notify({ icon: '🐗', lines: [`${BOAR_NAME} xuống núi lúc ${clockText(BOAR.start)}. Ra ${BOAR_PLACE.toLowerCase()} mua vé cùng cả làng nhé.`], place: BOAR_PLACE, point: boarDesk.stand, tag: BOAR_CALL });
+}
+
+function remindBoat(now) {
+  const day = context.boatOpen ? dayOf(now) : null;
+  if (day === boatRemindedFor || !hasEntered() || economy.catching) return;
+  boatRemindedFor = day;
+  mailbox.removeTag(BOAT_CALL);
+  const goods = day === null ? [] : boatTrade.wanted().map((item) => ITEMS[item].name.toLowerCase());
+  if (!goods.length) return;
+  mailbox.notify({ icon: '⛵', lines: [`Thuyền buôn ghé bến ${boatHours()}, cần mua ${goods.join(', ')}.`], place: 'Thuyền buôn', point: boatPier.stand, tag: BOAT_CALL });
 }
 
 function reportBoar(now) {
@@ -3246,8 +3273,8 @@ if (!mapRestored) {
     renderer,
     scene,
     bounds: MAP_BOUNDS,
-    hide: [villagerRoot, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, arenaIsland.region.handle?.group].filter(Boolean),
-    reveal: () => [boarField.root, boarDesk.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
+    hide: [villagerRoot, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, boatPier.boat, arenaIsland.region.handle?.group].filter(Boolean),
+    reveal: () => [boarField.root, boarDesk.root, boatPier.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
     light: (view, at) => sky.update(minutes, view, at, SHADOW_SPAN),
     look: (day) => applyNight(day ? 0 : Math.max(0, shownNight)),
   });
@@ -3369,6 +3396,10 @@ function stepFrame(time) {
     fishShopUI.close();
     sayPlayer(`Hàng cá đóng cửa rồi, mở ${fishShopHours()} nhé!`, 2.4);
   }
+  if (boatUI.isOpen && !context.boatOpen) {
+    boatUI.close();
+    sayPlayer('Thuyền buôn rời bến rồi!', 2.4);
+  }
   if (!economy.catching) {
     bank.tick(context.minutes);
     bank.mature();
@@ -3392,6 +3423,8 @@ function stepFrame(time) {
   village.update(t, context, camera);
   streetLamps.update(t);
   river.update(dt, context.minutes);
+  boatPier.update(t, camera, context.minutes);
+  remindBoat(context.minutes);
   clouds.update(dt, night);
   player.held = kanjiQuiz.open || certView.open || arenaTrip.fighting || arenaTrip.emerging;
   player.update(dt);

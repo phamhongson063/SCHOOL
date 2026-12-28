@@ -13,6 +13,7 @@ export const MONEY = { icon: '🪙', name: 'đồng' };
 
 export const SHOP = { open: 5 * 60 + 30, close: 21 * 60, fertilizer: 2 };
 export const FISH_SHOP = { open: 5 * 60, close: 19 * 60 };
+export const BOAT = { open: 6 * 60, close: 17 * 60, sail: 1.5, rate: 1.6, budget: 300, fishChance: 0.6, hassle: 6, reach: 60, mull: 30, haul: { kinds: ['produce', 'fish'], leave: 0.3, markup: 0.2 } };
 
 export const CHIEF = { open: 6 * 60, close: 20 * 60 };
 
@@ -66,7 +67,7 @@ export const FISHING = {
   skillLuck: 1,
   baitPack: 3,
   baitPerPack: 5,
-  zones: 10,
+  zones: 20,
   zoneFish: [4, 8],
   zoneRespawn: [2, 4],
   zoneLife: [12, 24],
@@ -74,7 +75,7 @@ export const FISHING = {
   villagerAnswer: [2, 6],
   quizSeconds: 20,
   quizCloseMs: 500,
-  villagerAnglers: 3,
+  villagerAnglers: 6,
   villagerCasts: [5, 10],
   villagerSellAt: 3,
   villagerBaitBelow: 5,
@@ -93,9 +94,9 @@ export const FISHING = {
 export const PHRASE_QUIZ = { clozeSeconds: 40, meaningSeconds: 20, orderSeconds: 90, choices: 4, readFreeChars: 80, readCharsPerSecond: 3 };
 
 export const WILDLIFE = {
-  rabbit: { name: 'Thỏ rừng', icon: '🐇', price: 6, gentle: true, count: 7, speed: 1.5, flee: 5.4, wary: 0.35 },
-  pheasant: { name: 'Gà rừng', icon: '🐓', price: 9, gentle: true, count: 5, speed: 1.2, flee: 4.6, wary: 0.3 },
-  deer: { name: 'Hoẵng', icon: '🦌', price: 22, gentle: true, count: 4, speed: 1.6, flee: 6.4, wary: 0.45 },
+  rabbit: { name: 'Thỏ rừng', icon: '🐇', price: 6, gentle: true, count: 14, speed: 1.5, flee: 5.4, wary: 0.35 },
+  pheasant: { name: 'Gà rừng', icon: '🐓', price: 9, gentle: true, count: 10, speed: 1.2, flee: 4.6, wary: 0.3 },
+  deer: { name: 'Hoẵng', icon: '🦌', price: 22, gentle: true, count: 8, speed: 1.6, flee: 6.4, wary: 0.45 },
   boar: { name: 'Lợn rừng', icon: '🐗', gentle: false, count: 3, speed: 1.3, charge: 5.2 },
 };
 
@@ -110,7 +111,7 @@ export const HUNTING = {
   boarHit: 6,
   boarCooldown: 6,
   knockback: 6,
-  villagerHunters: 2,
+  villagerHunters: 4,
   intellectCap: 5,
 };
 
@@ -152,7 +153,7 @@ export const MIND = {
   fishValue: 4,
   huntSeconds: 5,
   queueSeconds: 60,
-  harvestShare: { harvest: 1, plant: 0.5, lease: 0.5, water: 0.18, fertilize: 0.18, clear: 0.1, clearOther: 0.05 },
+  clearShare: { own: 0.1, other: 0.05 },
   crowdCut: 0.4,
   prepValue: 6,
   speakValue: 3,
@@ -318,6 +319,12 @@ export const SNACKS = {
   comnam: { icon: '🍙', name: 'Cơm nắm', price: 32, energy: 18, uses: { produce: 10, protein: 7 } },
 };
 
+const totalOf = (foods, field) => Object.values(foods).reduce((sum, food) => sum + food[field], 0);
+
+export const MEAL_ENERGY_PRICE = totalOf(FOODS, 'price') / totalOf(FOODS, 'energy');
+
+export const PRODUCE_MEAL = { perDay: 20, energy: { tomato: 2, corn: 5, sweetPotato: 5, watermelon: 8 } };
+
 export const ENERGY_PRICE = Object.values(SNACKS).reduce((sum, snack) => sum + snack.price / snack.energy, 0) / Object.keys(SNACKS).length;
 
 export const VENDOR = {
@@ -376,11 +383,17 @@ export const ECONOMY = {
 };
 
 export const TRADE = {
-  buyHigh: 0.9,
-  buyLow: 0.5,
+  buyTiers: [
+    [1, 0.5],
+    [0.8, 0.6],
+    [0.6, 0.7],
+    [0.4, 0.8],
+    [0.2, 0.9],
+    [0, 1],
+  ],
   exportRate: 0.6,
   importRate: 0.6,
-  cap: { produce: 150, fish: 100, game: 20 },
+  cap: { produce: 300, fish: 200, game: 40 },
   opening: { produce: 60, fish: 40, game: 8 },
   pantry: {
     cook: { produce: 150, protein: 200 },
@@ -390,6 +403,7 @@ export const TRADE = {
   stock: { seed: 30, fertilizer: 20, bait: 60, rod: 3, 'rod:reel': 2, 'rod:carbon': 1, snack: 20 },
   restockBelow: 0.5,
   capital: 400,
+  buyerCapital: 1200,
   cashFloor: 0.25,
   richLift: 0.5,
   marketFee: 0.05,

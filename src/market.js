@@ -1,13 +1,16 @@
 import { CROPS } from './cropData.js';
 import { ITEMS, seedId } from './inventory.js';
-import { CROP_ECONOMY, ECONOMY, SHOP, VILLAGER, FISHING, FISH_SHOP, MART, RODS, growDays } from './config.js';
-import { cheapestSeed, holesWanted, netFunds, priciestSeed, seedGoal, seedRefill, studyReserve } from './holdings.js';
+import { CROP_ECONOMY, SHOP, VILLAGER, FISHING, FISH_SHOP, MART, RODS } from './config.js';
+import { holesWanted, netFunds, priciestSeed, seedGoal, seedRefill, studyReserve } from './holdings.js';
 import { isOpenAt, hoursText } from './clock.js';
 import { coins } from './format.js';
 import { iconTag } from './itemArt.js';
 import { priceOf, trade } from './trade.js';
+import { afterTax, cropProfitPerDay } from './profitRules.js';
 import { betterRods, rodAppeal, rodOf } from './fishRules.js';
 import { pickWeighted } from './lifeRules.js';
+import { boatTrade } from './boatTrade.js';
+import { larderOf } from './produceRules.js';
 import { traits } from './traits.js';
 
 const SHOP_KINDS = ['produce', 'game'];
@@ -16,21 +19,27 @@ const FISH_KINDS = ['fish'];
 export const martOpen = (minutes) => isOpenAt(MART, minutes);
 export const martHours = () => hoursText(MART);
 
-function stockValue(purse) {
-  let value = 0;
-  for (const kind of SHOP_KINDS) for (const [item, count] of purse.entries(kind)) value += priceOf(item) * count;
-  return value;
+function forSale(villager, kinds) {
+  const { purse } = villager;
+  const bound = villager.boatBound();
+  const kept = larderOf(purse.entries('produce'), (item) => villager.produceQuote(item));
+  return kinds
+    .flatMap((kind) => purse.entries(kind))
+    .map(([item, count]) => [item, bound && boatTrade.leftOf(item) > 0 ? 0 : count - (kept[item] ?? 0)])
+    .filter(([, count]) => count > 0);
 }
 
-export function averageYield(crop) {
-  const list = CROPS[crop].varieties;
-  return list.reduce((sum, variety) => sum + variety.fruits, 0) / list.length;
-}
+const unitsOf = (goods) => goods.reduce((sum, [, count]) => sum + count, 0);
 
-export function profitPerDay(crop) {
-  const economy = CROP_ECONOMY[crop];
-  return (averageYield(crop) * economy.price - economy.seed) / growDays(crop);
-}
+const stockValue = (villager) => forSale(villager, SHOP_KINDS).reduce((sum, [item, count]) => sum + priceOf(item) * count, 0);
+
+const worthSelling = (goods, least) => unitsOf(goods) >= least && goods.some(([item]) => trade.buying(item));
+
+const profitNow = (crop) => cropProfitPerDay(crop, trade.quoteFor(crop));
+
+const sowable = (crop, budget) => CROP_ECONOMY[crop].seed <= budget && profitNow(crop) > 0 && trade.available(seedId(crop));
+
+const gainfulSeeds = (purse) => purse.entries('seed').reduce((sum, [item, count]) => sum + (profitNow(ITEMS[item].crop) > 0 ? count : 0), 0);
 
 export const shopOpen = (minutes) => isOpenAt(SHOP, minutes);
 export const shopHours = () => hoursText(SHOP);
@@ -41,7 +50,7 @@ export const fishShopHours = () => hoursText(FISH_SHOP);
 function seedsWanted(villager) {
   const purse = villager.purse;
   const plots = villager.town.farm.plots(villager.id);
-  return seedRefill(purse.total('seed'), seedGoal({ want: holesWanted(villager.farmFunds()), owned: plots.owned, open: plots.open }));
+  return seedRefill(gainfulSeeds(purse), seedGoal({ want: holesWanted(villager.farmFunds()), owned: plots.owned, open: plots.open }));
 }
 
 export const seedCash = (villager) => seedsWanted(villager) * priciestSeed();
@@ -75,7 +84,7 @@ function rodChoice(villager) {
   const purse = villager.purse;
   const current = rodOf(purse);
   const skill = traits.skill(villager.id, 'fish');
-  const rate = trade.payRate('fish') * (1 - ECONOMY.incomeTax);
+  const rate = afterTax(trade.payRate('fish'));
   const offers = betterRods(current)
     .filter((rod) => rodAffordable(villager, rod) && trade.available(rod))
     .map((rod) => ({ rod, weight: rodAppeal({ skill, rod, current, rate }) * villager.tasteFor('fish') }));
@@ -87,12 +96,8 @@ export function createMarket() {
     return trade.sell(purse, item, Math.min(purse.count(item), count)).earned;
   }
 
-  function sellAll(purse, kinds) {
-    let earned = 0;
-    for (const kind of kinds) {
-      for (const [item, amount] of purse.entries(kind)) earned += sell(purse, item, amount);
-    }
-    return earned;
+  function sellAll(villager, kinds) {
+    return forSale(villager, kinds).reduce((earned, [item, count]) => earned + sell(villager.purse, item, count), 0);
   }
 
   function buy(purse, item, count) {
@@ -103,10 +108,10 @@ export function createMarket() {
     const want = seedsWanted(villager);
     if (!want || budget <= 0) return null;
     const options = Object.keys(CROPS)
-      .filter((crop) => CROP_ECONOMY[crop].seed <= budget && trade.available(seedId(crop)))
-      .sort((a, b) => profitPerDay(b) - profitPerDay(a));
-    if (!options.length) return null;
-    const crop = options[Math.floor(Math.random() * Math.min(3, options.length))];
+      .filter((crop) => sowable(crop, budget))
+      .map((crop) => ({ crop, weight: profitNow(crop) }));
+    const crop = pickWeighted(options)?.crop;
+    if (!crop) return null;
     const count = Math.min(want, Math.floor(budget / CROP_ECONOMY[crop].seed), trade.stockOf(seedId(crop)));
     return count > 0 ? { item: seedId(crop), count } : null;
   }
@@ -118,15 +123,15 @@ export function createMarket() {
     buy,
     wantsTrade(villager) {
       const purse = villager.purse;
-      if (purse.total('produce') >= VILLAGER.sellWhen && purse.entries('produce').some(([item]) => trade.buying(item))) return true;
-      if (purse.entries('game').some(([item]) => trade.buying(item))) return true;
+      if (worthSelling(forSale(villager, ['produce']), VILLAGER.sellWhen) || worthSelling(forSale(villager, ['game']), 1)) return true;
       if (!seedsWanted(villager)) return false;
-      return purse.money + stockValue(purse) - reserveOf(villager) >= cheapestSeed() && Object.keys(CROPS).some((crop) => trade.available(seedId(crop)));
+      const budget = purse.money + stockValue(villager) - reserveOf(villager);
+      return Object.keys(CROPS).some((crop) => sowable(crop, budget));
     },
     trade(villager) {
       const purse = villager.purse;
       const lines = [];
-      const earned = sellAll(purse, SHOP_KINDS);
+      const earned = sellAll(villager, SHOP_KINDS);
       if (earned) lines.push(`Bán được ${coins(earned)}`);
       const reserve = reserveOf(villager);
       const plan = seedPlan(villager, purse.money - reserve);
@@ -137,14 +142,20 @@ export function createMarket() {
       if (!lines.length) lines.push('Chào bà chủ!');
       return lines;
     },
+    boatGain({ purse, id }) {
+      return boatTrade.wanted().reduce((sum, item) => sum + afterTax(Math.min(purse.count(item), boatTrade.leftOf(item)) * (boatTrade.quoteFor(item) - trade.quoteFor(item, id))), 0);
+    },
+    boatTrade({ purse }) {
+      const earned = boatTrade.wanted().reduce((sum, item) => sum + boatTrade.sell(purse, item, purse.count(item)).earned, 0);
+      return [earned ? `Bán cho thuyền được ${coins(earned)}` : 'Thuyền mua đủ mất rồi!'];
+    },
     wantsFish(villager) {
-      const purse = villager.purse;
-      return (purse.total('fish') >= FISHING.villagerSellAt && purse.entries('fish').some(([item]) => trade.buying(item))) || wantsBait(villager) || rodReady(villager);
+      return worthSelling(forSale(villager, FISH_KINDS), FISHING.villagerSellAt) || wantsBait(villager) || rodReady(villager);
     },
     fishTrade(villager) {
       const purse = villager.purse;
       const lines = [];
-      const earned = sellAll(purse, FISH_KINDS);
+      const earned = sellAll(villager, FISH_KINDS);
       if (earned) lines.push(`Bán cá được ${coins(earned)}`);
       if (wantsBait(villager) && buy(purse, 'bait', FISHING.villagerBaitPacks)) lines.push(`Mua ${FISHING.villagerBaitPacks} gói 🪱`);
       villager.rodWish = wishedRod(villager) ?? rodChoice(villager);

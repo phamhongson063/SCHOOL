@@ -1,12 +1,12 @@
 import { between } from './random.js';
-import { ARENA, BLESSING, TRAINING, CROP_ECONOMY, ENERGY, FIREFLY, FISHING, HUNTING, MIND, MOVE, CERTIFY, READING, SELF_STUDY, SHOP, SPEAK, WILDLIFE } from './config.js';
+import { ARENA, BLESSING, TRAINING, ENERGY, FIREFLY, FISHING, HUNTING, MIND, MOVE, CERTIFY, READING, SELF_STUDY, SPEAK, WILDLIFE } from './config.js';
 import { certify } from './certify.js';
 import { absorption } from './absorption.js';
 import { dayOf, minuteOfDay } from './clock.js';
 import { blessingSlots, economy } from './economy.js';
 import { blessingAskScore } from './blessingRules.js';
 import { trainingGain } from './training.js';
-import { averageYield } from './market.js';
+import { afterTax, energyCost, workProfit } from './profitRules.js';
 import { trade } from './trade.js';
 import { TASTES, traits } from './traits.js';
 import { quests } from './quests.js';
@@ -22,7 +22,6 @@ const weighted = (entries) => {
   return entries.reduce((sum, [price, weight]) => sum + price * weight, 0) / total;
 };
 
-const HARVEST_VALUE = Object.keys(CROP_ECONOMY).reduce((sum, crop) => sum + averageYield(crop) * CROP_ECONOMY[crop].price, 0) / Object.keys(CROP_ECONOMY).length;
 const GAME_VALUE = weighted(Object.values(WILDLIFE).filter((animal) => animal.gentle).map((animal) => [animal.price, animal.count]));
 export const AVERAGE_CASTS = (FISHING.villagerCasts[0] + FISHING.villagerCasts[1]) / 2;
 const WAIT_REPLAN = 60;
@@ -55,30 +54,21 @@ export class MindBehavior {
     return Math.hypot(point.x - this.position.x, point.z - this.position.z) / MOVE.walk / 60;
   }
 
-  farmGain(need, job) {
-    const action = job.action === 'clear' && this.town.farm.ownerOf(job.index) !== this.id ? 'clearOther' : job.action;
-    const share = MIND.harvestShare[action] ?? MIND.harvestShare.clear;
-    const supplies = job.action === 'fertilize' ? SHOP.fertilizer : 0;
-    const worth = job.worth ?? HARVEST_VALUE * share;
-    return (worth * trade.payRate('produce') - supplies) * need - (ENERGY.costs[job.action] ?? 0) * MIND.energyCoin;
-  }
-
   farmTrip(need) {
     const jobs = affordableJobs(this.town.farm.tripFor(this, this.seedChoice()), this.purse.energy);
-    const worthy = jobs.map((job) => ({ job, gain: this.farmGain(need, job) })).filter(({ gain }) => gain > 0);
-    return { jobs: worthy.map(({ job }) => job), gain: worthy.reduce((sum, { gain }) => sum + gain, 0) };
+    return { jobs, gain: need * jobs.reduce((sum, { profit }) => sum + profit, 0) };
   }
 
   fishGain(need, casts) {
     const skill = traits.skill(this.id, 'fish');
-    const catchGain = castGain({ skill, rod: rodOf(this.purse), rate: trade.fishRate(this.purse) }) * need - ENERGY.costs.fish * MIND.energyCoin;
+    const profit = castGain({ skill, rod: rodOf(this.purse), rate: afterTax(trade.fishRate(this.purse)) }) - energyCost(ENERGY.costs.fish);
     const joy = (MIND.fishValue * MIND.castSeconds) / 60;
-    return casts * (catchGain + joy);
+    return casts * (profit * need + joy);
   }
 
   huntGain(need) {
     const skill = traits.skill(this.id, 'hunt');
-    return skill * GAME_VALUE * trade.payRate('game') * need - HUNTING.energy * MIND.energyCoin;
+    return workProfit({ gross: skill * GAME_VALUE * trade.payRate('game'), energy: HUNTING.energy }) * need;
   }
 
   fireflyGain() {

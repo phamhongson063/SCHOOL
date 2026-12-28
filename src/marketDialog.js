@@ -1,14 +1,35 @@
 import { CROPS } from './cropData.js';
 import { ITEMS, seedId, fishId, gameId, snackId } from './inventory.js';
 import { FISH, FISHING, RODS, WILDLIFE, SNACKS, growDays } from './config.js';
-import { durationText, DAY_MINUTES } from './clock.js';
+import { dayOf, durationText, gameNow, DAY_MINUTES } from './clock.js';
 import { amount, coins, notEnough } from './format.js';
 import { closable } from './dialog.js';
 import { stallCard, paintStallArt } from './stallCard.js';
 import { setRich } from './goldArt.js';
 import { priceOf, trade } from './trade.js';
+import { boatGoods, boatTrade } from './boatTrade.js';
 
-function createStallUI({ market, purse, ids, sellItems, buyItems, greeting }) {
+const shopBuyer = ({ market, purse }) => ({
+  quoteFor: (item) => trade.quoteFor(item, purse.id),
+  rateFor: (item) => trade.sellRate(item, purse.id),
+  buying: (item) => trade.buying(item),
+  sell: (item, count) => market.sell(purse, item, count),
+  detailOf: () => null,
+  stopped: 'Hết tiền',
+  refusal: 'Tiệm hết tiền mua rồi.',
+});
+
+const boatBuyer = (purse) => ({
+  quoteFor: boatTrade.priceOf,
+  rateFor: () => 1,
+  buying: (item) => boatTrade.leftOf(item) > 0,
+  sell: (item, count) => boatTrade.sell(purse, item, count).earned,
+  detailOf: (item) => `còn mua ${boatTrade.leftOf(item)} ${ITEMS[item].unit}`,
+  stopped: 'Đã đủ',
+  refusal: 'Thuyền mua đủ rồi.',
+});
+
+function createStallUI({ market = null, purse, ids, sellItems, buyItems = null, greeting, buyer = shopBuyer({ market, purse }) }) {
   const dialog = document.getElementById(ids.dialog);
   const list = document.getElementById(ids.list);
   const money = document.getElementById(ids.money);
@@ -24,17 +45,17 @@ function createStallUI({ market, purse, ids, sellItems, buyItems, greeting }) {
   function sellRow(item) {
     const info = ITEMS[item];
     const have = purse.count(item);
-    const price = trade.quoteFor(item, purse.id);
-    const buying = trade.buying(item);
+    const price = buyer.quoteFor(item);
+    const buying = buyer.buying(item);
     const sellSome = (count) => () => {
       const before = purse.count(item);
-      const rateBefore = trade.sellRate(item, purse.id);
-      const earned = market.sell(purse, item, count);
+      const rateBefore = buyer.rateFor(item);
+      const earned = buyer.sell(item, count);
       const sold = before - purse.count(item);
-      const rate = trade.sellRate(item, purse.id);
+      const rate = buyer.rateFor(item);
       const lowered = rate < rateBefore ? ` Hôm nay mua của bạn nhiều rồi, giờ chỉ trả ${Math.round(rate * 100)}% thôi nha!` : '';
       if (sold > 0) say(`Bán ${sold} ${info.unit} ${info.name.toLowerCase()} được ${coins(earned)}.${lowered}`);
-      else say('Tiệm hết tiền mua rồi.');
+      else say(buyer.refusal);
       render();
     };
     return stallCard({
@@ -45,9 +66,10 @@ function createStallUI({ market, purse, ids, sellItems, buyItems, greeting }) {
       price,
       unit: info.unit,
       tag: `có ${have}`,
+      detail: buyer.detailOf(item),
       actions:
         have >= 1 && !buying
-          ? [{ label: 'Hết tiền', disabled: true, run: () => {} }]
+          ? [{ label: buyer.stopped, disabled: true, run: () => {} }]
           : [
               { label: 'Bán 1', disabled: have < 1, run: sellSome(1) },
               { label: 'Bán hết', disabled: have < 1, run: sellSome(have) },
@@ -114,7 +136,7 @@ function createStallUI({ market, purse, ids, sellItems, buyItems, greeting }) {
 
   return {
     open() {
-      tab = sellItems().some((item) => purse.count(item) > 0) ? 'sell' : 'buy';
+      tab = !buyItems || sellItems().some((item) => purse.count(item) > 0) ? 'sell' : 'buy';
       say(greeting);
       render();
       dialog.showModal();
@@ -141,6 +163,16 @@ export function createShopUI({ market, purse }) {
         .map((crop) => [seedId(crop), `thu sau ${durationText(growDays(crop) * DAY_MINUTES)}`]),
       ['fertilizer', 'bù lại 1 lần lỡ tưới'],
     ],
+  });
+}
+
+export function createBoatUI({ purse }) {
+  return createStallUI({
+    purse,
+    ids: { dialog: 'boatDialog', list: 'boatList', money: 'boatMoney', note: 'boatNote' },
+    greeting: 'Hàng ngon thì thuyền trả giá cao!',
+    sellItems: () => boatGoods(dayOf(gameNow())),
+    buyer: boatBuyer(purse),
   });
 }
 

@@ -9,6 +9,7 @@ import { blessingReward, parseSession, sessionShare } from './blessingRules.js';
 import { NPC, classTeacherOf } from './npcIds.js';
 import { DECKS, DECK_IDS, READINGS, READING_IDS, RELEARN } from './studyDecks.js';
 import { trade } from './trade.js';
+import { boatTrade } from './boatTrade.js';
 import { certify } from './certify.js';
 import { traits } from './traits.js';
 import { fate } from './fate.js';
@@ -419,6 +420,7 @@ function settleThrough(t) {
     state.plans[now].questBudget = budget;
     openQuests(now, budget);
   }
+  boatTrade.depart(t);
 }
 
 function mergeArenaPool() {

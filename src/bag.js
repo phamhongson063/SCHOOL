@@ -1,6 +1,7 @@
 import { paintIcon } from './itemArt.js';
 import { ITEMS } from './inventory.js';
-import { ENERGY, MONEY, SNACKS } from './config.js';
+import { ENERGY, MONEY, PRODUCE_MEAL, SNACKS } from './config.js';
+import { dayOf, gameNow } from './clock.js';
 import { amount } from './format.js';
 import { GOLD_HTML } from './goldArt.js';
 
@@ -128,9 +129,9 @@ export function createBag(purse, { tickets = null } = {}) {
         info.textContent = `${ITEMS[id].name} · còn ${casts} lần câu`;
         return;
       }
-      const snack = SNACKS[ITEMS[id].snack];
-      info.textContent = snack ? `${ITEMS[id].name} × ${value} · +${snack.energy} năng lượng` : `${ITEMS[id].name} × ${value}`;
-      if (snack && id === selected) info.append(eatButton(id, snack));
+      const meal = mealOf(id);
+      info.textContent = [`${ITEMS[id].name} × ${value}`, ...(meal?.notes ?? [])].join(' · ');
+      if (meal && id === selected) info.append(eatButton(meal));
       return;
     }
     info.textContent = entriesOf(currentTab()).length ? '' : currentTab().empty;
@@ -143,15 +144,33 @@ export function createBag(purse, { tickets = null } = {}) {
     return node;
   }
 
-  function eatButton(id, snack) {
+  function mealOf(id) {
+    const snack = SNACKS[ITEMS[id].snack];
+    if (snack) {
+      return {
+        notes: [`+${snack.energy} năng lượng`],
+        ready: () => !purse.full,
+        eat: () => purse.take(id, 1) && purse.addEnergy(snack.energy),
+      };
+    }
+    const energy = PRODUCE_MEAL.energy[id];
+    if (!energy) return null;
+    const today = dayOf(gameNow());
+    return {
+      notes: [`+${energy} năng lượng`, `hôm nay ${purse.produceEaten(today)}/${PRODUCE_MEAL.perDay}`],
+      ready: () => !purse.full && purse.produceRoom(dayOf(gameNow())) >= energy,
+      eat: () => purse.eatProduce(id, dayOf(gameNow())),
+    };
+  }
+
+  function eatButton({ ready, eat }) {
     const node = document.createElement('button');
     node.type = 'button';
     node.className = 'bag-eat';
     node.textContent = 'Ăn';
-    node.disabled = purse.full;
+    node.disabled = !ready();
     node.addEventListener('click', () => {
-      if (purse.full || !purse.take(id, 1)) return;
-      purse.addEnergy(snack.energy);
+      if (ready()) eat();
     });
     return node;
   }

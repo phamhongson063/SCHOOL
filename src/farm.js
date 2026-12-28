@@ -9,9 +9,11 @@ import { CROP_MODELS, RIPE, SPENT, mound } from './crops.js';
 import { bedNeeds, growing, needsCure, thirsty } from './bedStatus.js';
 import { LOW_POWER } from './quality.js';
 import { gameNow, durationText, countdownText, DAY_MINUTES } from './clock.js';
-import { CROP_ECONOMY, ENERGY, FARMING, SHOP, VILLAGER, growDays } from './config.js';
+import { ENERGY, FARMING, MIND, VILLAGER, growDays } from './config.js';
 import { holesWanted, renewWorth, studyReserve } from './holdings.js';
-import { cropWorth } from './farmTrip.js';
+import { clearProfit, cropProfitPerDay, leaseProfit, sowProfit, tendProfit } from './profitRules.js';
+import { trade } from './trade.js';
+import { bestQuote } from './boatTrade.js';
 import { PLAYER, seedId } from './inventory.js';
 import { iconTag } from './itemArt.js';
 import { coins, notEnough } from './format.js';
@@ -126,11 +128,6 @@ const C = {
 const fresh = () => ({ stage: 0, stageStart: 0, watered: false, late: false, missed: 0, crop: null, variety: 0, owner: null });
 const vigor = (spot) => Math.max(FARMING.minVigor, 1 - FARMING.missPenalty * spot.missed);
 const yieldOf = (spot) => Math.max(1, Math.round(varietyOf(spot).fruits * vigor(spot)));
-
-function worthFertilizing(spot) {
-  const price = CROP_ECONOMY[spot.crop]?.price ?? 1;
-  return varietyOf(spot).fruits * price * FARMING.missPenalty >= SHOP.fertilizer;
-}
 
 const FOLLOW_UP = { plant: 'water', harvest: 'clear' };
 
@@ -850,7 +847,8 @@ export function createFarm({ ledger, nameOf, nav }) {
     if (bed === undefined) return null;
     const offer = leaseOffer(purse, seed, bed);
     if (offer < 0) return null;
-    return { action: 'lease', bed, offer, index: FIRST_SPOT[bed], stand: bedHead(bed) };
+    const profit = leaseProfit({ holes: BEDS[bed].holes, offer: FARMING.leases[offer], priceOf: trade.quoteFor });
+    return profit > 0 ? { action: 'lease', bed, offer, profit, index: FIRST_SPOT[bed], stand: bedHead(bed) } : null;
   }
 
   function renewDue(worker, beds, want) {
@@ -901,33 +899,32 @@ export function createFarm({ ledger, nameOf, nav }) {
     return bed === undefined ? 0 : leasePrice(FARMING.leases[0], bed);
   }
 
-  const worthAt = (plant, action) => cropWorth(action, { fruits: varietyOf(plant).fruits, price: CROP_ECONOMY[plant.crop]?.price ?? 1, missed: plant.missed });
+  const profitAt = (plant, action) => tendProfit(action, { fruits: varietyOf(plant).fruits, price: action === 'harvest' ? bestQuote(plant.crop) : trade.quoteFor(plant.crop), missed: plant.missed });
 
   function jobsFor(worker, seedChoice) {
     const purse = ledger.purse(worker.id);
+    const produceRate = trade.payRate('produce');
     let fertilizer = purse.count('fertilizer');
     const found = [];
-    const consider = (index, action, rank, choice, worth = null) => {
-      if ((ENERGY.costs[action] ?? 0) > purse.energy) return false;
+    const consider = (index, action, rank, profit, choice) => {
+      if (!(profit > 0) || (ENERGY.costs[action] ?? 0) > purse.energy) return false;
       const claimant = claims.get(index);
       if (claimant && claimant !== worker.id) return false;
       const spot = spots[index];
       const score = rank * 1000 + Math.hypot(spot.x - worker.position.x, spot.z - worker.position.z) + Math.random() * 6;
-      found.push({ index, action, choice, score, worth });
+      found.push({ index, action, choice, score, profit });
       return true;
     };
     state.spots.forEach((plant, index) => {
       if (plant.stage === SPENT && plant.owner !== worker.id) {
-        consider(index, 'clear', 3.5);
+        consider(index, 'clear', 3.5, clearProfit(MIND.clearShare.other, produceRate));
         return;
       }
       if (plant.stage === 0 || plant.owner !== worker.id) return;
-      if (plant.stage === RIPE) consider(index, 'harvest', 0, undefined, worthAt(plant, 'harvest'));
-      else if (plant.stage === SPENT) consider(index, 'clear', 1);
-      else if (state.thirsty(plant)) {
-        const worth = worthAt(plant, 'water');
-        if (worth > 0) consider(index, 'water', 2, undefined, worth);
-      } else if (fertilizer > 0 && plant.missed > 0 && worthFertilizing(plant) && consider(index, 'fertilize', 3, undefined, worthAt(plant, 'fertilize'))) fertilizer -= 1;
+      if (plant.stage === RIPE) consider(index, 'harvest', 0, profitAt(plant, 'harvest'));
+      else if (plant.stage === SPENT) consider(index, 'clear', 1, clearProfit(MIND.clearShare.own, produceRate));
+      else if (state.thirsty(plant)) consider(index, 'water', 2, profitAt(plant, 'water'));
+      else if (fertilizer > 0 && plant.missed > 0 && consider(index, 'fertilize', 3, profitAt(plant, 'fertilize'))) fertilizer -= 1;
     });
     const byScore = () => found.sort((a, b) => a.score - b.score);
     const rankLease = (job, rank) => {
@@ -937,13 +934,13 @@ export function createFarm({ ledger, nameOf, nav }) {
     const beds = state.leases.heldBy(worker.id, gameNow());
     rankLease(renewJob(worker, beds, purse, seedChoice, want), 2.5);
     const stock = Object.keys(CROPS)
-      .map((crop) => ({ crop, left: purse.count(seedId(crop)) }))
+      .map((crop) => ({ crop, left: purse.count(seedId(crop)), price: trade.quoteFor(crop) }))
       .filter(({ left }) => left > 0)
-      .sort((a, b) => b.left - a.left);
+      .sort((a, b) => cropProfitPerDay(b.crop, b.price) - cropProfitPerDay(a.crop, a.price));
     state.spots.forEach((plant, index) => {
       if (plant.stage !== 0 || !beds.includes(bedOf(index))) return;
       const seed = stock.find(({ left }) => left > 0);
-      if (seed && consider(index, 'plant', 2.8, seed.crop)) seed.left -= 1;
+      if (seed && consider(index, 'plant', 2.8, sowProfit(seed.crop, seed.price), seed.crop)) seed.left -= 1;
     });
     const { owned, open } = holdingsOf(worker.id, beds);
     if (seedChoice && owned + open < want) rankLease(leaseBed(openBed(worker.id, worker.position, want - owned - open), purse, seedChoice), 4.5);
@@ -994,9 +991,6 @@ export function createFarm({ ledger, nameOf, nav }) {
       return lease;
     },
     animate: (index, kind, duration) => viewOf(index)?.animate(index, kind, duration),
-    ownerOf(index) {
-      return state.spots[index]?.owner ?? null;
-    },
     randomPlot(actor) {
       const mine = [];
       state.spots.forEach((plant, index) => {

@@ -1,5 +1,5 @@
 import { CROPS } from './cropData.js';
-import { STARTER, FISH, FISHING, RODS, ENERGY, WILDLIFE, LODGE_ROOMS, SNACKS, CERTIFY } from './config.js';
+import { STARTER, FISH, FISHING, RODS, ENERGY, WILDLIFE, LODGE_ROOMS, SNACKS, CERTIFY, PRODUCE_MEAL } from './config.js';
 import { energyRate, isNight, nextShift, OFFLINE_GAP } from './stamina.js';
 import { createPairStore, without, readSaved } from './persist.js';
 import { playerId, selfKey, worldKey } from './saveKeys.js';
@@ -92,6 +92,7 @@ function clean(raw) {
     const rooms = Object.fromEntries(Object.entries(raw.diamondLog.rooms).filter(([, count]) => Number.isInteger(count) && count > 0));
     account.diamondLog = { day: raw.diamondLog.day, rooms };
   }
+  if (Number.isInteger(raw.produceLog?.day) && raw.produceLog.energy > 0) account.produceLog = { day: raw.produceLog.day, energy: Number(raw.produceLog.energy) };
   return account;
 }
 
@@ -276,6 +277,23 @@ export class Purse {
     if (!(amount > 0) || !this.take('energy', amount)) return 0;
     this.addEnergy(amount);
     return amount;
+  }
+
+  produceEaten(day) {
+    const log = this.data.produceLog;
+    return log?.day === day ? log.energy : 0;
+  }
+
+  produceRoom(day) {
+    return Math.max(0, PRODUCE_MEAL.perDay - this.produceEaten(day));
+  }
+
+  eatProduce(item, day) {
+    const energy = PRODUCE_MEAL.energy[item] ?? 0;
+    if (!(energy > 0) || this.full || energy > this.produceRoom(day) || !this.take(item, 1)) return 0;
+    this.data.produceLog = { day, energy: this.produceEaten(day) + energy };
+    this.addEnergy(energy);
+    return energy;
   }
 
   liveEnergy(minutes, activity, offlineNight, offlineDay = 'idle') {

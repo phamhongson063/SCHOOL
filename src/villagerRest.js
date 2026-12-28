@@ -14,6 +14,7 @@ import { createLampBurner } from './fireflyRules.js';
 import { lanternNeed } from './lanterns.js';
 import { NPC } from './npcIds.js';
 import { trade } from './trade.js';
+import { mealChoices } from './produceRules.js';
 import { netFunds } from './holdings.js';
 import { traits } from './traits.js';
 import { dishWeight, lodgeOdds, mealBudget, pickWeighted } from './lifeRules.js';
@@ -200,6 +201,7 @@ export class RestBehavior {
     if (stamina === null) {
       const line = this.hungerLine(ctx);
       if (this.purse.energy < line) this.purse.eatEnergy();
+      if (this.awake()) this.eatHarvest(ctx);
       if (this.purse.energy < line && !this.canEat(ctx)) this.snack();
     }
     const energy = stamina ?? this.purse.energy;
@@ -595,6 +597,21 @@ export class RestBehavior {
     const energyOf = ([item]) => SNACKS[ITEMS[item].snack].energy;
     const [item] = purse.entries('snack').sort((a, b) => energyOf(a) - energyOf(b))[0] ?? [];
     if (item && purse.take(item, 1)) purse.addEnergy(SNACKS[ITEMS[item].snack].energy);
+  }
+
+  awake() {
+    return this.state !== 'away' && this.state !== 'inn' && !this.lyingDown;
+  }
+
+  eatHarvest(ctx) {
+    const { purse, id } = this;
+    const line = this.hungerLine(ctx);
+    while (purse.energy < line) {
+      const meals = mealChoices({ entries: purse.entries('produce'), priceFor: (item) => this.produceQuote(item), room: purse.produceRoom(ctx.day) });
+      const meal = pickWeighted(meals.map(({ item, gain }) => ({ item, key: `food:${item}`, weight: gain * traits.fresh(id, `food:${item}`, ctx.minutes) })));
+      if (!meal || !purse.eatProduce(meal.item, ctx.day)) return;
+      traits.tire(id, meal.key, ctx.minutes);
+    }
   }
 
   nearestMart() {

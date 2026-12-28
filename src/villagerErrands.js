@@ -1,8 +1,11 @@
 import { between } from './random.js';
-import { VILLAGER, BANK, ATM, QUEST } from './config.js';
+import { VILLAGER, BANK, ATM, BOAT, QUEST } from './config.js';
 import { BLOCKED, NAGS, pick } from './villagerData.js';
 import { economy } from './economy.js';
 import { quests } from './quests.js';
+import { bestQuote, tripHassle } from './boatTrade.js';
+import { trade } from './trade.js';
+import { pickWeighted } from './lifeRules.js';
 
 export class ErrandBehavior {
   wantsArena() {
@@ -176,6 +179,45 @@ export class ErrandBehavior {
     }
     const lines = this.town.market.trade(this);
     if (lines.length) this.say(lines.join(' · '), 2.6);
+    this.wait(between(1.5, 3), () => this.finishService());
+  }
+
+  wantsBoat(ctx) {
+    const gain = ctx.boatOpen ? this.town.market.boatGain(this) : 0;
+    if (!(gain > 0)) {
+      this.boatPick = null;
+      return false;
+    }
+    if (!this.boatPick || ctx.minutes >= this.boatPick.until) {
+      const hassle = tripHassle(this.distanceTo(this.town.queues.boat.line[0]));
+      const { go } = pickWeighted([{ go: true, weight: gain }, { go: false, weight: hassle }]);
+      this.boatPick = { go, until: ctx.minutes + BOAT.mull };
+    }
+    return this.boatPick.go;
+  }
+
+  boatBound() {
+    return this.task === 'boat' || !!this.boatPick?.go;
+  }
+
+  produceQuote(item) {
+    return this.boatBound() ? bestQuote(item, this.id) : trade.quoteFor(item, this.id);
+  }
+
+  goBoat() {
+    this.cancel();
+    this.task = 'boat';
+    this.boatPick = { go: false, until: this.town.context.minutes + BOAT.mull };
+    this.lineUp(this.town.queues.boat, () => this.boatTrade());
+  }
+
+  boatTrade() {
+    if (!this.town.context.boatOpen) {
+      this.say('Thuyền rời bến mất rồi!');
+      this.wait(1.5, () => this.finishService());
+      return;
+    }
+    this.say(this.town.market.boatTrade(this).join(' · '), 2.6);
     this.wait(between(1.5, 3), () => this.finishService());
   }
 

@@ -546,6 +546,23 @@
       </div>
     </div>
   </dialog>
+  <dialog id="boatDialog" class="paper wide bank stall" aria-labelledby="boatTitle">
+    <div class="paper-body">
+      <header class="sched-head bank-head">
+        <span class="sched-badge emoji" aria-hidden="true">⛵</span>
+        <h2 id="boatTitle">Thuyền buôn</h2>
+        <span class="bank-coins"><span class="bank-coin" data-art="silver"></span><span id="boatMoney"></span></span>
+        <button class="sched-x" type="button" aria-label="Đóng">×</button>
+      </header>
+      <div class="bank-tabs stall-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="sell" aria-selected="true"><span class="bank-tab-art" data-art="coins"></span>Bán hàng</button>
+      </div>
+      <div class="bank-panel">
+        <div id="boatList" class="bank-list stall-list"></div>
+        <p id="boatNote" class="paper-note stall-note"></p>
+      </div>
+    </div>
+  </dialog>
   <dialog id="chiefDialog" class="paper wide bank stall" aria-labelledby="chiefTitle">
     <div class="paper-body">
       <header class="sched-head bank-head">
