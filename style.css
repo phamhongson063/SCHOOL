@@ -3108,11 +3108,22 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
 }
 
 .cert-view {
+  --cert-done-room: calc(66px + var(--safe-bottom));
+  bottom: var(--cert-done-room);
+  max-height: none;
+  overflow: visible;
   outline: none;
 }
 
+.cert-view .quiz-body {
+  padding-bottom: 40px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
 .cert-view-card {
-  max-height: calc(100dvh - 180px);
+  max-height: calc(100dvh - var(--cert-done-room) - 134px);
+  margin-top: 36px;
   overflow-y: auto;
   text-align: center;
 }
@@ -3159,8 +3170,10 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
 }
 
 .cert-view-done {
-  display: block;
-  margin: 10px auto 0;
+  position: absolute;
+  top: calc(100% + 20px);
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .quiz-voice {
