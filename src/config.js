@@ -243,9 +243,9 @@ export const CERTIFY = {
   practiceMinutes: 15,
   practiceHold: 60,
   examQuickCut: [
-    [0.75, 3],
-    [0.5, 2],
-    [0.25, 1],
+    [0.75, 8],
+    [0.5, 4],
+    [0.25, 2],
   ],
   drillMinutes: 10,
   drillIntellect: 1,
@@ -397,7 +397,7 @@ export const TRADE = {
   turnoverWeight: 0.3,
 };
 
-export const CERT_VIEW = { seconds: 30 * 60, holdSeconds: 30, quietSeconds: 60, eventLead: 5, intellectCap: 5 };
+export const CERT_VIEW = { seconds: 20 * 60, holdSeconds: 30, quietSeconds: 60, eventLead: 5, intellectCap: 5, quizWeights: { grammar: 2 } };
 
 export const TRAITS = {
   checkSeconds: 5 * 60,

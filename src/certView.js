@@ -39,6 +39,11 @@ export function createCertView({ actor, viewsLeft, onViewed }) {
     store.save();
   }
 
+  function keepNow() {
+    savedAt = left;
+    store.flush();
+  }
+
   function paintClock() {
     const seconds = Math.ceil(hold);
     const text = seconds > 0 ? `⏳ ${seconds}` : '';
@@ -91,6 +96,11 @@ export function createCertView({ actor, viewsLeft, onViewed }) {
     if (!showing || dialog.open) return;
     if (hold > 0) dialog.showModal();
     else finish();
+  });
+
+  addEventListener('pagehide', keepNow);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') keepNow();
   });
 
   return {

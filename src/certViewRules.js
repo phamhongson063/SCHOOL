@@ -3,6 +3,7 @@ import { certify } from './certify.js';
 import { isNight } from './stamina.js';
 import { dexEntry } from './dexRules.js';
 import { DECKS, DECK_IDS, unitOf } from './studyDecks.js';
+import { pickWeighted } from './lifeRules.js';
 
 const VIEW_MINUTES = CERT_VIEW.seconds / 60;
 
@@ -15,9 +16,11 @@ export function viewsBetween(from, to) {
 }
 
 export function viewPick(id, last = null) {
-  const keys = DECK_IDS.flatMap((deck) => certify.certified(id, deck));
-  const fresh = keys.length > 1 ? keys.filter((key) => key !== last) : keys;
-  return fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : null;
+  const owned = DECK_IDS.map((deck) => ({ keys: certify.certified(id, deck), weight: CERT_VIEW.quizWeights[DECKS[deck].quiz] ?? 1 }));
+  const total = owned.reduce((sum, { keys }) => sum + keys.length, 0);
+  const fresh = total > 1 ? owned.map(({ keys, weight }) => ({ keys: keys.filter((key) => key !== last), weight })) : owned;
+  const keys = pickWeighted(fresh.filter((option) => option.keys.length))?.keys;
+  return keys ? keys[Math.floor(Math.random() * keys.length)] : null;
 }
 
 export function viewEntry(key) {

@@ -29,10 +29,9 @@ const PLOTS = [
   { side: 'north', x: 145.8, beds: [['sau-8', 10, 3091], ['sau-9', 10, 3104], ['sau-10', 10, 3117]] },
 ];
 
-function plotField({ side, x, beds }, index) {
+function plotField({ side, x, beds, edge = PLOT_EDGE[side] }, index) {
   const north = side === 'north';
   const length = Math.max(...beds.map(([, holes]) => holes)) * SPACING;
-  const edge = PLOT_EDGE[side];
   const head = north ? edge - BED_MARGIN : edge + BED_MARGIN;
   const far = north ? head - length - BED_MARGIN : head + length + BED_MARGIN;
   const first = x - ((beds.length - 1) * BED.pitch) / 2;
@@ -55,6 +54,16 @@ const ROW_PLOTS = [
   { x: -81.7, z: 16, beds: [['hoi-1', 10, 4000], ['hoi-2', 10, 4013], ['hoi-3', 10, 4026], ['hoi-4', 10, 4039]] },
 ];
 
+const FRONTIER_PLOTS = [
+  { side: 'south', x: -183, beds: [['tay-15', 8, 5000], ['tay-16', 8, 5013], ['tay-17', 8, 5026]] },
+  { side: 'south', x: -163.4, beds: [['tay-18', 6, 5039], ['tay-19', 6, 5052], ['tay-20', 6, 5065]] },
+  { side: 'north', x: -178.5, edge: 31, beds: [['tay-21', 6, 5078], ['tay-22', 6, 5091]] },
+  { side: 'north', x: -149, edge: 31, beds: [['tay-23', 6, 5104], ['tay-24', 6, 5117], ['tay-25', 6, 5130]] },
+  { side: 'north', x: 161.8, beds: [['dong-1', 8, 5143], ['dong-2', 8, 5156], ['dong-3', 8, 5169]] },
+  { side: 'north', x: 171.3, beds: [['dong-4', 8, 5182], ['dong-5', 8, 5195], ['dong-6', 8, 5208]] },
+  { side: 'north', x: 180.8, beds: [['dong-7', 8, 5221], ['dong-8', 8, 5234], ['dong-9', 8, 5247]] },
+];
+
 function rowField({ x, z, beds }, index) {
   const length = Math.max(...beds.map(([, holes]) => holes)) * SPACING;
   const head = x - length / 2;
@@ -74,7 +83,11 @@ function rowField({ x, z, beds }, index) {
   };
 }
 
-export const FIELDS = [...PLOTS.map(plotField), ...ROW_PLOTS.map((plot, k) => rowField(plot, PLOTS.length + k))];
+export const FIELDS = [
+  ...PLOTS.map(plotField),
+  ...ROW_PLOTS.map((plot, k) => rowField(plot, PLOTS.length + k)),
+  ...FRONTIER_PLOTS.map((plot, k) => plotField(plot, PLOTS.length + ROW_PLOTS.length + k)),
+];
 
 const LEGACY_ORDER = [
   ...[13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 2, 1, 25, 26].map((n) => [`rau-${n}`, 10]),
