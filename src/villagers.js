@@ -707,6 +707,10 @@ export class Town {
     return this.members.filter((member) => member.inBoarCrew).map((member) => ({ id: member.id, at: member.position }));
   }
 
+  boarBodies() {
+    return this.all.filter((member) => member.visible && inBoarField(member.position.x, member.position.z)).map((member) => member.position);
+  }
+
   boarEvent(event) {
     const memberOf = (id) => this.members.find((member) => member.id === id && member.state === 'boar');
     const fighters = () => this.members.filter((member) => member.state === 'boar');

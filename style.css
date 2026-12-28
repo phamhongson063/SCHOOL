@@ -9020,6 +9020,7 @@ body.in-duel > :not(#app):not(#duelDialog) {
   bottom: calc(var(--safe-bottom) + var(--pill-gap) + var(--bar-height) + 8px);
   z-index: var(--z-hud);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   width: min(380px, calc(100vw - 24px));
   box-sizing: border-box;
@@ -9038,26 +9039,6 @@ body.in-duel > :not(#app):not(#duelDialog) {
   display: none;
 }
 
-.boar-health {
-  height: 7px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
-
-.boar-health i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #e2604a;
-  transform-origin: left;
-  transition: transform 0.35s ease-out;
-}
-
-.boar-panel.angry .boar-health i {
-  background: #ff3b2a;
-}
-
 .boar-ask {
   display: flex;
   align-items: center;
@@ -9069,22 +9050,32 @@ body.in-duel > :not(#app):not(#duelDialog) {
   margin: 0;
 }
 
+.boar-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
 .boar-word {
   font: 800 24px/1.2 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
-  white-space: nowrap;
 }
 
 .boar-reading {
   font: 600 14px/1.2 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
-  white-space: nowrap;
   opacity: 0.85;
 }
 
 .boar-status {
-  flex: 1;
-  min-width: 0;
+  flex: none;
   font: 700 13px/1.2 var(--font-ui);
-  text-align: right;
+  white-space: nowrap;
+}
+
+.boar-ask .fireworks-timer {
+  flex: none;
 }
 
 .boar-choices {

@@ -677,7 +677,7 @@ setBubbleOcclusion((from, to) => {
     if (world.blocksView(Math.floor(from.x + dx * k), Math.floor(from.y + dy * k), Math.floor(from.z + dz * k), player.hiddenLayers)) return true;
   }
   for (const box of school.obstacles) {
-    if (box.seeThrough) continue;
+    if (box.seeThrough || boarField.isFaded(box.board)) continue;
     if (to.x >= box.minX && to.x <= box.maxX && to.z >= box.minZ && to.z <= box.maxZ) continue;
     if (from.x >= box.minX && from.x <= box.maxX && from.z >= box.minZ && from.z <= box.maxZ) continue;
     if (segmentHitsBox(from, to, box)) return true;
@@ -2883,8 +2883,9 @@ function boarClick() {
     boarHunt.throwStones(PLAYER);
     return true;
   }
-  const spot = answerSpot();
-  if (!spot) return false;
+  const wanted = answerSpot();
+  if (!wanted) return false;
+  const spot = boarHunt.claimSpot(PLAYER, wanted, town.boarBodies());
   leaveLine();
   player.getUp();
   stopWork();
@@ -2943,6 +2944,8 @@ boarHunt.onEvent((event) => {
     const { x, z } = boarHunt.boars[event.target];
     if (!player.path) player.faceToward(x, z);
     uiSounds.pop();
+  } else if (event.type === 'damage') {
+    boarField.wound(boarHunt.boars[event.target], event.amount, event.id === PLAYER);
   } else if (event.type === 'reveal') {
     if (event.right.includes(PLAYER)) uiSounds.correct();
     else if (event.wrong.includes(PLAYER)) uiSounds.wrong();
@@ -3047,13 +3050,13 @@ function updateBoar(dt, t, night) {
   const now = context.minutes;
   const beaten = t < boarBeatenUntil;
   const waiting = now >= huntGatherAt(context.day) && now < huntStart(context.day);
-  boarField.update(dt, t, camera, boarHunt, { shown: beaten || ((waiting || huntTime(now)) && !boarHunt.over(now)), beaten, now, night });
+  boarField.update(dt, t, camera, boarHunt, { shown: beaten || ((waiting || huntTime(now)) && !boarHunt.over(now)), beaten, now, night, watcher: playerInBoarField() ? player.position : null });
   boarDesk.update(t, camera, night, now);
   const playing = playerHunting();
   boarPanel.show(playing);
   if (playing) {
     const view = boarHunt.view(now, PLAYER);
-    boarPanel.render(view, boardOf(player.position.x, player.position.z), !!view.round?.lane && inLane(view.round.lane, player.position));
+    boarPanel.render(view, boardOf(player.position.x, player.position.z), !!view.round?.lanes.some((lane) => inLane(lane, player.position)));
   }
   playerThrow.update(avatar, t < playerThrowUntil ? 'throw' : null, t, dt);
   if (!hasEntered()) return;

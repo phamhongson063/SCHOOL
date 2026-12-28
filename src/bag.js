@@ -120,7 +120,7 @@ export function createBag(purse, { tickets = null } = {}) {
     info.classList.toggle('muted', !id);
     if (id && value > 0) {
       if (id === 'energy') {
-        info.textContent = `${ITEMS[id].name} × ${value} ${ITEMS[id].unit}`;
+        info.textContent = `${ITEMS[id].icon} × ${value} ${ITEMS[id].unit}`;
         if (id === selected) info.append(...energyControls());
         return;
       }
@@ -148,7 +148,7 @@ export function createBag(purse, { tickets = null } = {}) {
     const snack = SNACKS[ITEMS[id].snack];
     if (snack) {
       return {
-        notes: [`+${snack.energy} năng lượng`],
+        notes: [`+${snack.energy}${ITEMS.energy.icon}`],
         ready: () => !purse.full,
         eat: () => purse.take(id, 1) && purse.addEnergy(snack.energy),
       };
@@ -157,7 +157,7 @@ export function createBag(purse, { tickets = null } = {}) {
     if (!energy) return null;
     const today = dayOf(gameNow());
     return {
-      notes: [`+${energy} năng lượng`, `hôm nay ${purse.produceEaten(today)}/${PRODUCE_MEAL.perDay}`],
+      notes: [`+${energy}${ITEMS.energy.icon}`, `hôm nay ${purse.produceEaten(today)}/${PRODUCE_MEAL.perDay}`],
       ready: () => !purse.full && purse.produceRoom(dayOf(gameNow())) >= energy,
       eat: () => purse.eatProduce(id, dayOf(gameNow())),
     };
@@ -203,7 +203,11 @@ export function createBag(purse, { tickets = null } = {}) {
     eat.className = 'bag-eat';
     eat.textContent = 'Ăn';
     eat.disabled = purse.full;
-    eat.addEventListener('click', () => purse.eatEnergy(energyQty));
+    eat.addEventListener('click', () => {
+      selected = null;
+      purse.eatEnergy(energyQty);
+      render();
+    });
     return [stepper, eat];
   }
 

@@ -22,6 +22,8 @@ export const BOARDS = [
 
 export const ANSWER_ZONE = { from: 5.5, to: 12.5, half: 3.5 };
 const ZONE_INSET = 0.5;
+const SPOT_STEP = 0.5;
+const ELBOW_ROOM = 0.8;
 
 const POSTS = [
   [0, 9],
@@ -56,6 +58,14 @@ export const boardPoint = (board, across, ahead) => {
 };
 
 export const postAt = (board, index) => boardPoint(board, ...POSTS[index % POSTS.length]);
+
+const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const roomAt = (spot, taken) => Math.min(...taken.map((other) => gapBetween(spot, other)));
+
+export function freePostIndex(board, from, taken) {
+  for (let index = from; index < from + POSTS.length; index++) if (roomAt(postAt(board, index), taken) >= ELBOW_ROOM) return index;
+  return from;
+}
 
 export function restSpot(index) {
   const corner = Math.PI / 4 + (index % 4) * (Math.PI / 2);
@@ -93,6 +103,22 @@ export function zoneSpot({ x, z }) {
   return boardPoint(board, clamp(side.x * dz - side.z * dx, -reach, reach), clamp(dx * side.x + dz * side.z, from + ZONE_INSET, to - ZONE_INSET));
 }
 
+function zoneSpots(board) {
+  const { from, to, half } = ANSWER_ZONE;
+  const spots = [];
+  for (let across = ZONE_INSET - half; across <= half - ZONE_INSET; across += SPOT_STEP) {
+    for (let ahead = from + ZONE_INSET; ahead <= to - ZONE_INSET; ahead += SPOT_STEP) spots.push(boardPoint(board, across, ahead));
+  }
+  return spots;
+}
+
+export function freeSpot(wanted, taken) {
+  const board = boardOf(wanted.x, wanted.z);
+  if (board === null || roomAt(wanted, taken) >= ELBOW_ROOM) return wanted;
+  const spots = zoneSpots(board).sort((a, b) => gapBetween(a, wanted) - gapBetween(b, wanted));
+  return spots.find((spot) => roomAt(spot, taken) >= ELBOW_ROOM) ?? spots.reduce((best, spot) => (roomAt(spot, taken) > roomAt(best, taken) ? spot : best));
+}
+
 export const inBoarRing = (x, z) => Math.hypot(x - BOAR_FIELD.x, z - BOAR_FIELD.z) < BOAR_FIELD.ring;
 
 export const canHitBoar = (round) => round?.stage === 'throw';
@@ -127,21 +153,27 @@ export function aroundRing(from, to) {
 
 const acrossBoard = (board, { x, z }) => BOARDS[board].x * (z - BOAR_FIELD.z) - BOARDS[board].z * (x - BOAR_FIELD.x);
 
-function nearestTo(origins, at) {
-  let best = 0;
-  origins.forEach((origin, i) => {
-    if (Math.hypot(origin.x - at.x, origin.z - at.z) < Math.hypot(origins[best].x - at.x, origins[best].z - at.z)) best = i;
-  });
-  return best;
+function aimPoint(board, spots) {
+  const middle = spots.length ? spots.reduce((sum, spot) => sum + acrossBoard(board, spot), 0) / spots.length : 0;
+  return boardPoint(board, clamp(middle, -AIM_SPREAD, AIM_SPREAD), BOAR_FIELD.board);
 }
 
-function laneTo(origins, board, spots) {
-  const middle = spots.reduce((sum, spot) => sum + acrossBoard(board, spot), 0) / spots.length;
-  const end = boardPoint(board, clamp(middle, -AIM_SPREAD, AIM_SPREAD), BOAR_FIELD.board);
-  const boar = nearestTo(origins, end);
-  const origin = origins[boar];
+function laneFrom(origin, boar, board, end) {
   const length = Math.hypot(end.x - origin.x, end.z - origin.z);
   return { board, boar, length, from: { x: origin.x, z: origin.z }, dir: { x: (end.x - origin.x) / length, z: (end.z - origin.z) / length } };
+}
+
+function chargedBoards(crowds, right, count) {
+  const open = BOARDS.map((_, board) => board).filter((board) => board !== right);
+  if (open.every((board) => !crowds[board].length)) return [];
+  const picked = [];
+  while (picked.length < count && open.length) {
+    const crowded = pickWeighted(open.map((board) => ({ board, weight: crowds[board].length })));
+    const board = crowded ? crowded.board : open[Math.floor(Math.random() * open.length)];
+    picked.push(board);
+    open.splice(open.indexOf(board), 1);
+  }
+  return picked;
 }
 
 export function laneSpot({ from, dir }, at) {
@@ -161,10 +193,15 @@ export function leaveLane(lane, at) {
   return { x: at.x + lane.dir.z * move, z: at.z - lane.dir.x * move };
 }
 
-export function counterLane(places, right, origins = [BOAR_FIELD]) {
+export function counterLanes(places, right, origins) {
   const crowds = BOARDS.map((_, board) => places.filter((place) => place.board === board).map((place) => place.at));
-  const target = pickWeighted(crowds.map((spots, board) => ({ board, weight: board === right ? 0 : spots.length })));
-  return target ? laneTo(origins, target.board, crowds[target.board]) : null;
+  const options = chargedBoards(crowds, right, origins.length).flatMap((board) => {
+    const end = aimPoint(board, crowds[board]);
+    return origins.map((origin, boar) => laneFrom(origin, boar, board, end));
+  });
+  const lanes = [];
+  for (const option of options.sort((a, b) => a.length - b.length)) if (lanes.every((lane) => lane.board !== option.board && lane.boar !== option.boar)) lanes.push(option);
+  return lanes;
 }
 
 export const huntStart = (day) => day * DAY_MINUTES + BOAR.start;
@@ -187,6 +224,19 @@ export const ROUND_MINUTES = (BOAR.thinkSeconds + BOAR.throwSeconds + BOAR.windu
 export function dodgeOdds({ energy, skill }) {
   const { base, tired, skill: gain, range } = BOAR.dodge;
   return clamp(base - (energy < ENERGY.low ? tired : 0) + (skill - 0.5) * gain, ...range);
+}
+
+export const freshHerd = () => Array.from({ length: BOAR.herd }, () => ({ hp: 0, maxHp: 0 }));
+export const isFallen = ({ hp, maxHp }) => maxHp > 0 && hp <= 0;
+export const healthOf = ({ hp, maxHp }) => (maxHp > 0 ? Math.max(0, hp / maxHp) : 1);
+export const herdFallen = (herd) => herd.every(isFallen);
+
+export function growHerd(herd, added) {
+  const upright = herd.filter((body) => !isFallen(body));
+  for (const body of upright) {
+    body.hp += added / upright.length;
+    body.maxHp += added / upright.length;
+  }
 }
 
 export const nextStrength = (strength, won) => strength * (won ? BOAR.strength.won : BOAR.strength.lost);

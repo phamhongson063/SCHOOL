@@ -7,8 +7,9 @@ import { GROUND_LAYER } from './scenery.js';
 import { pooledLight } from './lightPool.js';
 import { createLanternGlow } from './lanternGlow.js';
 import { BOAR } from './config.js';
-import { ANSWER_ZONE, BOARDS, BOAR_FIELD, boarRingBoxes, boardPoint, canHitBoar } from './boarRules.js';
+import { ANSWER_ZONE, BOARDS, BOAR_FIELD, boarRingBoxes, boardPoint, canHitBoar, healthOf, isFallen } from './boarRules.js';
 import { createBoarFx } from './boarFx.js';
+import { createDamageNumbers } from './boarDamage.js';
 import { BOAR_LEGS, boarBodyGeometry, boarLegGeometry } from './boarModel.js';
 
 const VIEW_DISTANCE = 90;
@@ -17,7 +18,8 @@ const SHADOW_RADIUS = 1.425;
 const FONT = '"BIZ UDPGothic", "Hiragino Sans", system-ui, sans-serif';
 const FACE = { width: 3.7, height: 1.5, y: 1.55, pixels: [512, 208] };
 const MARKS = ['#b8402f', '#2f6ea8', '#3f8a4a', '#7a4a9c'];
-const WORD = { width: 3.4, height: 1.06, y: 3.5, pixels: [512, 160] };
+const WORD = { width: 3.4, height: 1.06, y: 4.6, pixels: [512, 160] };
+const HEALTH = { width: 2.3, height: 0.36, y: 3.15, ahead: 0.9, pixels: [256, 40], edge: 5, pace: 9, order: 2.5, back: 'rgba(20,12,8,0.88)', high: '#4fc04a', half: '#f2c230', low: '#e5392c' };
 const POSTS = 16;
 const SAND_LAYER = GROUND_LAYER.earth + 0.1;
 const BOARD_SCALE = 1.5;
@@ -32,6 +34,8 @@ const OPEN_RING = { color: 0xffcf2a, fill: [0.12, 0.5], line: [0.35, 1], pace: 1
 const ZONE = { line: 0.14, fill: 0.2, edge: 0.9 };
 const AIM_BOX = [1.3, 1.5, 2.5];
 const WOUNDED = { angry: 0.5, limping: 0.2 };
+const LIE_SECONDS = 1;
+const GHOST = { opacity: 0.25, pace: 9, margin: 0.8, top: 3.75, order: 3 };
 const BUNTING = [0xb8402f, 0x2f6ea8, 0xe8dcc0, 0x3f8a4a];
 
 export const boarFieldObstacles = () => {
@@ -40,7 +44,7 @@ export const boarFieldObstacles = () => {
     const at = boardPoint(i, 0, BOAR_FIELD.board + 0.15);
     const hx = side.x ? 0.45 : half;
     const hz = side.x ? half : 0.45;
-    return { minX: at.x - hx, maxX: at.x + hx, minZ: at.z - hz, maxZ: at.z + hz, minY: 0, maxY: 3.6 };
+    return { minX: at.x - hx, maxX: at.x + hx, minZ: at.z - hz, maxZ: at.z + hz, minY: 0, maxY: 3.6, board: i };
   });
   const posts = postSpots().map(({ x, z }) => ({ minX: x - 0.14, maxX: x + 0.14, minZ: z - 0.14, maxZ: z + 0.14, minY: 0, maxY: 3 }));
   const ring = boarRingBoxes().map((box) => ({ ...box, minY: 0, maxY: 4, seeThrough: true }));
@@ -63,19 +67,21 @@ function createLane(root) {
     root.add(mesh);
     return mesh;
   };
-  const strips = [strip(0, LANE.faint), strip(1, LANE.strong)];
+  const tracks = Array.from({ length: BOAR.herd }, () => [strip(0, LANE.faint), strip(1, LANE.strong)]);
   return (round, t) => {
-    const lane = round?.lane;
-    const shown = !!lane && (round.stage === 'windup' || round.stage === 'charge');
-    for (const mesh of strips) mesh.visible = shown;
-    if (!shown) return;
-    const filled = round.stage === 'windup' ? 1 - round.left / round.limit : 1;
-    strips.forEach((mesh, i) => {
-      mesh.position.set(lane.from.x, 0.03 + i * 0.004, lane.from.z);
-      mesh.rotation.y = Math.atan2(lane.dir.x, lane.dir.z);
-      mesh.scale.set(BOAR.laneHalf * 2, 1, Math.max(0.01, lane.length * (i ? filled : 1)));
+    const lanes = round?.stage === 'windup' || round?.stage === 'charge' ? round.lanes : [];
+    const filled = round?.stage === 'windup' ? 1 - round.left / round.limit : 1;
+    tracks.forEach((strips, index) => {
+      const lane = lanes[index];
+      for (const mesh of strips) mesh.visible = !!lane;
+      if (!lane) return;
+      strips.forEach((mesh, i) => {
+        mesh.position.set(lane.from.x, 0.03 + i * 0.004, lane.from.z);
+        mesh.rotation.y = Math.atan2(lane.dir.x, lane.dir.z);
+        mesh.scale.set(BOAR.laneHalf * 2, 1, Math.max(0.01, lane.length * (i ? filled : 1)));
+      });
+      strips[0].material.opacity = LANE.faint + Math.sin(t * 14) * 0.06;
     });
-    strips[0].material.opacity = LANE.faint + Math.sin(t * 14) * 0.06;
   };
 }
 
@@ -260,6 +266,22 @@ function paintWord(ctx, word) {
   ctx.fillText(word, w / 2, h / 2 + 6);
 }
 
+function paintHealth(ctx, share) {
+  const [w, h] = HEALTH.pixels;
+  const { edge } = HEALTH;
+  const inner = h - edge * 2;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = HEALTH.back;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, h / 2);
+  ctx.fill();
+  if (share <= 0) return;
+  ctx.fillStyle = share > WOUNDED.angry ? HEALTH.high : share > WOUNDED.limping ? HEALTH.half : HEALTH.low;
+  ctx.beginPath();
+  ctx.roundRect(edge, edge, Math.max(inner, (w - edge * 2) * share), inner, inner / 2);
+  ctx.fill();
+}
+
 function canvasTexture(width, height, paint) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -273,6 +295,44 @@ function canvasTexture(width, height, paint) {
   paint(canvas.getContext('2d'));
   keepCanvas(texture, paint);
   return { texture, repaint };
+}
+
+function createHealthBar(root) {
+  let share = null;
+  const { texture, repaint } = canvasTexture(...HEALTH.pixels, (ctx) => paintHealth(ctx, share ?? 1));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
+  sprite.scale.set(HEALTH.width, HEALTH.height, 1);
+  sprite.renderOrder = HEALTH.order;
+  sprite.visible = false;
+  root.add(sprite);
+  return {
+    hide() {
+      share = null;
+      sprite.visible = false;
+    },
+    show(dt, boar, health) {
+      const from = share ?? health;
+      const next = Math.abs(health - from) < 0.004 ? health : from + (health - from) * (1 - Math.exp(-HEALTH.pace * dt));
+      if (next !== share) {
+        share = next;
+        repaint();
+      }
+      sprite.visible = share > 0;
+      sprite.position.set(boar.x + Math.sin(boar.heading) * HEALTH.ahead, HEALTH.y, boar.z + Math.cos(boar.heading) * HEALTH.ahead);
+    },
+  };
+}
+
+function blocksSight(index, eye, at) {
+  const side = BOARDS[index];
+  const ahead = ({ x, z }) => (x - BOAR_FIELD.x) * side.x + (z - BOAR_FIELD.z) * side.z - BOAR_FIELD.board;
+  const across = ({ x, z }) => (z - BOAR_FIELD.z) * side.x - (x - BOAR_FIELD.x) * side.z;
+  const behind = ahead(eye);
+  const front = ahead(at);
+  if (behind <= 0 || front >= 0) return false;
+  const k = behind / (behind - front);
+  const { lerp } = THREE.MathUtils;
+  return Math.abs(lerp(across(eye), across(at), k)) < BOAR_FIELD.width / 2 + GHOST.margin && lerp(eye.y, at.y, k) < GHOST.top;
 }
 
 function isWithin(object, group) {
@@ -318,7 +378,8 @@ export function createBoarField(scene, { dust }) {
     broken.visible = false;
     group.add(whole, broken);
     root.add(group);
-    return { group, whole, broken, at, rise: 1, down: false };
+    const ghost = toonMaterial({ vertexColors: true, muted: true, transparent: true, depthWrite: false });
+    return { group, whole, body, ghost, faded: false, broken, at, rise: 1, down: false };
   });
 
   const hideShape = boarBodyGeometry();
@@ -341,7 +402,7 @@ export function createBoarField(scene, { dust }) {
     root.add(group);
     const shadow = createBlobShadow(root, SHADOW_RADIUS);
     shadow.setVisible(false);
-    return { group, hide, legs, aimBox, shadow, stride: 0 };
+    return { group, hide, legs, aimBox, shadow, health: createHealthBar(root), stride: 0, fall: 0, lain: 0 };
   });
   let word = '';
   const sign = canvasTexture(...WORD.pixels, (ctx) => paintWord(ctx, word));
@@ -351,12 +412,12 @@ export function createBoarField(scene, { dust }) {
   root.add(label);
 
   const fx = createBoarFx(root, dust);
+  const damage = createDamageNumbers(root);
   const paintLane = createLane(root);
   const paintRing = createOpenRing(root);
   let shownRound = null;
   let nearby = false;
   let present = false;
-  let fall = 0;
 
   function write(round) {
     if (round.id === shownRound) return;
@@ -403,13 +464,55 @@ export function createBoarField(scene, { dust }) {
     }
   }
 
-  function animateBoar(dt, t, boar, index, view, { beaten, dazed }) {
+  function clearSight(dt, eye, watcher) {
+    boards.forEach((board, index) => {
+      const { body, ghost } = board;
+      const blocking = !!watcher && blocksSight(index, eye, watcher);
+      ghost.opacity += ((blocking ? GHOST.opacity : 1) - ghost.opacity) * (1 - Math.exp(-GHOST.pace * dt));
+      if (!blocking && ghost.opacity > 0.98) ghost.opacity = 1;
+      board.faded = ghost.opacity < 1;
+      body.material = board.faded ? ghost : vertexMaterial();
+      body.renderOrder = board.faded ? GHOST.order : 0;
+    });
+  }
+
+  function puff(boar) {
+    dust.burst(boar.x, 0.3, boar.z, 14, { power: 1, size: 2.2 });
+  }
+
+  function showBeast(beast, visible) {
+    beast.group.visible = visible;
+    beast.shadow.setVisible(visible);
+  }
+
+  function hideHerd(boars, leaving) {
+    beasts.forEach((beast, index) => {
+      if (leaving && beast.group.visible) puff(boars[index]);
+      showBeast(beast, false);
+      beast.health.hide();
+      beast.fall = 0;
+      beast.lain = 0;
+    });
+  }
+
+  function layDown(dt, boars, herd, { beaten, arriving }) {
+    beasts.forEach((beast, index) => {
+      if (!beaten) beast.lain = isFallen(herd[index]) ? (arriving ? LIE_SECONDS : beast.lain + dt) : 0;
+      const visible = beast.lain < LIE_SECONDS;
+      if (!visible && !arriving && beast.group.visible) puff(boars[index]);
+      showBeast(beast, visible);
+    });
+  }
+
+  function animateBoar(dt, t, boar, index, view, { down, dazed }) {
     const { round } = view;
     const beast = beasts[index];
     const { legs, hide } = beast;
-    const charging = round?.stage === 'windup' && round.lane.boar === index;
-    const health = view.maxHp > 0 ? view.hp / view.maxHp : 1;
-    const limp = !beaten && health < WOUNDED.limping && boar.speed > 0.1 ? 1 : 0;
+    beast.fall += ((down ? 1 : 0) - beast.fall) * (1 - Math.exp(-5 * dt));
+    const { fall } = beast;
+    const charging = round?.stage === 'windup' && round.lanes.some((lane) => lane.boar === index);
+    const health = healthOf(view.herd[index]);
+    const limp = !down && health < WOUNDED.limping && boar.speed > 0.1 ? 1 : 0;
     const pawing = boar.act === 'paw';
     const flinch = boar.act === 'flinch' ? 1 : 0;
     beast.stride += boar.speed * dt * 2.6;
@@ -433,12 +536,20 @@ export function createBoarField(scene, { dust }) {
 
   function animateHerd(dt, t, boars, view, beaten) {
     const { round } = view;
-    const dazed = beaten || (round?.stage === 'stun' && round.outcome === 'daze');
-    fall += ((beaten ? 1 : 0) - fall) * (1 - Math.exp(-5 * dt));
-    boars.forEach((boar, index) => animateBoar(dt, t, boar, index, view, { beaten, dazed }));
+    const stunned = round?.stage === 'stun' && round.outcome === 'daze';
+    const dizzy = [];
+    boars.forEach((boar, index) => {
+      const down = beaten || isFallen(view.herd[index]);
+      const dazed = down || stunned;
+      animateBoar(dt, t, boar, index, view, { down, dazed });
+      const { group, health } = beasts[index];
+      if (group.visible && view.phase !== 'open') health.show(dt, boar, healthOf(view.herd[index]));
+      else health.hide();
+      if (dazed && group.visible) dizzy.push(boar);
+    });
     label.visible = !!round;
     label.position.y = WORD.y + Math.sin(t * 2.2) * 0.05;
-    fx.stars(t, dazed, boars);
+    fx.stars(t, dizzy);
   }
 
   label.visible = false;
@@ -450,7 +561,7 @@ export function createBoarField(scene, { dust }) {
   return {
     root,
     get clickables() {
-      return nearby ? targets.filter((target) => target.visible) : [];
+      return nearby ? targets.filter((target) => target.visible && !boards.some(({ group, faded }) => faded && group === target)) : [];
     },
     owns(object) {
       for (let node = object; node; node = node.parent) if (targets.includes(node)) return true;
@@ -469,37 +580,46 @@ export function createBoarField(scene, { dust }) {
     hurl(event) {
       if (nearby) fx.hurl(event);
     },
+    wound(boar, amount, mine) {
+      if (nearby) damage.pop(boar, amount, mine);
+    },
     aimedAt: (raycaster) => beasts.some(({ group, aimBox }) => group.visible && raycaster.intersectObject(aimBox, false).length > 0),
     boardAt(raycaster) {
-      const hit = raycaster.intersectObjects(boards.map((board) => board.group), true)[0];
+      const hit = raycaster.intersectObjects(boards.filter((board) => !board.faded).map((board) => board.group), true)[0];
       const at = hit ? boards.findIndex(({ group }) => isWithin(hit.object, group)) : -1;
       return at < 0 ? null : at;
     },
-    update(dt, t, camera, hunt, { shown, beaten, now, night }) {
+    isFaded: (index) => !!boards[index]?.faded,
+    update(dt, t, camera, hunt, { shown, beaten, now, night, watcher }) {
       nearby = Math.hypot(camera.position.x - BOAR_FIELD.x, camera.position.z - BOAR_FIELD.z) < VIEW_DISTANCE;
       root.visible = nearby;
-      if (!nearby) return;
+      if (!nearby) {
+        present = false;
+        damage.clear();
+        return;
+      }
       light(t, night);
       animateBoards(dt);
+      clearSight(dt, camera.position, watcher);
       fx.update(dt, hunt.boars);
-      if (present && !shown) for (const boar of hunt.boars) dust.burst(boar.x, 0.3, boar.z, 14, { power: 1, size: 2.2 });
+      damage.update(dt, camera);
+      const arriving = shown && !present;
+      const leaving = present && !shown;
       present = shown;
-      for (const beast of beasts) {
-        beast.group.visible = shown;
-        beast.shadow.setVisible(shown);
-      }
       if (!shown) {
+        hideHerd(hunt.boars, leaving);
+        damage.clear();
         label.visible = false;
         paintLane(null, t);
         paintRing(null, t);
-        fx.stars(t, false);
-        fall = 0;
+        fx.stars(t, []);
         clear();
         return;
       }
       const view = hunt.view(now);
       if (view.round) write(view.round);
       else if (!beaten) clear();
+      layDown(dt, hunt.boars, view.herd, { beaten, arriving });
       animateHerd(dt, t, hunt.boars, view, beaten);
       paintLane(view.round, t);
       paintRing(view.round, t);

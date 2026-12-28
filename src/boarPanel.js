@@ -11,7 +11,7 @@ const readyToThrow = ({ stage, mine }) => canHitBoar({ stage }) && !!mine && min
 function statusOf(round, threatened) {
   if (canHitBoar(round)) {
     if (!round.mine || round.mine.board === null) return 'Chưa chọn bia!';
-    return round.mine.count ? '🪨'.repeat(round.mine.count) : 'Bấm đáp án!';
+    return round.mine.count ? `🪨 x${round.mine.count}` : 'Bấm đáp án!';
   }
   if (DANGER.has(round.stage)) return round.struck ? 'Bị húc!' : threatened ? 'Né!' : '';
   if (round.stage !== 'stun') return '';
@@ -24,7 +24,6 @@ export function createBoarPanel({ onPick }) {
   const word = document.getElementById('boarWord');
   const reading = document.getElementById('boarReading');
   const status = document.getElementById('boarStatus');
-  const health = document.getElementById('boarHealth');
   const timer = document.getElementById('boarTimer');
   const ring = document.getElementById('boarRing');
   const choices = document.getElementById('boarChoices');
@@ -55,9 +54,7 @@ export function createBoarPanel({ onPick }) {
       panel.hidden = !on;
       if (!on) shown = null;
     },
-    render({ round, hp, maxHp }, standing, threatened) {
-      health.style.transform = `scaleX(${maxHp > 0 ? Math.max(0, hp / maxHp) : 1})`;
-      panel.classList.toggle('angry', maxHp > 0 && hp / maxHp < 0.5);
+    render({ round }, standing, threatened) {
       choices.hidden = !round;
       if (!round) {
         word.textContent = '🐗';
