@@ -473,24 +473,16 @@ dialog.paper.theme-sage,
   display: none !important;
 }
 
-#app,
-#hud,
-#toolbar,
-#bagPanel,
-#mailPanel,
-#questPanel,
-#eventPanel,
-#phasePill,
-#studyOpen,
-#trainingOpen,
-#picker,
-#lanternBoard,
-#fireworksBoard,
-#fireworksPanel,
-#boarPanel {
+body {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 html,
@@ -1867,6 +1859,25 @@ body.dex-open #toolbar {
   font: 700 15px/1.35 var(--font-ui);
 }
 
+.example-line {
+  display: grid;
+  gap: 4px 8px;
+}
+
+.example-line.spoken {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.example-line.spoken p {
+  grid-column: 2;
+}
+
+.example-speaker {
+  color: var(--tone-cbbf9f);
+  font: 700 13px/1 var(--font-ui);
+}
+
 .dex-detail-ja {
   margin: 4px 0 0;
   color: var(--cream);
@@ -3204,6 +3215,22 @@ dialog.paper.phrase-quiz:not(.lantern-quiz) .phrase-options {
 .cert-view-card .cert-view-example {
   margin-top: 14px;
   font: 16px/1.9 "BIZ UDPGothic", system-ui, sans-serif;
+}
+
+.cert-view-card .example-line {
+  row-gap: 0;
+}
+
+.cert-view-card .example-line.spoken {
+  text-align: left;
+}
+
+.cert-view-card .example-line.spoken .cert-view-example {
+  margin: 4px 0 0;
+}
+
+.cert-view-card .example-speaker {
+  color: var(--tan);
 }
 
 .cert-view-example mark {
@@ -7353,6 +7380,10 @@ dialog.profile::backdrop {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+}
+
+body:has(.bag-panel:not([hidden]), dialog[open]) :is(.battle-hud, .arena-cast, .arena-count) {
+  visibility: hidden;
 }
 
 .battle-row {

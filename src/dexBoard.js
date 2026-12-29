@@ -1,5 +1,5 @@
 import { el } from './dialog.js';
-import { japanese } from './ruby.js';
+import { exampleLine } from './exampleLine.js';
 import { amount } from './format.js';
 import { certify } from './certify.js';
 import { PLAYER } from './inventory.js';
@@ -12,6 +12,7 @@ const OTHER_PANELS = [
   ['eventPanel', 'eventClose'],
 ];
 const OTHER_BUTTONS = ['bagBtn', 'mailBtn', 'questBtn', 'eventBtn'];
+const EXAMPLE_CLASSES = { jaClass: 'dex-detail-ja', viClass: 'dex-detail-vi' };
 const STATE_TEXT = { owned: '🎓 Đã có chứng chỉ', lost: '🍂 Đã quên', learning: '📖 Đang học' };
 
 const byId = (id) => document.getElementById(id);
@@ -92,6 +93,7 @@ export function createDex() {
     node.addEventListener('click', () => {
       picked = picked === index ? null : index;
       render();
+      detail.scrollTop = 0;
     });
     return node;
   }
@@ -147,13 +149,7 @@ export function createDex() {
     const nodes = [head, title];
     if (entry.hanViet) nodes.push(el('p', 'dex-detail-han', entry.hanViet));
     if (entry.meaning) nodes.push(el('p', 'dex-detail-meaning', entry.meaning));
-    if (entry.example) {
-      const ja = el('p', 'dex-detail-ja');
-      ja.lang = 'ja';
-      ja.append(japanese(entry.example));
-      nodes.push(ja);
-      if (entry.vi) nodes.push(el('p', 'dex-detail-vi', entry.vi));
-    }
+    nodes.push(...entry.lines.map((line) => exampleLine(line, EXAMPLE_CLASSES)));
     detail.replaceChildren(...nodes);
     detail.hidden = false;
   }

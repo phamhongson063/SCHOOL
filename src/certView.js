@@ -1,6 +1,7 @@
 import { CERT_VIEW } from './config.js';
 import { el } from './dialog.js';
 import { japanese } from './ruby.js';
+import { exampleLine } from './exampleLine.js';
 import { createStore, readSaved } from './persist.js';
 import { selfKey } from './saveKeys.js';
 import { viewEntry, viewPick } from './certViewRules.js';
@@ -8,6 +9,7 @@ import { viewEntry, viewPick } from './certViewRules.js';
 const KEY = selfKey('certView');
 const SAVE_SECONDS = 30;
 const LONG_WORD = 6;
+const EXAMPLE_CLASSES = { jaClass: 'cert-view-example', viClass: 'cert-view-vi' };
 
 function savedLeft() {
   const left = readSaved(KEY)?.left;
@@ -59,8 +61,7 @@ export function createCertView({ actor, viewsLeft, onViewed }) {
     if (entry.reading && entry.reading !== entry.word) nodes.push(japaneseLine('cert-view-reading', entry.reading));
     if (entry.hanViet) nodes.push(el('p', 'cert-view-han', entry.hanViet));
     if (entry.meaning) nodes.push(el('p', 'cert-view-meaning', entry.meaning));
-    if (entry.example) nodes.push(japaneseLine('cert-view-example', entry.example));
-    if (entry.example && entry.vi) nodes.push(el('p', 'cert-view-vi', entry.vi));
+    nodes.push(...entry.lines.map((line) => exampleLine(line, EXAMPLE_CLASSES)));
     title.textContent = `🎓 ${entry.title}`;
     card.replaceChildren(...nodes);
     last = key;

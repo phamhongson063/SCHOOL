@@ -76,14 +76,13 @@ export function dexWord(deck, index) {
 
 export function dexEntry(deck, index) {
   const card = DECKS[deck].cards[index];
-  const line = card.examples?.[0]?.lines?.[0] ?? null;
+  const lines = (card.examples?.[0]?.lines ?? []).map(([speaker, ja, vi]) => ({ speaker, ja, vi: vi ?? '' }));
   return {
     number: dexNumber(deck, index),
     word: unmark(card.word),
     reading: card.reading ?? '',
     hanViet: card.hanViet ?? card.kanji?.hanViet ?? '',
     meaning: card.meaning ?? '',
-    example: line ? line[1] : '',
-    vi: line ? line[2] : '',
+    lines,
   };
 }
