@@ -207,6 +207,10 @@ function grammarQuestion(entry, kind, choices, { listen = false, practice = [] }
   return sentenceQuestion('cloze', { lines, cloze: entry.cloze, wrong: entry.wrong }, count);
 }
 
+function wordResult({ word, reading, meaning }) {
+  return reading ? `${plain(word)}（${reading}）: ${meaning}` : `${plain(word)}: ${meaning}`;
+}
+
 const inVietnamese = (kind) => kind === 'meaning' || kind === 'sense';
 const inSentence = (kind) => kind === 'cloze' || kind === 'listen' || kind === 'order';
 
@@ -216,7 +220,10 @@ function question(entry, kind, choices, extra) {
   if (style === 'grammar') return grammarQuestion(entry, kind, choices, extra);
   if (style === 'vocab') {
     const practice = extra?.practice ?? [];
-    if (kind !== 'meaning' && practice.length && Math.random() < 0.5) return practiceQuestion(practice[Math.floor(Math.random() * practice.length)], (choices || PHRASE_QUIZ.choices) - 1);
+    if (kind !== 'meaning' && practice.length && Math.random() < 0.5) {
+      const item = practice[Math.floor(Math.random() * practice.length)];
+      return { ...practiceQuestion(item, (choices || PHRASE_QUIZ.choices) - 1), translation: item.vi ?? item.lines[0][2], subject: unitOf(item.testedKey) };
+    }
     if (kind !== 'meaning' && entry.kanjiChoices.length && entry.examples.length) return kanjiPick(entry);
     if (kind === 'meaning' || !entry.distractors.length) return meaningQuestion(entry, entry.siblingMeanings, choices ? choices - 1 : 3);
     const others = shuffle([...entry.distractors]);
@@ -279,8 +286,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
       else if (button.dataset.value === chosen) button.classList.add('wrong');
     }
     ui.result.className = `${ui.prefix}-result ${correct ? 'right' : 'wrong'}`;
-    const shown = plain(current.entry.word);
-    ui.result.textContent = current.entry.reading ? `${shown}（${current.entry.reading}）: ${current.entry.meaning}` : `${shown}: ${current.entry.meaning}`;
+    ui.result.textContent = current.translation ?? wordResult(current.entry);
     for (const blank of current.blanks) {
       const mark = document.createElement('mark');
       mark.append(japanese(blank.dataset.fill ?? current.answer));
@@ -462,7 +468,7 @@ export function createKanjiQuiz({ practiceOpen = () => false } = {}) {
       const ui = phrase ? views.phrase : views.kanji;
       const lettered = phrase || choices > 0;
       return new Promise((resolve) => {
-        pending = { view: ui, entry, answer: asked.answer, audio: asked.audio ?? null, resolve, quick: quick || !!fish, closeAfter, holdFor, onFold, folded: false, held: false, expired: false, onAnswer, brief, answered: false, correct: false, tick: null, closeAt: null, blanks: [] };
+        pending = { view: ui, entry: asked.subject === undefined ? entry : asked.subject, answer: asked.answer, translation: asked.translation ?? null, audio: asked.audio ?? null, resolve, quick: quick || !!fish, closeAfter, holdFor, onFold, folded: false, held: false, expired: false, onAnswer, brief, answered: false, correct: false, tick: null, closeAt: null, blanks: [] };
         ui.close.hidden = true;
         ui.ok.hidden = true;
         if (ui.min) {

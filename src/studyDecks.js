@@ -105,6 +105,8 @@ function orderOf(order, vi) {
   return { order: { head: order.head, parts, tail: order.tail, star }, vi: vi ?? '' };
 }
 
+const placeOf = (place, no) => (typeof place === 'number' ? `${no}/${place}` : place);
+
 function practiceByGroup(units, deck) {
   const byGroup = new Map();
   if (!Array.isArray(units)) return byGroup;
@@ -115,7 +117,7 @@ function practiceByGroup(units, deck) {
       if (longText(item?.ja)) continue;
       const question = item?.order ? orderOf(item.order, item.vi) : sentenceOf(item?.ja, item?.vi, item?.wrong);
       if (!question || !(each || groups.includes(item.group))) continue;
-      byGroup.set(item.group, [...(byGroup.get(item.group) ?? []), { ...question, deck, groups: each ? [item.group] : groups }]);
+      byGroup.set(item.group, [...(byGroup.get(item.group) ?? []), { ...question, deck, groups: each ? [item.group] : groups, tests: placeOf(item.tests, item.group) }]);
     }
   }
   return byGroup;
@@ -229,8 +231,9 @@ function vocabCards(groups, units, prefix, deck) {
     });
   });
   for (const [card, no, near] of links) {
-    card.siblingMeanings = near.map((place) => byPlace.get(typeof place === 'number' ? `${no}/${place}` : place)?.meaning).filter(Boolean);
+    card.siblingMeanings = near.map((place) => byPlace.get(placeOf(place, no))?.meaning).filter(Boolean);
   }
+  for (const item of [...practice.values()].flat()) item.testedKey = byPlace.get(item.tests)?.key ?? null;
   return cards;
 }
 
