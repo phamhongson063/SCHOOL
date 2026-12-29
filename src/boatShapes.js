@@ -10,44 +10,49 @@ const ROPE = 0xc9b283;
 const LID = 0xc23a24;
 const LANTERN = 0xe0341e;
 const TRADE_MARK = '商';
-const EMBLEM_SIZE = 128;
+const SEALS = {
+  cream: { size: 128, disc: '#f5e8c6', ring: '#7a1c12', text: '#5a140c' },
+  red: { size: 256, disc: '#a32718', ring: '#f1d9a0', text: '#fbeecb' },
+};
 
 let vivid = null;
-let emblem = null;
+const emblems = {};
 
 function vividMaterial() {
   vivid ??= toonMaterial({ vertexColors: true });
   return vivid;
 }
 
-function paintEmblem(ctx, size) {
+function paintEmblem(ctx, size, { disc, ring, text }) {
   const c = size / 2;
-  ctx.fillStyle = '#f5e8c6';
+  const unit = size / 128;
+  ctx.fillStyle = disc;
   ctx.beginPath();
-  ctx.arc(c, c, c - 3, 0, Math.PI * 2);
+  ctx.arc(c, c, c - 3 * unit, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#7a1c12';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = ring;
+  ctx.lineWidth = 5 * unit;
   ctx.beginPath();
-  ctx.arc(c, c, c - 9, 0, Math.PI * 2);
+  ctx.arc(c, c, c - 9 * unit, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = '#5a140c';
+  ctx.fillStyle = text;
   ctx.font = `700 ${Math.round(size * 0.6)}px ${SERIF}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(TRADE_MARK, c, c + 2);
+  ctx.fillText(TRADE_MARK, c, c + 2 * unit);
 }
 
-function emblemMaterial() {
-  emblem ??= toonMaterial({ map: paintedTexture(EMBLEM_SIZE, EMBLEM_SIZE, paintEmblem), alphaTest: 0.5 });
-  return emblem;
+function emblemMaterial(seal) {
+  const { size, ...tones } = SEALS[seal];
+  emblems[seal] ??= toonMaterial({ map: paintedTexture(size, size, (ctx) => paintEmblem(ctx, size, tones)), alphaTest: 0.5 });
+  return emblems[seal];
 }
 
 export const createKit = () => ({ wood: new Batch(), vivid: new Batch(), emblem: new Batch() });
 
-export function assembleKit(kit) {
+export function assembleKit(kit, seal = 'cream') {
   const group = new THREE.Group();
-  group.add(kit.wood.mesh(), kit.vivid.mesh(vividMaterial()), kit.emblem.mesh(emblemMaterial(), { shadow: false }));
+  group.add(kit.wood.mesh(), kit.vivid.mesh(vividMaterial()), kit.emblem.mesh(emblemMaterial(seal), { shadow: false }));
   return group;
 }
 
@@ -145,6 +150,14 @@ export function crate({ wood }, x, y, z, [w, h, d], turn = 0) {
     wood.add(shapes.box(w, h, d), CRATE, { p: [0, h / 2, 0] });
     for (const high of [0.1, 0.9]) wood.add(shapes.box(w + 0.03, h * 0.16, d + 0.03), shade(CRATE, 0.74), { p: [0, h * high, 0] });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) wood.add(shapes.box(0.07, h * 0.98, 0.07), shade(CRATE, 0.66), { p: [sx * (w / 2 - 0.015), h / 2, sz * (d / 2 - 0.015)] });
+  });
+}
+
+export function bale({ wood }, x, y, z, [w, h, d], turn = 0, color = BURLAP) {
+  wood.group([x, y, z], [0, turn, 0], () => {
+    wood.add(shapes.rounded(w, h, d, 0.09), color, { p: [0, h / 2, 0] });
+    for (const dx of [-0.27, 0.27]) wood.add(shapes.box(0.05, h + 0.03, d + 0.03), shade(ROPE, 0.62), { p: [dx * w, h / 2, 0] });
+    wood.add(shapes.box(w + 0.03, h + 0.03, 0.05), shade(ROPE, 0.62), { p: [0, h / 2, 0] });
   });
 }
 

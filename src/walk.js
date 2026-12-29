@@ -73,6 +73,7 @@ export class PlayerController {
     this.surfaceAt = null;
     this.terrainAt = null;
     this.viewBlocked = null;
+    this.overWater = null;
     this.posture = 'free';
     this.held = false;
     this.seat = null;
@@ -208,6 +209,13 @@ export class PlayerController {
   cloak(on) {
     this.cloaked = on;
     this.shadow?.setVisible(!on);
+  }
+
+  relocate(x, y, z) {
+    this.clearPath();
+    this.position.set(x, y, z);
+    this.velocity.set(0, 0, 0);
+    this.stepOffset = 0;
   }
 
   setEnabled(on) {
@@ -760,12 +768,13 @@ export class PlayerController {
   }
 
   blocks(p) {
+    const bridged = this.overWater?.(p.x, p.z) ?? false;
     return this.obstacleGrid.some(
       p.x - RADIUS,
       p.z - RADIUS,
       p.x + RADIUS,
       p.z + RADIUS,
-      (b) => p.x + RADIUS > b.minX && p.x - RADIUS < b.maxX && p.z + RADIUS > b.minZ && p.z - RADIUS < b.maxZ && p.y + HEIGHT > b.minY && p.y < b.maxY,
+      (b) => !(bridged && b.water) && p.x + RADIUS > b.minX && p.x - RADIUS < b.maxX && p.z + RADIUS > b.minZ && p.z - RADIUS < b.maxZ && p.y + HEIGHT > b.minY && p.y < b.maxY,
     );
   }
 }

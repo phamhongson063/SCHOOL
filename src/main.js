@@ -60,6 +60,7 @@ import { createBoarHunt } from './boarHunt.js';
 import { boarFieldObstacles, createBoarField } from './boarField.js';
 import { boarDeskObstacles, createBoarDesk } from './boarDesk.js';
 import { createBoatPier } from './boatPier.js';
+import { BERTH_BOUNDS, ashoreSpot, inBerth } from './boatDeck.js';
 import { boatHours, boatOpen, boatTrade } from './boatTrade.js';
 import { boarClosedMenu, boarSellerLine, boarTicketMenu, boarTicketReply } from './boarTicket.js';
 import { createBoarPanel } from './boarPanel.js';
@@ -304,7 +305,7 @@ scene.add(village.lights);
 const streetLamps = createStreetLamps();
 scene.add(streetLamps.group);
 const river = createRiver();
-const boatPier = createBoatPier(scene);
+const boatPier = createBoatPier(scene, gameNow());
 const riverIsle = createRiverIsle({ visitHost: (host) => goDo(sandHostDesk, { stand: host.stand, x: host.at.x, z: host.at.z }, 'sandFest'), now: () => context.minutes });
 scene.add(riverIsle.lamps);
 const studyHalls = STUDY_HALLS.map((hall) => createStudyHall(scene, hall));
@@ -381,8 +382,9 @@ const player = new PlayerController({
   stepSound,
   shadow: createBlobShadow(scene, 0.34),
 });
-player.surfaceAt = (x, z) => islandFloor(x, z) ?? crossingDeck(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? terrainFloor(x, z);
+player.surfaceAt = (x, z) => islandFloor(x, z) ?? crossingDeck(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? terrainFloor(x, z);
 player.terrainAt = terrainHeight;
+player.overWater = (x, z) => boatPier.floorAt(x, z) !== null;
 player.viewBlocked = (x, y, z) => islandBlocksView(x, y, z) || boatPier.blocksView(x, y, z);
 
 const ledger = new Ledger();
@@ -601,7 +603,7 @@ regions.stream(savedPlace?.x ?? SPAWN.x, savedPlace?.z ?? SPAWN.z);
 
 await loadingStep(0.72, 'Mở lối đi');
 player.nav = new NavGrid(world, (p) => player.collides(p), NAV_BOUNDS, {
-  surfaceAt: (x, z) => (x > WORLD.x1 ? islandNavFloor(x, z) : crossingFloor(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? navSurface(x, z)),
+  surfaceAt: (x, z) => (x > WORLD.x1 ? islandNavFloor(x, z) : crossingFloor(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? navSurface(x, z)),
   blocked: (p) => player.blocks(p),
 });
 regions.onLoad = (region) => {
@@ -865,7 +867,8 @@ function clearSpotNear(x, z) {
   }
   return best;
 }
-const savedSpot = savedPlace ? clearSpotNear(savedPlace.x, savedPlace.z) : null;
+const resumeAt = savedPlace && !boatPier.open && inBerth(savedPlace.x, savedPlace.z) ? ashoreSpot(0) : savedPlace;
+const savedSpot = resumeAt ? clearSpotNear(resumeAt.x, resumeAt.z) : null;
 if (savedSpot) {
   player.place(new THREE.Vector3(savedSpot.x, savedSpot.y, savedSpot.z), savedPlace.yaw);
   if (Number.isFinite(savedPlace.facing)) player.facing = savedPlace.facing;
@@ -985,6 +988,7 @@ town = new Town({
 });
 
 town.saved = readSaved(VILLAGERS_KEY);
+town.floorAt = boatPier.floorAt;
 player.avoid = (position, dirX, dirZ, remaining) => town.playerAvoidance(position, dirX, dirZ, remaining);
 player.blockers = () => town.restingBlockers();
 town.martStands = [quarter.martStand, fieldMart.stand];
@@ -1839,6 +1843,19 @@ function retryLine(line, move) {
   move();
 }
 
+boatPier.onBerth = (open) => {
+  player.nav.bake(BERTH_BOUNDS);
+  town.clearBerth(inBerth, ashoreSpot, open);
+  if (!open && playerLine?.queue === town.queues.boat) {
+    leaveLine();
+    player.clearPath();
+    sayPlayer('Thuyền buôn rời bến rồi!', 2.4);
+  }
+  if (!inBerth(player.position.x, player.position.z)) return;
+  const { x, z } = ashoreSpot(0);
+  player.relocate(x, player.nav.heightAt(x, z) ?? 0, z);
+};
+
 function updateLine() {
   const line = playerLine;
   if (!line) return;
@@ -1995,12 +2012,18 @@ function sceneClick(clientX, clientY, run) {
     return true;
   }
   if (boatPier.owns(hit.object)) {
-    if (context.boatOpen) joinLine('boat', () => boatUI.open(), boatUI);
-    else {
+    if (!boatPier.open) {
       leaveLine();
       sayPlayer(`Thuyền buôn ghé bến ${boatHours()} nhé!`, 2.4);
+      return true;
     }
-    return true;
+    if (boatPier.sells(hit.object, player.position)) {
+      joinLine('boat', () => boatUI.open(), boatUI);
+      return true;
+    }
+    leaveLine();
+    player.requestMove(new THREE.Vector3(hit.point.x, 0, hit.point.z), run);
+    return false;
   }
   if (inn.owns(hit.object)) {
     leaveLine();
@@ -3277,7 +3300,7 @@ if (!mapRestored) {
     scene,
     bounds: MAP_BOUNDS,
     hide: [villagerRoot, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, boatPier.boat, arenaIsland.region.handle?.group].filter(Boolean),
-    reveal: () => [boarField.root, boarDesk.root, boatPier.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
+    reveal: () => [boarField.root, boarDesk.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
     light: (view, at) => sky.update(minutes, view, at, SHADOW_SPAN),
     look: (day) => applyNight(day ? 0 : Math.max(0, shownNight)),
   });

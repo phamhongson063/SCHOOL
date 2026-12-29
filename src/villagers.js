@@ -74,6 +74,7 @@ export class Town {
     this.dust = dust;
     this.stepSound = stepSound;
     this.context = null;
+    this.floorAt = null;
     this.restGlow = createRestGlow();
     this.view = null;
     this.posing = true;
@@ -117,6 +118,17 @@ export class Town {
     if (cell < 0) return point;
     const center = this.nav.center(cell);
     return { x: center.x, z: center.z };
+  }
+
+  clearBerth(inside, ashore, open) {
+    if (!open) for (const member of this.members) if (member.task === 'boat') member.missBoat();
+    let index = 1;
+    for (const member of this.all) {
+      if (!inside(member.position.x, member.position.z)) continue;
+      const spot = this.walkable(ashore(index++));
+      member.position.set(spot.x, this.nav.heightAt(spot.x, spot.z) ?? 0, spot.z);
+      if (member.state === 'walking') member.unstick();
+    }
   }
 
   veil(keep) {

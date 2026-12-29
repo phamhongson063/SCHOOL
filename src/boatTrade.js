@@ -1,4 +1,4 @@
-import { BOAT, FISH } from './config.js';
+import { BOAT, ECONOMY, FISH } from './config.js';
 import { CROPS } from './cropData.js';
 import { dayOf, gameNow, hoursText, isOpenAt, minuteOfDay } from './clock.js';
 import { economy } from './economy.js';
@@ -67,6 +67,8 @@ function note(item, units) {
   store.save();
 }
 
+const payDuty = (bought) => economy.collect(bought * ECONOMY.vat, null, 'boat');
+
 export const boatTrade = {
   priceOf: boatPrice,
   leftOf,
@@ -76,12 +78,14 @@ export const boatTrade = {
     const units = Math.min(count, purse.count(item), leftOf(item));
     if (!(units > 0) || !purse.take(item, units)) return { sold: 0, earned: 0 };
     note(item, units);
-    return { sold: units, earned: economy.trade(purse, units * boatPrice(item), 0) };
+    const bought = units * boatPrice(item);
+    payDuty(bought);
+    return { sold: units, earned: economy.trade(purse, bought, 0) };
   },
   depart(now) {
     const last = dayOf(now) - (minuteOfDay(now) < BOAT.close ? 1 : 0);
     if (state.departed !== null && state.departed >= last) return;
-    if (state.departed !== null) trade.haul(BOAT.haul);
+    if (state.departed !== null) payDuty(trade.haul(BOAT.haul));
     state.departed = last;
     store.save();
   },

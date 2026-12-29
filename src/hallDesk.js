@@ -22,6 +22,7 @@ const INCOME_NAMES = {
   fireworks: ['🎆', 'Phí hội pháo hoa'],
   boar: ['🐗', 'Phí Vua Heo Rừng'],
   market: ['🧺', 'Phí chợ'],
+  boat: ['⛵', 'Thuế thuyền buôn'],
   tuition: ['📚', 'Học phí'],
   capital: ['🏪', 'Thu hồi vốn tiệm'],
 };

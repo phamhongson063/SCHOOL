@@ -174,13 +174,14 @@ function fishRate(purse) {
 }
 
 function exportStock(holder, item, units, unitPrice = priceOf(item) * TRADE.exportRate) {
-  if (!(units > 0)) return;
+  if (!(units > 0)) return 0;
   const purse = purseOf(holder);
   const gross = units * unitPrice;
   const cost = costOf(holder, item, units);
   purse.take(item, units);
   economy.trade(purse, gross, cost);
   earned(holder, gross);
+  return gross;
 }
 
 const haulPrice = (holder, item, markup) => Math.max(priceOf(item) * TRADE.exportRate, Math.min(priceOf(item), costOf(holder, item, 1)) * (1 + markup));
@@ -462,12 +463,14 @@ export const trade = {
     }
   },
   haul({ kinds, leave, markup }) {
-    if (!ledger) return;
+    if (!ledger) return 0;
+    let hauled = 0;
     for (const kind of kinds) {
       const holder = WHOLESALE[kind];
-      for (const item of RAW[kind]) exportStock(holder, item, Math.floor(purseOf(holder).count(item) - itemCap(item) * leave), haulPrice(holder, item, markup));
+      for (const item of RAW[kind]) hauled += exportStock(holder, item, Math.floor(purseOf(holder).count(item) - itemCap(item) * leave), haulPrice(holder, item, markup));
     }
     store.save();
+    return hauled;
   },
   daily() {
     if (!ledger) return;

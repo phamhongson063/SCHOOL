@@ -241,7 +241,7 @@ function edgeReach(x0, x1, edge, pick) {
 
 function waterObstacles() {
   const boxes = [];
-  const box = (x0, x1, minZ, maxZ) => boxes.push({ minX: x0, maxX: x1, minZ, maxZ, minY: -1, maxY: 2 });
+  const box = (x0, x1, minZ, maxZ) => boxes.push({ minX: x0, maxX: x1, minZ, maxZ, minY: -1, maxY: 2, water: true });
   const southChannel = (x0, x1) => box(x0, x1, edgeReach(x0, x1, isleSouth, Math.min), edgeReach(x0, x1, southBank, Math.max));
   const segment = (x0, x1) => {
     const north = edgeReach(x0, x1, northBank, Math.min);

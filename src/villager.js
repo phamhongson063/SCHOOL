@@ -821,7 +821,7 @@ export class Villager {
 
   animate(t, dt) {
     const pos = this.position;
-    const ground = this.town.nav.heightAt(pos.x, pos.z);
+    const ground = this.town.floorAt?.(pos.x, pos.z) ?? this.town.nav.heightAt(pos.x, pos.z);
     if (ground !== null && this.roaming) pos.y += (ground - pos.y) * (1 - Math.exp(-14 * dt));
     if (this.state !== 'resting') this.restBlend = 0;
     this.glow.visible = this.near && this.present && this.restBlend > 0;

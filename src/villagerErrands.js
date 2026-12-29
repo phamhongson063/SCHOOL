@@ -221,6 +221,14 @@ export class ErrandBehavior {
     this.wait(between(1.5, 3), () => this.finishService());
   }
 
+  missBoat() {
+    const waiting = !!this.serve;
+    this.cancel();
+    this.task = null;
+    if (waiting) this.say('Thuyền rời bến mất rồi!');
+    this.wait(1.5);
+  }
+
   goFishShop() {
     this.cancel();
     this.task = 'fishshop';
