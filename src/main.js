@@ -676,7 +676,10 @@ setBubbleOcclusion((from, to) => {
   const steps = Math.ceil(Math.hypot(dx, dy, dz) / VIEW_STEP);
   for (let i = 1; i < steps; i++) {
     const k = i / steps;
-    if (world.blocksView(Math.floor(from.x + dx * k), Math.floor(from.y + dy * k), Math.floor(from.z + dz * k), player.hiddenLayers)) return true;
+    const x = from.x + dx * k;
+    const y = from.y + dy * k;
+    const z = from.z + dz * k;
+    if (world.blocksView(Math.floor(x), Math.floor(y), Math.floor(z), player.hiddenLayers) || boatPier.blocksView(x, y, z)) return true;
   }
   for (const box of school.obstacles) {
     if (box.seeThrough || boarField.isFaded(box.board)) continue;
@@ -2318,7 +2321,6 @@ const hudMotion = createHudMotion([
 ]);
 
 const scheduleBoard = createScheduleBoard({
-  sky,
   context: () => context,
   placeOf: (deck) => (deck ? HALL_PLACES.get(deck) : EXAM_PLACE)?.point ?? null,
   onTravel: (point) => travelTo(point),

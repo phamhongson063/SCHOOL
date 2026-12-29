@@ -16,7 +16,7 @@ const CREW = [
 ];
 const FACING = Math.PI;
 const CREW_DISTANCE = 60;
-const VOYAGE = 60;
+const VOYAGE = { arrive: 150, depart: 100 };
 const BOB = { rate: 1.1, lift: 0.04, roll: 0.014, moored: 0.12, wake: 6 };
 
 const signRows = (minutes) => ['THUYỀN BUÔN', boatOpen(minutes) ? boatGoods(dayOf(minutes)).map((item) => ITEMS[item].name).join(' · ') : boatHours()];
@@ -78,7 +78,7 @@ export function createBoatPier(scene, now) {
     if (!boat.visible) return;
     moored.visible = leg === 0;
     const sway = THREE.MathUtils.lerp(BOB.moored, 1, Math.min(1, Math.abs(leg) * BOB.wake));
-    boat.position.x = BERTH.x + VOYAGE * leg * Math.abs(leg);
+    boat.position.x = BERTH.x + (leg < 0 ? VOYAGE.arrive : VOYAGE.depart) * leg * Math.abs(leg);
     boat.position.y = Math.sin(t * BOB.rate) * BOB.lift * sway;
     boat.rotation.x = Math.sin(t * BOB.rate * 0.7) * BOB.roll * sway;
   }

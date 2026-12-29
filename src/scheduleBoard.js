@@ -4,33 +4,47 @@ import { closable } from './dialog.js';
 import { DECKS, DECK_IDS } from './studyDecks.js';
 import { certify } from './certify.js';
 import { PLAYER } from './inventory.js';
-import { EXAM_HOURS } from './examRules.js';
+import { EXAM_HOURS, examOpen } from './examRules.js';
 
-const MOONS = [
-  [0.03, '🌑 Trăng non'],
-  [0.22, '🌒 Trăng lưỡi liềm'],
-  [0.28, '🌓 Trăng thượng huyền'],
-  [0.47, '🌔 Trăng gần rằm'],
-  [0.53, '🌕 Trăng rằm'],
-  [0.72, '🌖 Trăng khuyết dần'],
-  [0.78, '🌗 Trăng hạ huyền'],
-  [0.97, '🌘 Trăng lưỡi liềm cuối'],
-  [1.01, '🌑 Trăng non'],
-];
-const moonName = (phase) => MOONS.find(([max]) => phase <= max)[1];
+const todo = (text) => ({ text, todo: true });
+const rest = (text) => ({ text, todo: false });
 
 function deckStatus(deck) {
-  const batch = certify.batch(PLAYER, deck);
-  if (certify.finished(PLAYER, deck)) return 'Đã học hết';
-  if (certify.examTaken(PLAYER, deck)) return 'Đã khảo thí hôm nay';
-  const learning = batch.filter((item) => !item.ready);
+  if (certify.finished(PLAYER, deck)) return rest('Học hết');
+  if (certify.examTaken(PLAYER, deck)) return rest('✓ Xong');
+  const learning = certify.batch(PLAYER, deck).filter((item) => !item.ready);
   const done = learning.filter((item) => item.count >= CERTIFY.remember).length;
-  if (done < learning.length) return `Đang học ${done}/${learning.length}`;
-  if (certify.needsInternal(PLAYER, deck)) return certify.internalTriesLeft(PLAYER, deck) ? 'Chờ thi nội bộ' : 'Hết lượt thi nội bộ hôm nay';
-  return 'Đủ điều kiện khảo thí';
+  if (done < learning.length) return todo(`Học ${done}/${learning.length}`);
+  if (certify.needsInternal(PLAYER, deck)) return certify.internalTriesLeft(PLAYER, deck) ? todo('Thi nội bộ') : rest('Hết lượt');
+  return todo('Khảo thí');
 }
 
-export function createScheduleBoard({ sky, context, placeOf = () => null, onTravel = () => {} }) {
+function span(className, text = '') {
+  const node = document.createElement('span');
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+function deckCard(deck) {
+  const status = deckStatus(deck);
+  const count = certify.certifiedCount(PLAYER, deck);
+  const size = certify.deckSize(deck);
+  const bar = span('deck-bar');
+  bar.style.setProperty('--share', size ? count / size : 0);
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'sched-go';
+  card.append(
+    span('deck-name', DECKS[deck].label),
+    span(status.todo ? 'deck-state todo' : 'deck-state', status.text),
+    bar,
+    span('deck-count', `${count}/${size}`),
+  );
+  return card;
+}
+
+export function createScheduleBoard({ context, placeOf = () => null, onTravel = () => {} }) {
   const ui = {
     pill: document.getElementById('phasePill'),
     clock: document.getElementById('phaseClock'),
@@ -55,25 +69,19 @@ export function createScheduleBoard({ sky, context, placeOf = () => null, onTrav
 
   function render() {
     const ctx = context();
-    ui.dayClock.textContent = `Ngày ${dateText(ctx.minutes)} · ${clockText(ctx.minutes)} · ${moonName(sky.phase)}`;
+    ui.dayClock.textContent = `Ngày ${dateText(ctx.minutes)}`;
     ui.list.replaceChildren(
       ...DECK_IDS.map((deck) => {
         const li = document.createElement('li');
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = 'sched-go';
-        const label = document.createElement('span');
-        label.textContent = `🎓 ${DECKS[deck].label} · ${certify.certifiedCount(PLAYER, deck)}/${certify.deckSize(deck)}`;
-        const state = document.createElement('span');
-        state.textContent = deckStatus(deck);
-        row.append(label, state);
+        const row = deckCard(deck);
         goesTo(row, placeOf(deck));
         li.append(row);
         return li;
       }),
     );
-    ui.hint.textContent = `Trường khảo thí mở ${hoursText(EXAM_HOURS)}`;
-    goesTo(ui.hint, placeOf(null));
+    const examIsOpen = examOpen(ctx.minutes);
+    ui.hint.textContent = `${examIsOpen ? 'Đến trường khảo thí ·' : 'Trường khảo thí mở'} ${hoursText(EXAM_HOURS)}`;
+    goesTo(ui.hint, examIsOpen ? placeOf(null) : null);
   }
 
   function goesTo(node, point) {
