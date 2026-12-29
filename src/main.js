@@ -383,7 +383,7 @@ const player = new PlayerController({
 });
 player.surfaceAt = (x, z) => islandFloor(x, z) ?? crossingDeck(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? terrainFloor(x, z);
 player.terrainAt = terrainHeight;
-player.viewBlocked = islandBlocksView;
+player.viewBlocked = (x, y, z) => islandBlocksView(x, y, z) || boatPier.blocksView(x, y, z);
 
 const ledger = new Ledger();
 trade.start({ ledger });

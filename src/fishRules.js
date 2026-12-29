@@ -30,10 +30,10 @@ export function rollFish(minutes, luck, rand = Math.random) {
   return Object.keys(FISH)[0];
 }
 
-export function payCast(purse, rand = Math.random) {
+export function payCast(purse) {
   const rod = rodOf(purse);
   if (!rod || purse.count('bait') < 1 || !purse.spendEnergy(ENERGY.costs.fish)) return null;
-  if (rand() >= RODS[rod].keepBait) purse.take('bait', 1);
+  purse.take('bait', 1);
   return { rod, broke: purse.wearRod(rod) };
 }
 
@@ -43,7 +43,7 @@ const catchValue = (luck) => Object.values(FISH).reduce((sum, fish) => sum + fis
 
 export function castGain({ skill, rod, rate }) {
   if (!rod) return 0;
-  return skill * catchValue(fishLuck(skill, rod)) * rate - BAIT_PER_CAST * (1 - RODS[rod].keepBait);
+  return skill * catchValue(fishLuck(skill, rod)) * rate - BAIT_PER_CAST;
 }
 
 const wearCost = (rod) => (RODS[rod]?.casts ? RODS[rod].price / RODS[rod].casts : 0);

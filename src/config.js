@@ -56,9 +56,9 @@ export const FISH = {
 };
 
 export const RODS = {
-  rod: { name: 'Cần câu tre', art: 'rodBamboo', price: 40, casts: null, luck: 1, keepBait: 0 },
-  'rod:reel': { name: 'Cần câu máy', art: 'rodReel', price: 80, casts: 200, luck: 2, keepBait: 0.25 },
-  'rod:carbon': { name: 'Cần câu carbon', art: 'rodCarbon', price: 180, casts: 300, luck: 3, keepBait: 0.5 },
+  rod: { name: 'Cần câu tre', art: 'rodBamboo', price: 40, casts: null, luck: 1 },
+  'rod:reel': { name: 'Cần câu máy', art: 'rodReel', price: 80, casts: 200, luck: 2 },
+  'rod:carbon': { name: 'Cần câu carbon', art: 'rodCarbon', price: 180, casts: 300, luck: 3 },
 };
 
 export const FISHING = {

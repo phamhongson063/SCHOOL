@@ -187,9 +187,9 @@ export function createMartUI({ market, purse }) {
   });
 }
 
-function rodDetail({ casts, luck, keepBait }) {
+function rodDetail({ casts, luck }) {
   if (!casts) return 'không gãy';
-  return `${casts} lần câu · cá quý ×${luck} · đỡ ${Math.round(keepBait * 100)}% mồi`;
+  return `${casts} lần câu · cá quý ×${luck}`;
 }
 
 export function createFishShopUI({ market, purse }) {
