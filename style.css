@@ -1093,6 +1093,26 @@ body.dex-open #toolbar {
   transition: background 0.15s, opacity 0.15s, transform 0.15s;
 }
 
+.bag-tab.named {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  font-size: 18px;
+}
+
+.bag-tab-label {
+  color: var(--tone-cbbf9f);
+  font: 700 13px/1 var(--font-ui);
+  white-space: nowrap;
+}
+
+.bag-tab[aria-selected="true"] .bag-tab-label {
+  color: var(--amber);
+}
+
 @media (hover: hover) {
   .bag-tab:hover {
     background: var(--tone-2e2014);

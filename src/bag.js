@@ -8,23 +8,21 @@ import { GOLD_HTML } from './goldArt.js';
 const TAB_KEY = 'langsch.bagTab';
 const COLUMNS = 5;
 const MIN_SLOTS = 20;
-const TICKET_TAB = 'ticket';
 const TICKET_REFRESH_MS = 3000;
+const KEEPSAKES = ['intellect', 'diamond'];
+const itemsOf = (...kinds) => kinds.flatMap((kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && !KEEPSAKES.includes(id)));
 const TABS = [
-  { key: 'seed', icon: '🌱', label: 'Hạt giống', kinds: ['seed'], empty: 'Chưa có hạt giống. Ra tiệm buôn mua nhé!' },
-  { key: 'produce', icon: '🥬', label: 'Nông sản', kinds: ['produce'], empty: 'Chưa thu hoạch được gì.' },
-  { key: 'fish', icon: '🐟', label: 'Cá & thú rừng', kinds: ['fish', 'game'], empty: 'Chưa câu hay bắt được con nào.' },
-  { key: 'food', icon: '🍱', label: 'Đồ ăn', kinds: ['snack', 'energy'], empty: 'Chưa có đồ ăn mang theo.' },
-  { key: 'tools', icon: '🎣', label: 'Đồ nghề', kinds: ['gear', 'fertilizer'], empty: 'Chưa có đồ nghề.' },
-  { key: TICKET_TAB, icon: '🎫', label: 'Vé', kinds: [], empty: 'Chưa có vé nào.' },
+  { key: 'harvest', icon: '🧺', label: 'Thu hoạch', items: itemsOf('produce', 'fish', 'game'), empty: 'Chưa thu hoạch được gì.' },
+  { key: 'gear', icon: '🎒', label: 'Đồ dùng', items: itemsOf('snack', 'energy', 'seed', 'fertilizer', 'gear'), empty: 'Chưa có đồ dùng.' },
+  { key: 'own', icon: '💎', label: 'Của riêng', items: KEEPSAKES, tickets: true, empty: 'Chưa có gì cất riêng.' },
 ];
 
-function loadTab(tabs) {
+function loadTab() {
   try {
     const saved = localStorage.getItem(TAB_KEY);
-    if (tabs.some((tab) => tab.key === saved)) return saved;
+    if (TABS.some((tab) => tab.key === saved)) return saved;
   } catch {}
-  return tabs[0].key;
+  return TABS[0].key;
 }
 
 function slotNode(id, item, label, selected) {
@@ -66,33 +64,37 @@ export function createBag(purse, { tickets = null } = {}) {
   const close = document.getElementById('bagClose');
   const tabBar = panel.querySelector('.bag-tabs');
   const slots = document.getElementById('bagSlots');
-  const category = document.getElementById('bagCategory');
   const info = document.getElementById('bagInfo');
   const wallet = document.getElementById('walletAmount');
   const walletPill = document.getElementById('wallet');
   document.getElementById('walletGold').innerHTML = GOLD_HTML;
-  const shownTabs = tickets ? TABS : TABS.filter((tab) => tab.key !== TICKET_TAB);
-  let current = loadTab(shownTabs);
+  let current = loadTab();
   let held = [];
   let selected = null;
   let hovered = null;
   let energyQty = 1;
 
-  const entriesOf = (tab) => (tab.key === TICKET_TAB ? held : tab.kinds.flatMap((kind) => purse.entries(kind)));
+  const itemsIn = (tab) => tab.items.filter((id) => purse.count(id) > 0);
+  const ticketsIn = (tab) => (tab.tickets ? held : []);
+  const isEmpty = (tab) => !itemsIn(tab).length && !ticketsIn(tab).length;
   const ticketOf = (id) => held.find((ticket) => ticket.id === id) ?? null;
   const owned = (id) => !!ticketOf(id) || purse.count(id) > 0;
   const currentTab = () => TABS.find((item) => item.key === current);
 
-  const tabs = shownTabs.map((tab) => {
+  const tabs = TABS.map((tab) => {
     const node = document.createElement('button');
     node.type = 'button';
-    node.className = 'bag-tab';
+    node.className = 'bag-tab named';
     node.setAttribute('role', 'tab');
     node.id = `bagTab-${tab.key}`;
     node.setAttribute('aria-controls', 'bagSlots');
-    node.setAttribute('aria-label', tab.label);
-    node.title = tab.label;
-    node.textContent = tab.icon;
+    const icon = document.createElement('span');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = tab.icon;
+    const label = document.createElement('span');
+    label.className = 'bag-tab-label';
+    label.textContent = tab.label;
+    node.append(icon, label);
     node.addEventListener('click', () => {
       if (current === tab.key) return;
       current = tab.key;
@@ -134,7 +136,7 @@ export function createBag(purse, { tickets = null } = {}) {
       if (meal && id === selected) info.append(eatButton(meal));
       return;
     }
-    info.textContent = entriesOf(currentTab()).length ? '' : currentTab().empty;
+    info.textContent = isEmpty(currentTab()) ? currentTab().empty : '';
   }
 
   function ticketLine(text) {
@@ -219,22 +221,20 @@ export function createBag(purse, { tickets = null } = {}) {
   function render() {
     held = tickets?.() ?? [];
     const tab = currentTab();
-    category.textContent = ` · ${tab.label}`;
     for (const { tab: item, node } of tabs) {
       const active = item.key === current;
       node.setAttribute('aria-selected', String(active));
       node.tabIndex = active ? 0 : -1;
-      node.classList.toggle('empty', entriesOf(item).length === 0);
+      node.classList.toggle('empty', isEmpty(item));
       if (active) slots.setAttribute('aria-labelledby', node.id);
     }
-    const entries = entriesOf(tab);
     if (selected && !owned(selected)) selected = null;
     if (hovered && !owned(hovered)) hovered = null;
-    const total = Math.max(MIN_SLOTS, Math.ceil(entries.length / COLUMNS) * COLUMNS);
-    const nodes =
-      tab.key === TICKET_TAB
-        ? entries.map((ticket) => slotNode(ticket.id, ticket, ticket.name, ticket.id === selected))
-        : entries.map(([id, value]) => filledSlot(id, value, id === selected));
+    const nodes = [
+      ...itemsIn(tab).map((id) => filledSlot(id, purse.count(id), id === selected)),
+      ...ticketsIn(tab).map((ticket) => slotNode(ticket.id, ticket, ticket.name, ticket.id === selected)),
+    ];
+    const total = Math.max(MIN_SLOTS, Math.ceil(nodes.length / COLUMNS) * COLUMNS);
     while (nodes.length < total) nodes.push(emptySlot());
     slots.replaceChildren(...nodes);
     renderInfo();
