@@ -143,7 +143,7 @@ export function createMarket() {
       return lines;
     },
     boatGain({ purse, id }) {
-      return boatTrade.wanted().reduce((sum, item) => sum + afterTax(Math.min(purse.count(item), boatTrade.leftOf(item)) * (boatTrade.quoteFor(item) - trade.quoteFor(item, id))), 0);
+      return boatTrade.wanted().reduce((sum, item) => sum + afterTax(Math.min(purse.count(item), boatTrade.leftOf(item)) * (boatTrade.quoteFor(item, id) - trade.quoteFor(item, id))), 0);
     },
     boatTrade({ purse }) {
       const earned = boatTrade.wanted().reduce((sum, item) => sum + boatTrade.sell(purse, item, purse.count(item)).earned, 0);

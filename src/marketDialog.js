@@ -1,7 +1,7 @@
 import { CROPS } from './cropData.js';
 import { ITEMS, seedId, fishId, gameId, snackId } from './inventory.js';
 import { FISH, FISHING, RODS, WILDLIFE, SNACKS, growDays } from './config.js';
-import { dayOf, durationText, gameNow, DAY_MINUTES } from './clock.js';
+import { durationText, DAY_MINUTES } from './clock.js';
 import { amount, coins, notEnough } from './format.js';
 import { closable } from './dialog.js';
 import { stallCard, paintStallArt } from './stallCard.js';
@@ -20,8 +20,8 @@ const shopBuyer = ({ market, purse }) => ({
 });
 
 const boatBuyer = (purse) => ({
-  quoteFor: boatTrade.priceOf,
-  rateFor: () => 1,
+  quoteFor: (item) => boatTrade.priceOf(item, purse.id),
+  rateFor: (item) => trade.sellRate(item, purse.id),
   buying: (item) => boatTrade.leftOf(item) > 0,
   sell: (item, count) => boatTrade.sell(purse, item, count).earned,
   detailOf: (item) => `còn mua ${boatTrade.leftOf(item)} ${ITEMS[item].unit}`,
@@ -171,7 +171,7 @@ export function createBoatUI({ purse }) {
     purse,
     ids: { dialog: 'boatDialog', list: 'boatList', money: 'boatMoney', note: 'boatNote' },
     greeting: 'Hàng ngon thì thuyền trả giá cao!',
-    sellItems: () => boatGoods(dayOf(gameNow())),
+    sellItems: boatGoods,
     buyer: boatBuyer(purse),
   });
 }

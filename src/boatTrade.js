@@ -1,94 +1,79 @@
-import { BOAT, ECONOMY, FISH } from './config.js';
-import { CROPS } from './cropData.js';
-import { dayOf, gameNow, hoursText, isOpenAt, minuteOfDay } from './clock.js';
+import { BOAT, ECONOMY } from './config.js';
+import { gameNow } from './clock.js';
 import { economy } from './economy.js';
-import { fishId } from './inventory.js';
+import { ITEMS } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
-import { hashText, makeRandom, shuffle } from './random.js';
 import { worldKey } from './saveKeys.js';
+import { castOffAt, cleanTrip, docked, firstTrip, nextTrip, returnAt, sailLeg, strayTrip } from './boatTrips.js';
 import { priceOf, trade } from './trade.js';
 
 const KEY = worldKey('boat');
-const CROP_IDS = Object.keys(CROPS);
-const FISH_ITEMS = Object.keys(FISH).map(fishId);
+const state = { trip: cleanTrip(readSaved(KEY)?.trip) };
+const store = createStore(KEY, () => state);
 
-export const boatOpen = (minutes) => isOpenAt(BOAT, minutes);
-export const boatHours = () => hoursText(BOAT);
-
-export function boatSail(minutes) {
-  const at = minuteOfDay(minutes);
-  if (at < BOAT.open - BOAT.sail || at >= BOAT.close + BOAT.sail) return null;
-  if (at < BOAT.open) return (at - BOAT.open) / BOAT.sail;
-  return at < BOAT.close ? 0 : (at - BOAT.close) / BOAT.sail;
-}
+export const boatOpen = (minutes) => docked(state.trip, minutes);
+export const boatSail = (minutes) => sailLeg(state.trip, minutes);
+export const boatWait = (minutes) => (state.trip ? Math.max(0, returnAt(state.trip) - minutes) : 0);
+export const boatGoods = () => state.trip?.goods ?? [];
 
 export const tripHassle = (distance) => BOAT.hassle * (1 + distance / BOAT.reach);
 
-function cropOn(day) {
-  const round = Math.floor(day / CROP_IDS.length);
-  return shuffle([...CROP_IDS], makeRandom(hashText(`boat:crop:${round}`)))[day % CROP_IDS.length];
-}
-
-function fishOn(day) {
-  const rand = makeRandom(hashText(`boat:fish:${day}`));
-  return rand() < BOAT.fishChance ? FISH_ITEMS[Math.floor(rand() * FISH_ITEMS.length)] : null;
-}
-
-let listed = { day: null, goods: [] };
-
-export function boatGoods(day) {
-  if (listed.day !== day) listed = { day, goods: [cropOn(day), fishOn(day)].filter(Boolean) };
-  return listed.goods;
-}
-
-function load() {
-  const saved = readSaved(KEY);
-  const departed = Number.isInteger(saved?.departed) ? saved.departed : null;
-  if (!Number.isInteger(saved?.day) || !saved.sold || typeof saved.sold !== 'object') return { day: null, sold: {}, departed };
-  return { day: saved.day, sold: Object.fromEntries(Object.entries(saved.sold).filter(([, units]) => Number.isInteger(units) && units > 0)), departed };
-}
-
-const state = load();
-const store = createStore(KEY, () => state);
-const boatPrice = (item) => Math.round(priceOf(item) * BOAT.rate * 10) / 10;
-const quotaOf = (item) => Math.max(1, Math.round(BOAT.budget / boatPrice(item)));
+const fine = (value) => Math.round(value * 10) / 10;
+const listPrice = (item) => fine(priceOf(item) * BOAT.rate);
+const boatPrice = (item, id) => fine(listPrice(item) * trade.sellRate(item, id));
+const quotaOf = (item) => Math.max(1, Math.round(BOAT.budget[ITEMS[item].kind] / listPrice(item)));
+const unsold = (item) => Math.max(0, quotaOf(item) - (state.trip.sold[item] ?? 0));
 
 function leftOf(item) {
-  const now = gameNow();
-  const day = dayOf(now);
-  if (!boatOpen(now) || !boatGoods(day).includes(item)) return 0;
-  return Math.max(0, quotaOf(item) - (state.day === day ? state.sold[item] ?? 0 : 0));
+  if (!boatOpen(gameNow()) || !boatGoods().includes(item)) return 0;
+  return unsold(item);
 }
 
 function note(item, units) {
-  const day = dayOf(gameNow());
-  if (state.day !== day) Object.assign(state, { day, sold: {} });
-  state.sold[item] = (state.sold[item] ?? 0) + units;
+  const { trip } = state;
+  trip.sold[item] = (trip.sold[item] ?? 0) + units;
+  if (trip.goods.every((good) => unsold(good) === 0)) trip.full ??= gameNow();
   store.save();
 }
 
 const payDuty = (bought) => economy.collect(bought * ECONOMY.vat, null, 'boat');
 
+function castOff() {
+  state.trip.hauled = true;
+  payDuty(trade.haul(BOAT.haul));
+  store.save();
+}
+
 export const boatTrade = {
   priceOf: boatPrice,
   leftOf,
-  quoteFor: (item) => (leftOf(item) > 0 ? boatPrice(item) : 0),
-  wanted: () => boatGoods(dayOf(gameNow())).filter((item) => leftOf(item) > 0),
+  quoteFor: (item, id) => (leftOf(item) > 0 ? boatPrice(item, id) : 0),
+  wanted: () => boatGoods().filter((item) => leftOf(item) > 0),
   sell(purse, item, count) {
     const units = Math.min(count, purse.count(item), leftOf(item));
     if (!(units > 0) || !purse.take(item, units)) return { sold: 0, earned: 0 };
+    let bought = 0;
+    for (let i = 0; i < units; i++) {
+      const price = boatPrice(item, purse.id);
+      trade.noteSale(item, purse.id, price);
+      bought += price;
+    }
     note(item, units);
-    const bought = units * boatPrice(item);
     payDuty(bought);
     return { sold: units, earned: economy.trade(purse, bought, 0) };
   },
-  depart(now) {
-    const last = dayOf(now) - (minuteOfDay(now) < BOAT.close ? 1 : 0);
-    if (state.departed !== null && state.departed >= last) return;
-    if (state.departed !== null) payDuty(trade.haul(BOAT.haul));
-    state.departed = last;
-    store.save();
+  advance(now) {
+    if (!state.trip || strayTrip(state.trip, now)) {
+      state.trip = firstTrip(now);
+      store.save();
+    }
+    while (now >= castOffAt(state.trip)) {
+      if (!state.trip.hauled) castOff();
+      if (now < returnAt(state.trip)) return;
+      state.trip = nextTrip(state.trip, now);
+      store.save();
+    }
   },
 };
 
-export const bestQuote = (item, id) => Math.max(trade.quoteFor(item, id), boatTrade.quoteFor(item));
+export const bestQuote = (item, id) => Math.max(trade.quoteFor(item, id), boatTrade.quoteFor(item, id));

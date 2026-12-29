@@ -743,6 +743,7 @@ export function createAwaySim({ town, contextAt }) {
         clock = Math.max(clock, memo.busyUntil);
         continue;
       }
+      if (ctx.night && member.wantsBoat(ctx)) market.boatTrade(member);
       const spent = option.run();
       traits.did(member.id, option.kind, ctx.day, spent, clock);
       occupy(memo, clock, clock + spent, option.as);

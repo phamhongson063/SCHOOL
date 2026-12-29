@@ -146,7 +146,8 @@ const isFish = (item) => ITEMS[item]?.kind === 'fish';
 const fishSoldToday = (id) => (state.fishSales.day === dayOf(gameNow()) ? state.fishSales.paid[id] ?? 0 : 0);
 const sellRate = (item, id) => (isFish(item) ? soldRate(fishSoldToday(id)) : 1);
 
-function noteFishSale(id, value) {
+function noteSale(item, id, value) {
+  if (!isFish(item)) return;
   const day = dayOf(gameNow());
   if (state.fishSales.day !== day) state.fishSales = { day, paid: {} };
   state.fishSales.paid[id] = fine((state.fishSales.paid[id] ?? 0) + value);
@@ -225,7 +226,7 @@ function buyRaw(purse, item, count) {
     }
     purse.take(item, 1);
     receive(holder, item, 1, price);
-    if (isFish(item)) noteFishSale(purse.id, price);
+    noteSale(item, purse.id, price);
     sold += 1;
     gross += price;
   }
@@ -404,6 +405,7 @@ export const trade = {
   quoteFor,
   payRate,
   sellRate,
+  noteSale,
   fishRate,
   sell(purse, item, count) {
     return buyRaw(purse, item, count);

@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { idleKeeper, keeperNPC, showKeeper } from './village.js';
-import { boatGoods, boatHours, boatOpen, boatSail } from './boatTrade.js';
+import { boatGoods, boatOpen, boatSail } from './boatTrade.js';
 import { createBoatStall } from './boatStall.js';
 import { CREW_SPOTS, boatBlocksView, createMerchantBoat } from './merchantBoat.js';
 import { BERTH, BOARDING, BOAT_LINE, DECK_Y, LANDING, TRADER, createDeckWalls, deckFloor, toWorld } from './boatDeck.js';
-import { dayOf } from './clock.js';
 import { ITEMS } from './inventory.js';
 
 const TRADER_LOOK = { shirt: 0x2f5a6a, pants: 0x2f2a26, skin: 0xd9a479, style: 'khan', khan: 0x8a3a24, iris: 0x3a2214 };
@@ -19,7 +18,7 @@ const CREW_DISTANCE = 60;
 const VOYAGE = { arrive: 150, depart: 100 };
 const BOB = { rate: 1.1, lift: 0.04, roll: 0.014, moored: 0.12, wake: 6 };
 
-const signRows = (minutes) => ['THUYỀN BUÔN', boatOpen(minutes) ? boatGoods(dayOf(minutes)).map((item) => ITEMS[item].name).join(' · ') : boatHours()];
+const signRows = (minutes) => ['THUYỀN BUÔN', ...(boatOpen(minutes) ? [boatGoods().map((item) => ITEMS[item].name).join(' · ')] : [])];
 
 function under(object, parts) {
   for (let node = object; node; node = node.parent) if (parts.includes(node)) return true;

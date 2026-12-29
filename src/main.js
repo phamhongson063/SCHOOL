@@ -49,7 +49,7 @@ import { createMailbox, RECORD_DAYS } from './mailbox.js';
 import { createAtms, createAtmUI } from './atm.js';
 import { LOW_POWER } from './quality.js';
 import { freeze, settleFrozen, X_AXIS } from './toon.js';
-import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, hoursText, clockText, dateText } from './clock.js';
+import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, hoursText, clockText, dateText, durationText } from './clock.js';
 import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, BLESSING, CERTIFY, TRAITS, LANTERN, LOTO, TRAINING, BOAR } from './config.js';
 import { trainingIntellect } from './training.js';
 import { createFireworks } from './fireworks.js';
@@ -61,7 +61,7 @@ import { boarFieldObstacles, createBoarField } from './boarField.js';
 import { boarDeskObstacles, createBoarDesk } from './boarDesk.js';
 import { createBoatPier } from './boatPier.js';
 import { BERTH_BOUNDS, ashoreSpot, inBerth } from './boatDeck.js';
-import { boatHours, boatOpen, boatTrade } from './boatTrade.js';
+import { boatOpen, boatWait } from './boatTrade.js';
 import { boarClosedMenu, boarSellerLine, boarTicketMenu, boarTicketReply } from './boarTicket.js';
 import { createBoarPanel } from './boarPanel.js';
 import { CheerPose } from './cheerPoses.js';
@@ -2017,7 +2017,7 @@ function sceneClick(clientX, clientY, run) {
   if (boatPier.owns(hit.object)) {
     if (!boatPier.open) {
       leaveLine();
-      sayPlayer(`Thuyền buôn ghé bến ${boatHours()} nhé!`, 2.4);
+      sayPlayer(`${durationText(boatWait(context.minutes))} nữa thuyền buôn mới ghé lại!`, 2.4);
       return true;
     }
     if (boatPier.sells(hit.object, player.position)) {
@@ -2877,8 +2877,6 @@ function updateFireworks(dt, t) {
 }
 
 const BOAR_CALL = 'boarCall';
-const BOAT_CALL = 'boatCall';
-let boatRemindedFor = null;
 const BOAR_RESULT_KEY = 'langsch.boarResult';
 const BOAR_VIEW = { beaten: 5, shake: 0.32, power: 0.13, throw: 0.45, stand: 9, pitch: 0.42 };
 const boarGround = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -3007,16 +3005,6 @@ function remindBoar(now) {
   boarRemindedFor = day;
   mailbox.removeTag(BOAR_CALL);
   mailbox.notify({ icon: '🐗', lines: [`${BOAR_NAME} xuống núi lúc ${clockText(BOAR.start)}. Ra ${BOAR_PLACE.toLowerCase()} mua vé cùng cả làng nhé.`], place: BOAR_PLACE, point: boarDesk.stand, tag: BOAR_CALL });
-}
-
-function remindBoat(now) {
-  const day = context.boatOpen ? dayOf(now) : null;
-  if (day === boatRemindedFor || !hasEntered() || economy.catching) return;
-  boatRemindedFor = day;
-  mailbox.removeTag(BOAT_CALL);
-  const goods = day === null ? [] : boatTrade.wanted().map((item) => ITEMS[item].name.toLowerCase());
-  if (!goods.length) return;
-  mailbox.notify({ icon: '⛵', lines: [`Thuyền buôn ghé bến ${boatHours()}, cần mua ${goods.join(', ')}.`], place: 'Thuyền buôn', point: boatPier.stand, tag: BOAT_CALL });
 }
 
 function reportBoar(now) {
@@ -3452,7 +3440,6 @@ function stepFrame(time) {
   streetLamps.update(t);
   river.update(dt, context.minutes);
   boatPier.update(t, camera, context.minutes);
-  remindBoat(context.minutes);
   clouds.update(dt, night);
   player.held = kanjiQuiz.open || certView.open || arenaTrip.fighting || arenaTrip.emerging;
   player.update(dt);

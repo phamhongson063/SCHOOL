@@ -420,7 +420,7 @@ function settleThrough(t) {
     state.plans[now].questBudget = budget;
     openQuests(now, budget);
   }
-  boatTrade.depart(t);
+  boatTrade.advance(t);
 }
 
 function mergeArenaPool() {

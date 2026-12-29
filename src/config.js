@@ -13,7 +13,7 @@ export const MONEY = { icon: '🪙', name: 'đồng' };
 
 export const SHOP = { open: 5 * 60 + 30, close: 21 * 60, fertilizer: 2 };
 export const FISH_SHOP = { open: 5 * 60, close: 19 * 60 };
-export const BOAT = { open: 6 * 60, close: 17 * 60, sail: 1.5, rate: 1.6, budget: 300, fishChance: 0.6, hassle: 6, reach: 60, mull: 30, haul: { kinds: ['produce', 'fish'], leave: 0.3, markup: 0.2 } };
+export const BOAT = { stay: 3 * 60, away: 15, linger: 1, sail: 1.5, rate: 1.6, budget: { produce: 900, fish: 300 }, fishChance: 0.6, hassle: 6, reach: 60, mull: 30, haul: { kinds: ['produce', 'fish'], leave: 0.3, markup: 0.2 } };
 
 export const CHIEF = { open: 6 * 60, close: 20 * 60 };
 
@@ -84,10 +84,10 @@ export const FISHING = {
   castPause: 1.6,
   intellectCap: 5,
   sellTiers: [
-    [200, 0.6],
-    [150, 0.7],
-    [100, 0.8],
-    [50, 0.9],
+    [400, 0.6],
+    [300, 0.7],
+    [200, 0.8],
+    [100, 0.9],
   ],
 };
 
