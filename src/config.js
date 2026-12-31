@@ -33,10 +33,11 @@ export const growDays = (crop) => (CROP_ECONOMY[crop]?.days ?? 30) * CROP_TIME_F
 export const SPIRIT = {
   seedPerHour: 0.0005,
   days: 7,
+  harvests: 30,
   care: { firefly: 5, diamond: 2, intellect: 3 },
-  prizes: { diamond: 60, intellect: 80, money: 800 },
+  prizes: { diamond: 8, intellect: 10, money: 60 },
   jackpot: 0.1,
-  plots: 48,
+  plots: 60,
   careSeconds: 4,
 };
 

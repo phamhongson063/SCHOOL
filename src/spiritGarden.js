@@ -2,7 +2,7 @@ import { SPIRIT } from './config.js';
 import { createStore, readEntries } from './persist.js';
 import { worldKey } from './saveKeys.js';
 import { economy } from './economy.js';
-import { SPIRIT_SEED, grown, isRipe, payCare, rollPrize, wantsCare } from './spiritRules.js';
+import { SPIRIT_SEED, isRipe, newTree, payCare, pick, rollPrize, tend, wantsCare } from './spiritRules.js';
 
 const KEY = worldKey('spiritGarden');
 
@@ -10,8 +10,15 @@ const isPlot = (plot) => Number.isInteger(plot) && plot >= 0 && plot < SPIRIT.pl
 
 function cleanTree(raw) {
   if (!raw || typeof raw !== 'object' || !isPlot(raw.plot)) return null;
-  const cares = Number.isInteger(raw.cares) ? Math.min(SPIRIT.days, Math.max(0, raw.cares)) : 0;
-  return { plot: raw.plot, cares, caredDay: Number.isInteger(raw.caredDay) ? raw.caredDay : null };
+  const count = (value, most) => (Number.isInteger(value) ? Math.min(most, Math.max(0, value)) : 0);
+  const cares = count(raw.cares, SPIRIT.days);
+  return {
+    plot: raw.plot,
+    cares,
+    caredDay: Number.isInteger(raw.caredDay) ? raw.caredDay : null,
+    fruit: cares >= SPIRIT.days && raw.fruit === true,
+    picks: count(raw.picks, SPIRIT.harvests - 1),
+  };
 }
 
 const trees = readEntries(KEY, cleanTree);
@@ -42,29 +49,28 @@ export const spiritGarden = {
     return free.length ? free[Math.floor(rand() * free.length)] : null;
   },
   flyWish(purse) {
-    const tree = trees[purse.id];
-    return (tree ? !grown(tree) : purse.count(SPIRIT_SEED) > 0) ? SPIRIT.care.firefly : 0;
+    return trees[purse.id] || purse.count(SPIRIT_SEED) > 0 ? SPIRIT.care.firefly : 0;
   },
   plant(purse, plot) {
     if (trees[purse.id] || !isPlot(plot) || ownerAt(plot) !== null || !purse.take(SPIRIT_SEED, 1)) return false;
-    trees[purse.id] = { plot, cares: 0, caredDay: null };
+    trees[purse.id] = newTree(plot);
     changed();
     return true;
   },
   care(purse, day) {
     const tree = trees[purse.id];
     if (!tree || !wantsCare(tree, day) || !payCare(purse)) return false;
-    tree.cares += 1;
-    tree.caredDay = day;
+    tend(tree, day);
     changed();
     return true;
   },
-  harvest(purse, day) {
+  harvest(purse) {
     const tree = trees[purse.id];
-    if (!tree || !isRipe(tree, day)) return null;
-    delete trees[purse.id];
+    if (!tree || !isRipe(tree)) return null;
+    const withered = pick(tree);
+    if (withered) delete trees[purse.id];
     changed();
-    const prize = rollPrize();
+    const prize = { ...rollPrize(), picks: tree.picks, withered };
     purse.addDiamonds(prize.diamond);
     purse.addIntellect(prize.intellect);
     if (prize.money > 0) economy.reward(purse, prize.money);

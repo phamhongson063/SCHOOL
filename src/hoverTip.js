@@ -59,12 +59,23 @@ export function createHoverTip({ renderer, camera, regions, player, working }) {
     tip.style.transform = `translate(${x}px, ${y}px)`;
   }
 
-  function nearbyTimer() {
+  function nearbyTip() {
     const region = regions.active;
     const target = region?.nearbyTarget?.(player.position);
-    const left = target ? region.timeLeft?.(target) : null;
+    if (!target) return null;
+    const label = region.nearbyLabel?.(target);
+    if (label) return { text: label, progress: null, anchor: region.topOf(target) };
+    const left = region.timeLeft?.(target);
     if (left == null) return null;
     return { text: countdownText(left), progress: region.growth?.(target) ?? null, anchor: region.topOf(target) };
+  }
+
+  function showNearby() {
+    const near = nearbyTip();
+    text = near?.text ?? null;
+    progress = near?.progress ?? null;
+    anchor = near?.anchor ?? null;
+    show(text, anchor, progress);
   }
 
   function update(t) {
@@ -99,11 +110,7 @@ export function createHoverTip({ renderer, camera, regions, player, working }) {
       shownRegion?.highlight?.(null);
       shownRegion = null;
       renderer.domElement.style.cursor = '';
-      const near = nearbyTimer();
-      text = near?.text ?? null;
-      progress = near?.progress ?? null;
-      anchor = near?.anchor ?? null;
-      show(text, anchor, progress);
+      showNearby();
       return;
     }
     region?.highlight?.(target);
@@ -114,6 +121,10 @@ export function createHoverTip({ renderer, camera, regions, player, working }) {
     renderer.domElement.style.cursor = hint ? CURSORS[hint] : '';
     const label = target ? region.labelOf?.(target) : null;
     const left = target && !label ? region.timeLeft?.(target) : null;
+    if (!label && left == null && regions.active?.nearbyLabel) {
+      showNearby();
+      return;
+    }
     text = label ?? (left == null ? null : countdownText(left));
     progress = left == null ? null : region.growth?.(target) ?? null;
     anchor = text == null ? null : region.topOf(target);

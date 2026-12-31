@@ -29,7 +29,8 @@ export function createPicker() {
     const name = document.createElement('span');
     name.className = 'picker-option-label';
     setRich(name, item.name);
-    button.append(icon, name);
+    if (item.icon || item.art) button.append(icon);
+    button.append(name);
     if (item.info) return button;
     button.addEventListener('click', () => {
       const pick = onPick;

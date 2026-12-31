@@ -50,7 +50,7 @@ import { createAtms, createAtmUI } from './atm.js';
 import { LOW_POWER } from './quality.js';
 import { freeze, settleFrozen, X_AXIS } from './toon.js';
 import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, clockText, dateText, durationText } from './clock.js';
-import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, BLESSING, CERTIFY, TRAITS, LANTERN, LOTO, TRAINING, BOAR } from './config.js';
+import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, BLESSING, CERTIFY, TRAITS, LANTERN, LOTO, TRAINING, BOAR, SPIRIT } from './config.js';
 import { trainingIntellect } from './training.js';
 import { createFireworks } from './fireworks.js';
 import { createFireworksShow } from './fireworksShow.js';
@@ -153,10 +153,12 @@ import { worldKey } from './saveKeys.js';
 import { createArena } from './arena.js';
 import { ISLAND_BOUNDS, createArenaIsland, islandBlocksView, islandFloor, islandNavFloor, onIsland, watchSpot } from './arenaIsland.js';
 import { createArenaTrip } from './arenaTrip.js';
-import { createSpiritCave, spiritChores } from './spiritCave.js';
+import { SPIRIT_VISIT, createSpiritCave, spiritChores } from './spiritCave.js';
+import { createSpiritButton } from './spiritButton.js';
+import { spiritGarden } from './spiritGarden.js';
 import { createSpiritGate } from './spiritGate.js';
-import { ARRIVAL as CAVE_ARRIVAL, GATE as CAVE_GATE, SPIRIT_NAME, caveBlocksView, caveFloor, inCave, surfacePoint } from './spiritPlaces.js';
-import { SPIRIT_SEED } from './spiritRules.js';
+import { ARRIVAL as CAVE_ARRIVAL, GATE as CAVE_GATE, SPIRIT_NAME, caveBlocksView, caveFloor, caveNavFloor, inCave, surfacePoint } from './spiritPlaces.js';
+import { SPIRIT_SEED, needOf } from './spiritRules.js';
 import { createTownGate } from './arenaGate.js';
 import { createArenaFx } from './arenaFx.js';
 import { createArenaBattle } from './arenaBattle.js';
@@ -565,9 +567,10 @@ const arenaIsland = createArenaIsland({ onPortal: () => arenaTrip?.leave(), onBo
 regions.add(arenaIsland.region);
 const townGate = district.arenaDesk ? createTownGate({ desk: district.arenaDesk, isOpen: () => arena.event?.phase === 'running', onEnter: () => arenaTrip?.enter() ?? null }) : null;
 if (townGate) regions.add(townGate.region);
-const spiritCave = createSpiritCave({ purse, nameOf, shown: () => inCave(player.position), onLeave: () => passGate(CAVE_GATE.exit), onCare: () => uiSounds.pop(), onHarvest: spiritHarvested });
+const spiritCave = createSpiritCave({ purse, nameOf, visitor: () => player.position, shown: () => inCave(player.position), onLeave: () => passGate(CAVE_GATE.exit), onCare: () => uiSounds.pop(), onBloom: spiritBloomed, onHarvest: spiritHarvested });
 regions.add(spiritCave.region);
-regions.add(createSpiritGate({ onEnter: () => passGate(CAVE_ARRIVAL) }).region);
+const spiritGate = createSpiritGate({ onEnter: (onward) => passGate(CAVE_ARRIVAL, onward ? walkToMyTree : null) });
+regions.add(spiritGate.region);
 for (const region of farm.extraRegions) regions.add(region);
 for (const region of village.regions({
     estate,
@@ -611,7 +614,7 @@ regions.stream(savedPlace?.x ?? SPAWN.x, savedPlace?.z ?? SPAWN.z);
 
 await loadingStep(0.72, 'Mở lối đi');
 player.nav = new NavGrid(world, (p) => player.collides(p), NAV_BOUNDS, {
-  surfaceAt: (x, z) => (x > WORLD.x1 ? caveFloor(x, z) ?? islandNavFloor(x, z) : crossingFloor(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? navSurface(x, z)),
+  surfaceAt: (x, z) => (x > WORLD.x1 ? caveNavFloor(x, z) ?? islandNavFloor(x, z) : crossingFloor(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? navSurface(x, z)),
   blocked: (p) => player.blocks(p),
 });
 regions.onLoad = (region) => {
@@ -938,9 +941,22 @@ function passGate(spot, then = null) {
     }),
   );
 }
+function walkToMyTree() {
+  const target = spiritCave.myTarget;
+  if (target) goDo(spiritCave.region, target, 'look', true);
+}
+function visitMyTree() {
+  leaveLine();
+  if (inCave(player.position)) walkToMyTree();
+  else startTrip(() => goDo(spiritGate.region, spiritGate.onwardTarget, 'visit', true));
+}
 function outOfCave(go) {
   if (inCave(player.position)) passGate(CAVE_GATE.exit, go);
   else go();
+}
+function spiritBloomed(text) {
+  uiSounds.correct();
+  sayPlayer(text, 1.8);
 }
 function spiritHarvested(prize) {
   const gifts = [prize.diamond > 0 ? `+${prize.diamond} 💎` : '', prize.intellect > 0 ? `+${prize.intellect} 💡` : '', prize.money > 0 ? `+${coins(prize.money)}` : ''].filter(Boolean);
@@ -948,12 +964,12 @@ function spiritHarvested(prize) {
   if (prize.intellect > 0) regen.intellect(prize.intellect, player.position);
   if (prize.money > 0) regen.coin(prize.money, player.position);
   uiSounds.correct();
-  sayPlayer(`🌟 ${prize.jackpot ? 'Đại cơ duyên! ' : ''}${gifts.join(' · ')}`, 4);
+  sayPlayer(`🌟 ${prize.jackpot ? 'Đại cơ duyên! ' : ''}${gifts.join(' · ')} (${prize.picks}/${SPIRIT.harvests})${prize.withered ? ' · Cây đã tàn' : ''}`, 4);
 }
 purse.onChange(({ item, amount }) => {
   if (item !== SPIRIT_SEED || !(amount > 0)) return;
   uiSounds.correct();
-  mailbox.notify({ icon: ITEMS[SPIRIT_SEED].icon, lines: [`Bạn nhặt được ${amount} ${ITEMS[SPIRIT_SEED].name.toLowerCase()}!`], place: SPIRIT_NAME, point: CAVE_GATE.stand, keep: true, days: RECORD_DAYS });
+  mailbox.notify({ icon: ITEMS[SPIRIT_SEED].icon, lines: [`Bạn nhặt được ${amount} ${ITEMS[SPIRIT_SEED].name.toLowerCase()}!`], place: SPIRIT_NAME, point: CAVE_GATE.stand, visit: SPIRIT_VISIT, keep: true, days: RECORD_DAYS });
 });
 function startTrip(go) {
   if (inCave(player.position)) {
@@ -967,6 +983,10 @@ function startTrip(go) {
 function travelTo(point, visit = null) {
   stopWork();
   closeMap();
+  if (visit === SPIRIT_VISIT) {
+    visitMyTree();
+    return;
+  }
   startTrip(() => {
     if (visit === 'teacher') {
       leaveLine();
@@ -1036,6 +1056,7 @@ player.avoid = (position, dirX, dirZ, remaining) => town.playerAvoidance(positio
 player.blockers = () => town.restingBlockers();
 town.martStands = [quarter.martStand, fieldMart.stand];
 town.blessing = blessing;
+town.beast = spiritCave.beast;
 const arena = createArena({ ledger, roster: () => town.members.map((member) => member.id), present: (id) => id === PLAYER && !purse.sleeping });
 const arenaFx = createArenaFx(scene);
 const summon = createArenaSummon({ sounds: uiSounds });
@@ -2340,12 +2361,19 @@ for (const button of [ui.modeBtn, restBtn, runBtn]) {
 const vitalsHud = document.getElementById('vitals');
 const lanternBtn = document.getElementById('lanternBtn');
 const fireworksBtn = document.getElementById('fireworksBtn');
+const spiritButton = createSpiritButton({ onVisit: () => travelTo(CAVE_GATE.stand, SPIRIT_VISIT) });
+function refreshSpiritButton() {
+  const tree = spiritGarden.treeOf(PLAYER);
+  spiritButton.show(!!tree || purse.count(SPIRIT_SEED) > 0, tree && needOf(tree, dayOf(gameNow())));
+}
+refreshSpiritButton();
 const hudMotion = createHudMotion([
   { el: vitalsHud, active: () => vitalsHud.classList.contains('low'), waves: { '--energy-pulse': 0.9 } },
   { el: vitalsHud, active: () => vitalsHud.classList.contains('regen'), waves: { '--regen-halo': 1.6 } },
   { el: restBtn, active: () => !actionBar.hidden && !restBtn.hidden && restBtn.getAttribute('aria-pressed') === 'true', waves: { '--rest-z': 2.4 } },
   { el: lanternBtn, active: () => !lanternBtn.hidden, waves: { '--lantern-float': 2.4, '--lantern-fade': 1.1 } },
   { el: fireworksBtn, active: () => !fireworksBtn.hidden, waves: { '--fireworks-pulse': 1.3 } },
+  { el: spiritButton.el, active: () => spiritButton.calling, waves: { '--spirit-glow': 1.6 } },
 ]);
 
 const scheduleBoard = createScheduleBoard({
@@ -3421,7 +3449,10 @@ function stepFrame(time) {
   scheduleBoard.refresh();
   refreshRest();
   refreshRun();
-  if (farm.tick()) mailbox.sync([...farm.chores(PLAYER, player.position), ...spiritChores(player.position)]);
+  if (farm.tick()) {
+    mailbox.sync([...farm.chores(PLAYER, player.position), ...spiritChores(player.position)]);
+    refreshSpiritButton();
+  }
   cullRooms();
   const simSpan = Math.min(elapsed, SIM_SPAN);
   const simSteps = Math.max(1, Math.ceil(simSpan / MAX_STEP));

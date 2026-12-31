@@ -211,7 +211,7 @@ export function createMailbox({ onTravel, onClaim = null }) {
       return mail.id;
     }
     const id = order;
-    mails.set(id, { id, bed: chore.bed, place: chore.place, point: chore.point, events: new Map([[chore.kind, chore.crops]]), at: gameNow(), order: order++, read: false });
+    mails.set(id, { id, bed: chore.bed, place: chore.place, point: chore.point, visit: chore.visit ?? null, events: new Map([[chore.kind, chore.crops]]), at: gameNow(), order: order++, read: false });
     return id;
   }
 

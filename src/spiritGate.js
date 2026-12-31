@@ -71,7 +71,9 @@ function gateObstacles(ground) {
 export function createSpiritGate({ onEnter }) {
   const ground = terrainHeight(GATE.stand.x, GATE.stand.z);
   let built = null;
+  const door = { kind: 'spiritGate', id: 'spiritGate', index: 'spiritGate', x: GATE.x, z: GATE.z, stand: GATE.stand };
   return {
+    onwardTarget: { ...door, onward: true },
     region: {
       id: 'spiritGate',
       name: SPIRIT_NAME,
@@ -79,8 +81,7 @@ export function createSpiritGate({ onEnter }) {
       staticNav: true,
       obstacles: gateObstacles(ground),
       target(hit) {
-        if (!built?.clickables.includes(hit.object)) return null;
-        return { kind: 'spiritGate', id: 'spiritGate', index: 'spiritGate', x: GATE.x, z: GATE.z, stand: GATE.stand };
+        return built?.clickables.includes(hit.object) ? door : null;
       },
       actionFor() {
         return { id: 'visit', hint: 'hand' };
@@ -88,8 +89,8 @@ export function createSpiritGate({ onEnter }) {
       topOf() {
         return new THREE.Vector3(GATE.x, ground + 4.6, GATE.z);
       },
-      act() {
-        onEnter();
+      act(action, target) {
+        onEnter(target.onward);
         return null;
       },
       load() {

@@ -3,12 +3,12 @@ import { certify } from './certify.js';
 import { between, hashText, makeRandom } from './random.js';
 import { spiritGarden } from './spiritGarden.js';
 import { ARRIVAL, GATE, PLOTS, PORTAL, inCave, plotStand } from './spiritPlaces.js';
-import { SPIRIT_SEED, canPayCare, careCost, careOdds, isRipe, prizeWorth, wantsCare } from './spiritRules.js';
+import { SPIRIT_SEED, canPayCare, careCost, careOdds, careWorth, isRipe, prizeWorth, wantsCare } from './spiritRules.js';
 import { traits } from './traits.js';
 
 const BORED_KEY = 'spirit:care';
 const CARE_MINUTES = SPIRIT.careSeconds / 60;
-const TASK_ICON = { plant: '🌱', care: '🌿', harvest: '🌟' };
+const TASK_ICON = { plant: '🌱', care: '✨', harvest: '🌟' };
 
 export class SpiritBehavior {
   crossGate(point, options) {
@@ -47,20 +47,20 @@ export class SpiritBehavior {
   spiritTask(day) {
     const tree = spiritGarden.treeOf(this.id);
     if (!tree) return this.purse.count(SPIRIT_SEED) > 0 ? 'plant' : null;
-    if (isRipe(tree, day)) return 'harvest';
+    if (isRipe(tree)) return 'harvest';
     return wantsCare(tree, day) && canPayCare(this.purse) && this.sparesCare() ? 'care' : null;
   }
 
   spiritPlan(day, now, need) {
     const task = this.spiritTask(day);
     if (!task) return null;
-    const worth = prizeWorth({ need, diligence: this.diligence });
-    if (task === 'harvest') return { task, gain: worth };
-    const cost = careCost(this.diligence);
-    const share = worth / SPIRIT.days;
+    const { diligence } = this;
+    if (task === 'harvest') return { task, gain: prizeWorth({ need, diligence }) };
+    const cost = careCost(diligence);
+    const worth = careWorth(spiritGarden.treeOf(this.id), { need, diligence });
     const mood = makeRandom(hashText(`spirit:${day}:${this.id}`))();
-    if (share <= cost || mood >= careOdds({ worth: share, cost, fresh: traits.fresh(this.id, BORED_KEY, now) })) return null;
-    return { task, gain: share - cost };
+    if (worth <= cost || mood >= careOdds({ worth, cost, fresh: traits.fresh(this.id, BORED_KEY, now) })) return null;
+    return { task, gain: worth - cost };
   }
 
   spiritOption(ctx, need) {
@@ -71,11 +71,11 @@ export class SpiritBehavior {
   }
 
   tendSpirit(task, day, now, plot = spiritGarden.treeOf(this.id)?.plot ?? spiritGarden.freePlot()) {
-    if (task === 'harvest') return !!spiritGarden.harvest(this.purse, day);
     const planted = task === 'plant' && spiritGarden.plant(this.purse, plot);
-    const cared = this.spiritTask(day) === 'care' && spiritGarden.care(this.purse, day);
+    const cared = task !== 'harvest' && this.spiritTask(day) === 'care' && spiritGarden.care(this.purse, day);
     if (cared) traits.tire(this.id, BORED_KEY, now);
-    return planted || cared;
+    if (spiritGarden.harvest(this.purse)) return 'harvest';
+    return planted ? 'plant' : cared ? 'care' : null;
   }
 
   goSpirit(task) {
@@ -100,7 +100,8 @@ export class SpiritBehavior {
 
   finishSpirit(task, plot) {
     const ctx = this.town.context;
-    if (this.tendSpirit(task, ctx.day, ctx.minutes, plot)) this.say(TASK_ICON[task], 1.8);
+    const done = this.tendSpirit(task, ctx.day, ctx.minutes, plot);
+    if (done) this.say(TASK_ICON[done], 1.8);
     this.lookAt = null;
     this.task = null;
     this.wait(between(1, 2.5));

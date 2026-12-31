@@ -14,9 +14,27 @@ export const grown = (tree) => tree.cares >= SPIRIT.days;
 
 const rested = (tree, day) => tree.caredDay === null || day > tree.caredDay;
 
-export const isRipe = (tree, day) => grown(tree) && rested(tree, day);
+export const isRipe = (tree) => tree.fruit;
 
-export const wantsCare = (tree, day) => !grown(tree) && rested(tree, day);
+export const wantsCare = (tree, day) => !tree.fruit && rested(tree, day);
+
+export const needOf = (tree, day) => (isRipe(tree) ? 'ripe' : wantsCare(tree, day) ? 'care' : null);
+
+export const progressOf = (tree) => (grown(tree) ? tree.picks / SPIRIT.harvests : tree.cares / SPIRIT.days);
+
+export const newTree = (plot) => ({ plot, cares: 0, caredDay: null, fruit: false, picks: 0 });
+
+export function tend(tree, day) {
+  if (grown(tree)) tree.fruit = true;
+  else tree.cares += 1;
+  tree.caredDay = day;
+}
+
+export function pick(tree) {
+  tree.fruit = false;
+  tree.picks += 1;
+  return tree.picks >= SPIRIT.harvests;
+}
 
 export const canPayCare = (purse) => Object.entries(SPIRIT.care).every(([item, count]) => purse.count(item) >= count);
 
@@ -42,6 +60,12 @@ export function prizeWorth({ need, diligence }) {
 export function careCost(diligence) {
   const { firefly, intellect, diamond } = SPIRIT.care;
   return (firefly * LAMP_SAVING * MIND.energyCoin + intellect * MIND.intellectValue + diamond * MIND.diamondValue) * diligence;
+}
+
+export function careWorth(tree, { need, diligence }) {
+  const harvest = prizeWorth({ need, diligence });
+  if (tree && grown(tree)) return harvest;
+  return (SPIRIT.harvests * Math.max(0, harvest - careCost(diligence))) / SPIRIT.days;
 }
 
 export const careOdds = ({ worth, cost, fresh }) => (worth > 0 ? (fresh * worth) / (worth + cost) : 0);

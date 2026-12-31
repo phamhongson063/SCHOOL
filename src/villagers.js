@@ -300,6 +300,7 @@ export class Town {
     for (const other of this.all) {
       if (other !== self && other.visible) consider(other.position);
     }
+    for (const point of this.beast?.spine() ?? []) consider(point);
     if (includePlayer && this.player && this.player.posture === 'free') consider(this.player.position);
     turn = clamp(turn, -1.1, 1.1);
     if (blocked && turn && blocked(facing + turn) && !blocked(facing - turn)) return -turn;
@@ -336,6 +337,7 @@ export class Town {
   separate(player, dt) {
     const bodies = this.all.filter((member) => member.visible);
     const playerFree = player && player.posture === 'free';
+    this.sidestepBeast(playerFree ? [...bodies, player] : bodies);
     const count = bodies.length + (playerFree ? 1 : 0);
     const bodyOf = (i) => (i < bodies.length ? bodies[i] : player);
     const playerMoving = playerFree && (!!player.path || Math.hypot(player.velocity.x, player.velocity.z) > 0.25);
@@ -389,6 +391,15 @@ export class Town {
         this.nudge(first, -nx * push, -nz * push);
         this.nudge(second, nx * push, nz * push);
       }
+    }
+  }
+
+  sidestepBeast(bodies) {
+    if (!this.beast) return;
+    for (const body of bodies) {
+      if (Math.abs(body.position.y - this.beast.level) > 1.2) continue;
+      const push = this.beast.shove(body.position);
+      if (push) this.nudge(body, push.x, push.z);
     }
   }
 
