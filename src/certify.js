@@ -638,17 +638,12 @@ export const certify = {
     const state = deckState(actor, deck);
     return pickExtra([...practiceFresh(state), ...Object.keys(state.certified)], last);
   },
-  practiceStops(actor, deck, { key, correct }) {
-    return !correct && practiceFresh(deckState(actor, deck)).includes(key);
-  },
-  gradePractice(actor, deck, results) {
-    const fresh = practiceFresh(deckState(actor, deck));
+  gradePractice(results) {
     const right = results.filter((result) => result.correct).length;
     const total = results.length;
     const score = total ? right / total : 0;
     const wrong = [...answersByKey(results)].filter(([, correct]) => !correct).map(([key]) => key);
-    const passed = total > 0 && !wrong.some((key) => fresh.includes(key)) && score >= CERTIFY.pass;
-    return { passed, right, total, score, wrong };
+    return { right, total, score, wrong };
   },
   gradeExam(actor, deck, results) {
     const state = deckState(actor, deck);

@@ -578,7 +578,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     browse(shuffle(certify.certified(PLAYER, deckId)), 'review');
   }
 
-  const practiceScore = ({ passed, right, total, score }) => `Luyện thi: ${right}/${total} (${Math.round(score * 100)}%) — ${passed ? 'ĐẬU' : 'RỚT'}.`;
+  const practiceScore = ({ right, total, score }) => `Luyện thi: ${right}/${total} (${Math.round(score * 100)}%).`;
 
   function practiceText(graded) {
     const line = practiceScore(graded);
@@ -604,7 +604,6 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
         keys: certify.practiceQuestions(PLAYER, id),
         minSeconds: CERTIFY.practiceMinutes * 60,
         more: (last) => certify.practiceExtra(PLAYER, id, last),
-        stops: (result) => certify.practiceStops(PLAYER, id, result),
         cardOnly: true,
         holdWrong: true,
         onFold: () => setVisible(false),
@@ -615,7 +614,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       if (!mode) music?.stop();
     }
     if (!results) return;
-    const graded = certify.gradePractice(PLAYER, id, results);
+    const graded = certify.gradePractice(results);
     if (sitUsed() >= certify.sitSeconds(id) - SIT_TAIL_SECONDS) endSit(practiceScore(graded));
     if (!seated || deckId !== id) return;
     showNotice(practiceText(graded));
