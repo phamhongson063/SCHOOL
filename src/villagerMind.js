@@ -16,6 +16,8 @@ import { affordableJobs, tripMinutes } from './farmTrip.js';
 import { readingFee } from './reading.js';
 import { castGain, rodOf } from './fishRules.js';
 import { pickWeighted } from './lifeRules.js';
+import { spiritGarden } from './spiritGarden.js';
+import { surfacePoint } from './spiritPlaces.js';
 
 const weighted = (entries) => {
   const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
@@ -51,7 +53,8 @@ export class MindBehavior {
   }
 
   walkMinutes(point) {
-    return Math.hypot(point.x - this.position.x, point.z - this.position.z) / MOVE.walk / 60;
+    const from = surfacePoint(this.position);
+    return Math.hypot(point.x - from.x, point.z - from.z) / MOVE.walk / 60;
   }
 
   farmTrip(need) {
@@ -72,7 +75,7 @@ export class MindBehavior {
   }
 
   fireflyGain() {
-    if (!this.seated || this.purse.count('firefly') >= FIREFLY.villagerKeep) return 0;
+    if (!this.seated || this.purse.count('firefly') >= FIREFLY.villagerKeep + spiritGarden.flyWish(this.purse)) return 0;
     return LAMP_SAVING * MIND.energyCoin * this.diligence;
   }
 
@@ -243,7 +246,7 @@ export class MindBehavior {
 
   plan(ctx) {
     const need = this.moneyNeed();
-    const options = [this.farmOption(need), this.fishOption(need), this.huntOption(need), this.fireflyOption(ctx), this.lanternOption(ctx, need), this.studyOption(ctx, need), this.reviewOption(ctx, need), this.speakOption(ctx, need), this.readingOption(ctx, need), this.prepOption(ctx, need), this.trainingOption(ctx, need), this.blessingOption(ctx, need), this.lotoOption(ctx, need), this.fireworksOption(ctx, need), this.boarOption(ctx, need)];
+    const options = [this.farmOption(need), this.fishOption(need), this.huntOption(need), this.fireflyOption(ctx), this.lanternOption(ctx, need), this.studyOption(ctx, need), this.reviewOption(ctx, need), this.speakOption(ctx, need), this.readingOption(ctx, need), this.prepOption(ctx, need), this.trainingOption(ctx, need), this.blessingOption(ctx, need), this.lotoOption(ctx, need), this.fireworksOption(ctx, need), this.boarOption(ctx, need), this.spiritOption(ctx, need)];
     const floor = ctx.night ? 0 : MIND.leisureValue;
     let best = null;
     for (const option of options) {

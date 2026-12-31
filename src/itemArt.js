@@ -155,6 +155,13 @@ const ART = {
     <circle cx="56" cy="37" r="4.6" fill="#e2442f"/>
     <path d="M51.6 37 A4.6 4.6 0 0 0 60.4 37 Z" fill="#fff"/>
   `),
+  spiritSeed: svg(`
+    <path d="M32 6 C46 18 54 30 52 42 C50 53 42 59 32 59 C22 59 14 53 12 42 C10 30 18 18 32 6 Z" fill="#3fbf9a"/>
+    <path d="M32 6 C40 20 42 40 32 59 C22 40 24 20 32 6 Z" fill="#8af0d0"/>
+    <path d="M20 34 C19 42 22 49 27 53" stroke="#d8fff0" stroke-width="3" fill="none"/>
+    <path d="M32 24 L35 32 L43 35 L35 38 L32 46 L29 38 L21 35 L29 32 Z" fill="#fff3b0" stroke-width="1.6"/>
+    <path d="M32 6 C31 3 33 1 36 1" fill="none"/>
+  `),
   scroll: svg(`
     <path d="M17 14 H47 V52 H17 Z" fill="#ead7a4"/>
     <path d="M23 23 H41 M23 29 H41 M23 35 H38 M23 41 H40" stroke="#9a7444" stroke-width="2" fill="none"/>

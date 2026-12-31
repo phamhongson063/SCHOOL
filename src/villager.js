@@ -32,6 +32,8 @@ import { LanternBehavior } from './villagerLantern.js';
 import { LotoBehavior } from './villagerLoto.js';
 import { FireworksBehavior } from './villagerFireworks.js';
 import { BoarBehavior } from './villagerBoar.js';
+import { SpiritBehavior } from './villagerSpirit.js';
+import { inCave } from './spiritPlaces.js';
 import { economy } from './economy.js';
 
 const LOTO_SWAY = { speed: 1.8, roll: 0.07, tiltSpeed: 0.8, tilt: 0.16, turnSpeed: 0.45, turn: 0.3, ease: 3 };
@@ -234,6 +236,7 @@ export class Villager {
   }
 
   think() {
+    if (inCave(this.position)) return this.leaveCave(() => this.think());
     const ctx = this.town.context;
     this.lookAt = null;
     this.task = null;
@@ -275,7 +278,13 @@ export class Villager {
     this.afterWait = then;
   }
 
-  travel(point, { speed = this.walkSpeed, then = null, fail = null, state = 'walking' } = {}) {
+  travel(point, options = {}) {
+    if (inCave(this.position) !== inCave(point)) {
+      this.crossGate(point, options);
+      return;
+    }
+    let { speed = this.walkSpeed } = options;
+    const { then = null, fail = null, state = 'walking' } = options;
     if (this.tired) speed = Math.min(speed, this.walkSpeed * ENERGY.tiredSpeed);
     const path = this.town.path(this.position, point);
     if (path === undefined) {
@@ -395,6 +404,7 @@ export class Villager {
   }
 
   goHome() {
+    if (inCave(this.position)) return this.leaveCave(() => this.goHome());
     this.cancel();
     this.task = 'home';
     if (!this.town.estate.houseOf(this.id)) {
@@ -868,4 +878,4 @@ function mixin(target, ...sources) {
   }
 }
 
-mixin(Villager, RestBehavior, SchoolBehavior, WorkBehavior, ErrandBehavior, MindBehavior, LanternBehavior, LotoBehavior, FireworksBehavior, BoarBehavior);
+mixin(Villager, RestBehavior, SchoolBehavior, WorkBehavior, ErrandBehavior, MindBehavior, LanternBehavior, LotoBehavior, FireworksBehavior, BoarBehavior, SpiritBehavior);

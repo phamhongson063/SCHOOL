@@ -38,6 +38,7 @@ ITEMS.bait = { icon: '🪱', name: 'Mồi giun', kind: 'gear', unit: 'lần' };
 ITEMS.firefly = { icon: '✨', name: 'Đom đóm', kind: 'gear', unit: 'con' };
 ITEMS.intellect = { icon: '💡', name: 'Trí lực', kind: 'gear', unit: 'điểm' };
 ITEMS.diamond = { icon: '💎', name: 'Kim cương xanh', kind: 'gear', unit: 'viên' };
+ITEMS.spiritSeed = { icon: '🌰', art: 'spiritSeed', name: 'Hạt giống thần kì', kind: 'gear', unit: 'hạt' };
 ITEMS.energy = { icon: '⚡', name: 'Năng lượng', kind: 'energy', unit: 'điểm' };
 
 const GIFTS = ['fishing', 'intellect'];

@@ -551,9 +551,12 @@ export class SchoolBehavior {
     return this.purse.money >= TRAINING.fee && trainingTriesLeft(this.id) > 0 && certify.poolSize(this.id) > 0;
   }
 
+  intellectWanted() {
+    return intellectGoal(STUDY_DECKS.map((deck) => this.examCloseness(deck)), traits.caution(this.id));
+  }
+
   examShortfall() {
-    const goal = intellectGoal(STUDY_DECKS.map((deck) => this.examCloseness(deck)), traits.caution(this.id));
-    return Math.max(0, goal - this.purse.intellect);
+    return Math.max(0, this.intellectWanted() - this.purse.intellect);
   }
 
   examCloseness(deck) {

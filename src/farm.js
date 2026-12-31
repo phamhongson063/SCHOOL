@@ -14,7 +14,8 @@ import { holesWanted, renewWorth, studyReserve } from './holdings.js';
 import { clearProfit, cropProfitPerDay, leaseProfit, sowProfit, tendProfit } from './profitRules.js';
 import { trade } from './trade.js';
 import { bestQuote } from './boatTrade.js';
-import { PLAYER, seedId } from './inventory.js';
+import { ITEMS, PLAYER, seedId } from './inventory.js';
+import { SPIRIT_SEED, findsSeed } from './spiritRules.js';
 import { iconTag } from './itemArt.js';
 import { coins, notEnough } from './format.js';
 import { economy } from './economy.js';
@@ -159,11 +160,14 @@ const ACTIONS = {
   harvest(spot, now, farm, choice, actor) {
     if (spot.stage !== RIPE) return spot.stage === 0 ? 'Chưa trồng gì cả!' : 'Chưa tới lứa thu đâu!';
     const count = yieldOf(spot);
-    farm.ledger.purse(actor).add(spot.crop, count);
+    const purse = farm.ledger.purse(actor);
+    purse.add(spot.crop, count);
+    const lucky = findsSeed(spot.crop);
+    if (lucky) purse.add(SPIRIT_SEED, 1);
     spot.stage = SPENT;
     spot.stageStart = now;
     spot.watered = false;
-    return `${iconTag({ icon: cropOf(spot).icon, art: spot.crop })} +${count}`;
+    return `${iconTag({ icon: cropOf(spot).icon, art: spot.crop })} +${count}${lucky ? ` · ${iconTag(ITEMS[SPIRIT_SEED])} +1` : ''}`;
   },
   clear(spot) {
     if (spot.stage !== SPENT) return 'Chưa cần dọn!';

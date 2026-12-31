@@ -1,4 +1,4 @@
-import { AWAY, BANK, BLESSING, CERTIFY, FIREWORKS, LOTO, ENERGY, FIREFLY, FISHING, FOODS, HUNTING, MIND, MOVE, SELF_STUDY, TRAINING, VENDOR, VILLAGER, WILDLIFE } from './config.js';
+import { AWAY, BANK, BLESSING, CERTIFY, FIREWORKS, LOTO, ENERGY, FIREFLY, FISHING, FOODS, HUNTING, MIND, MOVE, SELF_STUDY, SPIRIT, TRAINING, VENDOR, VILLAGER, WILDLIFE } from './config.js';
 import { DAY_MINUTES, dayOf, isOpenAt } from './clock.js';
 import { certify } from './certify.js';
 import { gameId } from './inventory.js';
@@ -30,6 +30,7 @@ const SIT = CERTIFY.sitSeconds / 60;
 const CAST = MIND.castSeconds / 60;
 const HUNT = MIND.huntSeconds / 60;
 const FARM = MIND.workSeconds / 60;
+const SPIRIT_TRIP = AWAY.walk + SPIRIT.careSeconds / 60;
 const SWAT = FIREFLY.villagerSwat / 60;
 const COOLDOWN = SELF_STUDY.cooldown / 60;
 const INTERNAL_TRIP = AWAY.walk + MIND.queueSeconds / 60;
@@ -454,6 +455,11 @@ export function createAwaySim({ town, contextAt }) {
     return swatMinutes();
   }
 
+  function visitCave(member, task, clock) {
+    member.tendSpirit(task, dayOf(clock), clock);
+    return SPIRIT_TRIP;
+  }
+
   function sweep(member, walked) {
     const expected = passingCatch(walked * 60, MOVE.walk, flyDensity());
     const caught = Math.floor(expected) + (Math.random() < expected % 1 ? 1 : 0);
@@ -686,6 +692,8 @@ export function createAwaySim({ town, contextAt }) {
     }
     if (canHunt(member, slots)) options.push({ kind: 'hunt', as: 'walk', minutes: AWAY.walk + HUNT, rate: member.huntGain(need) / (AWAY.walk + HUNT), run: () => hunt(member, slots) });
     if (ctx.night && flyDensity() > 0) options.push({ kind: 'firefly', as: 'walk', minutes: swatMinutes(), rate: member.fireflyGain() / swatMinutes(), run: () => swat(member) });
+    const spirit = member.spiritPlan(dayOf(clock), clock, need);
+    if (spirit) options.push({ kind: 'spirit', questless: true, as: 'walk', minutes: SPIRIT_TRIP, rate: spirit.gain / SPIRIT_TRIP, run: () => visitCave(member, spirit.task, clock) });
     const internal = internalDeck(member, clock);
     if (internal) options.push({ kind: 'study', quest: 'internal', as: 'study', minutes: INTERNAL_TRIP, rate: member.internalGain(internal, need) / INTERNAL_TRIP, run: () => takeInternal(member, internal, clock) });
     const training = trainingPlan(member, clock);

@@ -4,6 +4,7 @@ import { makeRandom } from './random.js';
 import { earthMaterial, groundColorAt, groundMaterial, groundTone, patchField, smoothstep, tileRoofMeshes, GROUND_LAYER } from './scenery.js';
 import { keepCanvas } from './canvasRestore.js';
 import { BOAR_ENTRANCE, BOAR_FIELD } from './boarRules.js';
+import { GATE } from './spiritPlaces.js';
 
 export const MOUNTAIN = { x0: -224, z0: -146, x1: 84, z1: 22 };
 const STEP = 1;
@@ -254,6 +255,15 @@ function shapeCourt(grid) {
   court = { floor };
 }
 
+function shapeGate(grid) {
+  const { pad } = GATE;
+  const floor = sampleGrid(grid, pad.x, pad.z) - pad.sink;
+  forCellsNear(pad.x, pad.z, pad.radius + pad.blend, (n, x, z) => {
+    const beyond = Math.hypot(x - pad.x, z - pad.z) - pad.radius;
+    grid[n] += (floor - grid[n]) * (1 - smoothstep(0, pad.blend, beyond));
+  });
+}
+
 export function courtBase() {
   heights ??= buildHeights();
   return court.floor;
@@ -308,6 +318,7 @@ function buildHeights() {
   }
   shapeSummit(grid);
   shapeCourt(grid);
+  shapeGate(grid);
   return grid;
 }
 
@@ -479,6 +490,8 @@ function buildLayout() {
     if (list) list.push({ x, z, r });
     else blockers.set(key, [{ x, z, r }]);
   };
+  const gatePath = trailPoints(GATE.path);
+  const nearGate = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) < GATE.clear || nearTrail([gatePath], x, z, TRAIL_CLEAR);
   const clearOf = (x, z) =>
     !nearTrail(trails, x, z, TRAIL_CLEAR) &&
     !nearTrail(lanes, x, z, STUDY_LANE.width / 2 + TRAIL_CLEAR) &&
@@ -514,7 +527,9 @@ function buildLayout() {
       if (h < 1.2 || h > 30 || density(px, pz) < 0.44 || !clearOf(px, pz)) continue;
       const pine = h > 14 ? rand() < 0.7 : rand() < 0.25;
       const scale = 0.8 + rand() * 0.55;
-      trees.push({ x: px, z: pz, y: h, pine, scale, turn: rand() * Math.PI * 2, tint: rand() });
+      const tree = { x: px, z: pz, y: h, pine, scale, turn: rand() * Math.PI * 2, tint: rand() };
+      if (nearGate(px, pz)) continue;
+      trees.push(tree);
       block(px, pz, 0.45);
     }
   }
@@ -526,10 +541,11 @@ function buildLayout() {
     const size = 0.55 + rand() * 1.1;
     const turn = rand() * Math.PI * 2;
     const squash = 0.55 + rand() * 0.3;
+    if (nearGate(px, pz)) continue;
     rocks.push({ x: px, z: pz, y: h, size, turn, squash });
     if (size * squash * ROCK_RISE > ROCK_STEP_OVER) block(px, pz, size * 0.85);
   }
-  return { trails, lanes, trees, rocks, blockers };
+  return { trails: [...trails, gatePath], lanes, trees, rocks, blockers };
 }
 
 function ensureLayout() {

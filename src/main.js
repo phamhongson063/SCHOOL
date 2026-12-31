@@ -153,6 +153,10 @@ import { worldKey } from './saveKeys.js';
 import { createArena } from './arena.js';
 import { ISLAND_BOUNDS, createArenaIsland, islandBlocksView, islandFloor, islandNavFloor, onIsland, watchSpot } from './arenaIsland.js';
 import { createArenaTrip } from './arenaTrip.js';
+import { createSpiritCave, spiritChores } from './spiritCave.js';
+import { createSpiritGate } from './spiritGate.js';
+import { ARRIVAL as CAVE_ARRIVAL, GATE as CAVE_GATE, SPIRIT_NAME, caveBlocksView, caveFloor, inCave, surfacePoint } from './spiritPlaces.js';
+import { SPIRIT_SEED } from './spiritRules.js';
 import { createTownGate } from './arenaGate.js';
 import { createArenaFx } from './arenaFx.js';
 import { createArenaBattle } from './arenaBattle.js';
@@ -352,7 +356,7 @@ const blessingTracks = ['blessing-1', 'blessing-2'].map((name) => new Music(`ass
 let blessingTrack = null;
 const riverAmbience = new Ambience({ bed: 'assets/music/river', volume: 0.3 });
 const FIELD_REGIONS = new Set(FIELDS.map((field) => field.region));
-const QUIET_REGIONS = new Set([...FIELD_REGIONS, 'river', 'mountain']);
+const QUIET_REGIONS = new Set([...FIELD_REGIONS, 'river', 'mountain', 'spiritGate', 'spiritCave']);
 let soundRegion = null;
 function lotoMusicWanted(focus) {
   const now = context.minutes;
@@ -363,7 +367,7 @@ function lotoMusicWanted(focus) {
 function updateSoundscape(focus) {
   const village = soundRegion !== null && !QUIET_REGIONS.has(soundRegion);
   const shore = village ? regions.shoreAt(focus.x, focus.z) : null;
-  riverAmbience.set(soundRegion === 'river' || shore?.zone === 'near');
+  riverAmbience.set(soundRegion === 'river' || soundRegion === 'spiritCave' || shore?.zone === 'near');
   const blessed = blessing.member(PLAYER, context.minutes);
   if (!blessed) blessingTrack = null;
   else blessingTrack ??= blessingTracks[Math.floor(Math.random() * blessingTracks.length)];
@@ -383,10 +387,10 @@ const player = new PlayerController({
   stepSound,
   shadow: createBlobShadow(scene, 0.34),
 });
-player.surfaceAt = (x, z) => islandFloor(x, z) ?? crossingDeck(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? terrainFloor(x, z);
+player.surfaceAt = (x, z) => islandFloor(x, z) ?? caveFloor(x, z) ?? crossingDeck(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? terrainFloor(x, z);
 player.terrainAt = terrainHeight;
 player.overWater = (x, z) => boatPier.floorAt(x, z) !== null;
-player.viewBlocked = (x, y, z) => islandBlocksView(x, y, z) || boatPier.blocksView(x, y, z);
+player.viewBlocked = (x, y, z) => islandBlocksView(x, y, z) || caveBlocksView(x, y, z) || boatPier.blocksView(x, y, z);
 
 const ledger = new Ledger();
 trade.start({ ledger });
@@ -561,6 +565,9 @@ const arenaIsland = createArenaIsland({ onPortal: () => arenaTrip?.leave(), onBo
 regions.add(arenaIsland.region);
 const townGate = district.arenaDesk ? createTownGate({ desk: district.arenaDesk, isOpen: () => arena.event?.phase === 'running', onEnter: () => arenaTrip?.enter() ?? null }) : null;
 if (townGate) regions.add(townGate.region);
+const spiritCave = createSpiritCave({ purse, nameOf, shown: () => inCave(player.position), onLeave: () => passGate(CAVE_GATE.exit), onCare: () => uiSounds.pop(), onHarvest: spiritHarvested });
+regions.add(spiritCave.region);
+regions.add(createSpiritGate({ onEnter: () => passGate(CAVE_ARRIVAL) }).region);
 for (const region of farm.extraRegions) regions.add(region);
 for (const region of village.regions({
     estate,
@@ -604,7 +611,7 @@ regions.stream(savedPlace?.x ?? SPAWN.x, savedPlace?.z ?? SPAWN.z);
 
 await loadingStep(0.72, 'Mở lối đi');
 player.nav = new NavGrid(world, (p) => player.collides(p), NAV_BOUNDS, {
-  surfaceAt: (x, z) => (x > WORLD.x1 ? islandNavFloor(x, z) : crossingFloor(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? navSurface(x, z)),
+  surfaceAt: (x, z) => (x > WORLD.x1 ? caveFloor(x, z) ?? islandNavFloor(x, z) : crossingFloor(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? navSurface(x, z)),
   blocked: (p) => player.blocks(p),
 });
 regions.onLoad = (region) => {
@@ -920,7 +927,39 @@ player.onTarget = (point) => {
   playerBubble.setTrip(tripPending && !!point);
   tripPending = false;
 };
+function passGate(spot, then = null) {
+  player.getUp(() =>
+    summon.run({ ceremony: false }, () => {
+      const y = spot.y ?? player.nav.heightAt(spot.x, spot.z) ?? 0;
+      player.clearPath();
+      player.place(new THREE.Vector3(spot.x, y, spot.z), spot.facing + Math.PI);
+      catchFrom.copy(player.position);
+      then?.();
+    }),
+  );
+}
+function outOfCave(go) {
+  if (inCave(player.position)) passGate(CAVE_GATE.exit, go);
+  else go();
+}
+function spiritHarvested(prize) {
+  const gifts = [prize.diamond > 0 ? `+${prize.diamond} 💎` : '', prize.intellect > 0 ? `+${prize.intellect} 💡` : '', prize.money > 0 ? `+${coins(prize.money)}` : ''].filter(Boolean);
+  if (prize.diamond > 0) regen.diamond(prize.diamond, player.position);
+  if (prize.intellect > 0) regen.intellect(prize.intellect, player.position);
+  if (prize.money > 0) regen.coin(prize.money, player.position);
+  uiSounds.correct();
+  sayPlayer(`🌟 ${prize.jackpot ? 'Đại cơ duyên! ' : ''}${gifts.join(' · ')}`, 4);
+}
+purse.onChange(({ item, amount }) => {
+  if (item !== SPIRIT_SEED || !(amount > 0)) return;
+  uiSounds.correct();
+  mailbox.notify({ icon: ITEMS[SPIRIT_SEED].icon, lines: [`Bạn nhặt được ${amount} ${ITEMS[SPIRIT_SEED].name.toLowerCase()}!`], place: SPIRIT_NAME, point: CAVE_GATE.stand, keep: true, days: RECORD_DAYS });
+});
 function startTrip(go) {
+  if (inCave(player.position)) {
+    outOfCave(() => startTrip(go));
+    return;
+  }
   tripPending = true;
   go();
   if (player.posture === 'free' && !player.lying && !player.path) tripPending = false;
@@ -999,7 +1038,8 @@ town.martStands = [quarter.martStand, fieldMart.stand];
 town.blessing = blessing;
 const arena = createArena({ ledger, roster: () => town.members.map((member) => member.id), present: (id) => id === PLAYER && !purse.sleeping });
 const arenaFx = createArenaFx(scene);
-arenaTrip = createArenaTrip({ arena, player, town, busy: () => exams.running || fishing.active, say: (text) => sayPlayer(text, 2.4), warp: (at, color, size) => arenaFx.beam(at, color, size), summon: createArenaSummon({ sounds: uiSounds }), gate: townGate, wake: () => purse.sleeping && wakeUp('⚔️ Dậy đi lôi đài!', true), closeMap });
+const summon = createArenaSummon({ sounds: uiSounds });
+arenaTrip = createArenaTrip({ arena, player, town, busy: () => exams.running || fishing.active, say: (text) => sayPlayer(text, 2.4), warp: (at, color, size) => arenaFx.beam(at, color, size), summon, gate: townGate, wake: () => purse.sleeping && wakeUp('⚔️ Dậy đi lôi đài!', true), closeMap });
 town.arena = arena;
 town.arenaDesk = district.arenaDesk;
 const portraits = new Map();
@@ -2128,7 +2168,7 @@ const worldMap = createWorldMap({
     const lantern = lanterns.list.find((item) => item.doneAt === null && item.x === stand.x && item.z === stand.z);
     if (lantern) {
       stopWork();
-      openLantern(lantern.id);
+      outOfCave(() => openLantern(lantern.id));
       return;
     }
     startTrip(() => player.requestMove(new THREE.Vector3(stand.x, 0, stand.z), true));
@@ -2168,6 +2208,7 @@ for (const [name, at, stand] of [
   [SAND_CASTLE_NAME, CASTLE_LOOK, CASTLE_STAND],
   ['Sân lô tô', lotoCourt.center, lotoCourt.stand],
   [BOAR_PLACE, BOAR_FIELD, BOAR_STAND],
+  [SPIRIT_NAME, CAVE_GATE, CAVE_GATE.stand],
 ]) {
   const label = worldMap.add(name, at, stand ?? at);
   if (name === HOME_NAME) homeLabel = label;
@@ -2197,8 +2238,8 @@ const faceLabels = new Map();
 let mapFocus = null;
 
 function whereIs(id) {
-  if (id === PLAYER) return player.position;
-  return town.all.find((member) => member.id === id)?.position ?? null;
+  const position = id === PLAYER ? player.position : town.all.find((member) => member.id === id)?.position;
+  return position ? surfacePoint(position) : null;
 }
 
 function faceLabelOf(id) {
@@ -2220,7 +2261,7 @@ function openMap(at, locked = false) {
   if (mapCapture) stepMapCapture(Infinity);
   refreshHomeLabel();
   selfLabel ??= worldMap.add('Bạn', null, null, { lead: true, kind: 'self', image: portraitOf(PLAYER) });
-  worldMap.move(selfLabel, player.position);
+  worldMap.move(selfLabel, surfacePoint(player.position));
   worldMap.move(boarLabel, BOAR_FIELD, boarJoinable() ? boarDesk.stand : BOAR_STAND);
   updateLanternLabels(context.minutes);
   worldMap.open(at, { locked });
@@ -2248,7 +2289,7 @@ function closeMap() {
   worldMap.close();
 }
 
-ui.modeBtn.addEventListener('click', () => openMap(player.position));
+ui.modeBtn.addEventListener('click', () => openMap(surfacePoint(player.position)));
 
 const restBtn = document.getElementById('restBtn');
 const actionBar = document.getElementById('actionBar');
@@ -3276,7 +3317,7 @@ if (!mapRestored) {
     renderer,
     scene,
     bounds: MAP_BOUNDS,
-    hide: [villagerRoot, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, boatPier.boat, arenaIsland.region.handle?.group].filter(Boolean),
+    hide: [villagerRoot, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, boatPier.boat, arenaIsland.region.handle?.group, spiritCave.region.handle?.group].filter(Boolean),
     reveal: () => [boarField.root, boarDesk.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
     light: (view, at) => sky.update(minutes, view, at, SHADOW_SPAN),
     look: (day) => applyNight(day ? 0 : Math.max(0, shownNight)),
@@ -3380,7 +3421,7 @@ function stepFrame(time) {
   scheduleBoard.refresh();
   refreshRest();
   refreshRun();
-  if (farm.tick()) mailbox.sync(farm.chores(PLAYER, player.position));
+  if (farm.tick()) mailbox.sync([...farm.chores(PLAYER, player.position), ...spiritChores(player.position)]);
   cullRooms();
   const simSpan = Math.min(elapsed, SIM_SPAN);
   const simSteps = Math.max(1, Math.ceil(simSpan / MAX_STEP));

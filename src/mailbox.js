@@ -14,6 +14,7 @@ const TABS = [
 const KINDS = {
   ripe: { icon: '🧺', body: (crops) => `${crops} đã chín, ra thu hoạch thôi!` },
   water: { icon: '💧', body: (crops) => `${crops} đang khát nước, tưới ngay nhé!` },
+  care: { icon: '✨', body: (crops) => `${crops} tới giờ chăm sóc rồi!` },
 };
 const KIND_ORDER = Object.keys(KINDS);
 const MIXED = { icon: '📬' };
