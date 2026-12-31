@@ -676,7 +676,7 @@ export class Town {
       if (ctx.night) {
         for (const member of this.all) {
           if (member.state === 'inn') member.lodgeNight = true;
-          if (member.state === 'away' || member.state === 'inn' || member.state === 'arena' || member.keepsNight) continue;
+          if (member.state === 'away' || member.state === 'inn' || member.state === 'arena' || member.keepsNight || member.training) continue;
           if (member === this.teacher && (member.state === 'teaching' || member.onDuty(ctx))) {
             if (!member.onDuty(ctx)) member.stopTeaching();
             continue;

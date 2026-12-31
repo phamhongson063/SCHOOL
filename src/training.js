@@ -2,6 +2,7 @@ import { BLESSING, MIND, TRAINING } from './config.js';
 import { between } from './random.js';
 import { economy } from './economy.js';
 import { certify } from './certify.js';
+import { examOpen } from './examRules.js';
 import { NPC } from './npcIds.js';
 
 export const TRAINING_SPAN = TRAINING.minutes + 2;
@@ -14,9 +15,11 @@ export const trainingThink = () => Math.max(BLESSING.answerLock, between(...TRAI
 
 export const trainingTriesLeft = (actor) => Math.max(0, TRAINING.dailyTries - certify.trainingsToday(actor));
 
-export function payTraining(purse, actor, payer = actor) {
+const examinerAt = (minutes) => (examOpen(minutes) ? NPC.teacher : NPC.nightTeacher);
+
+export function payTraining(purse, actor, minutes, payer = actor) {
   if (!trainingTriesLeft(actor) || !purse.spend(TRAINING.fee)) return false;
-  economy.tuition(NPC.teacher, TRAINING.fee, payer);
+  economy.tuition(examinerAt(minutes), TRAINING.fee, payer);
   certify.noteTraining(actor);
   return true;
 }

@@ -66,6 +66,11 @@ export class Teacher extends Villager {
     this.state = 'idle';
   }
 
+  settleNight() {
+    this.town.school.setTeacherPresent(false);
+    super.settleNight();
+  }
+
   stopTeaching() {
     this.leaveDesk();
     this.goHome();

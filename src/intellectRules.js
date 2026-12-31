@@ -3,7 +3,6 @@ import { DAY_MINUTES, dayOf } from './clock.js';
 import { arenaStarts } from './arenaSchedule.js';
 import { certify } from './certify.js';
 import { blessingSlots, economy } from './economy.js';
-import { EXAM_HOURS } from './examRules.js';
 import { lotoEnd, lotoStart } from './lotoRules.js';
 import { showEnd, showStart, slotStarts } from './fireworksSchedule.js';
 import { huntEnd, huntStart } from './boarRules.js';
@@ -57,12 +56,11 @@ function boarRow(now, boarHunt) {
 }
 
 function trainingRow(id, now, base, until) {
-  const open = base + EXAM_HOURS.open;
-  const close = base + EXAM_HOURS.close;
-  const room = Math.max(0, Math.ceil((close - Math.max(now, open, until ?? now)) / TRAINING_SPAN));
+  const dayEnd = base + DAY_MINUTES;
+  const room = Math.max(0, Math.ceil((dayEnd - Math.max(now, until ?? now)) / TRAINING_SPAN));
   const running = until === null ? 0 : 1;
   const left = (Math.min(trainingTriesLeft(id), room) + running) * TRAINING_BEST;
-  return now < open ? timed('training', left, [{ from: open, to: close }], now) : anytime('training', left);
+  return anytime('training', left);
 }
 
 export function intellectToday(id, now, { arena, lanterns, loto, fireworks, boarHunt, trainingUntil = null }) {

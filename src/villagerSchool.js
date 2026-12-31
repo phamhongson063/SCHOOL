@@ -546,8 +546,8 @@ export class SchoolBehavior {
   }
 
   trainingWanted(ctx) {
-    if (!this.seated || ctx.night || !examOpen(ctx.minutes)) return false;
-    if (this.town.arena?.clash(this.id, ctx.minutes, TRAINING_SPAN) || this.fireworksBusy(ctx, TRAINING_SPAN) || this.boarBusy(ctx, TRAINING_SPAN)) return false;
+    if (!this.seated) return false;
+    if (this.town.arena?.clash(this.id, ctx.minutes, TRAINING_SPAN) || this.eventBusy(ctx, TRAINING_SPAN)) return false;
     return this.purse.money >= TRAINING.fee && trainingTriesLeft(this.id) > 0 && certify.poolSize(this.id) > 0;
   }
 
@@ -588,7 +588,7 @@ export class SchoolBehavior {
   }
 
   startTraining() {
-    if (!payTraining(this.purse, this.id)) {
+    if (!payTraining(this.purse, this.id, this.town.context.minutes)) {
       this.rise(() => {
         this.task = null;
         this.think();

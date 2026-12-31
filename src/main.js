@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VoxelWorld } from './world.js';
-import { buildWorld, populate, stairHeight, CX, HOUSE, EXAM_QUEUE, TEACHER_STAND, TEACHER_Z } from './school.js';
+import { buildWorld, populate, stairHeight, CX, HOUSE, EXAM_QUEUE, TEACHER_STAND } from './school.js';
 import { createScenery } from './scenery.js';
 import { createPlayer, createSeatedPlayer, createWalker } from './characters.js';
 import { loadCharacterModels, hasModel, createModel, setCharacterShadows } from './characterModels.js';
@@ -49,7 +49,7 @@ import { createMailbox, RECORD_DAYS } from './mailbox.js';
 import { createAtms, createAtmUI } from './atm.js';
 import { LOW_POWER } from './quality.js';
 import { freeze, settleFrozen, X_AXIS } from './toon.js';
-import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, hoursText, clockText, dateText, durationText } from './clock.js';
+import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, clockText, dateText, durationText } from './clock.js';
 import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, BLESSING, CERTIFY, TRAITS, LANTERN, LOTO, TRAINING, BOAR } from './config.js';
 import { trainingIntellect } from './training.js';
 import { createFireworks } from './fireworks.js';
@@ -115,7 +115,7 @@ import { createRyokan, RYOKAN } from './ryokan.js';
 import { createStudy } from './study.js';
 import { createExams } from './exams.js';
 import { createExamHall, passedInternalReason, qualifyMail, qualifyTag, retakeReason } from './examHall.js';
-import { examOpen } from './examRules.js';
+import { createNightTeacher } from './nightTeacher.js';
 import { createInternalDialog } from './internalDialog.js';
 import { certify } from './certify.js';
 import { DECKS, READINGS, unitOf, RELEARN } from './studyDecks.js';
@@ -297,6 +297,7 @@ for (const child of scene.children) {
 await loadingStep(0.52, 'Dựng nhà, khơi sông');
 await characterModels;
 const school = populate(scene);
+const nightTeacher = createNightTeacher(school);
 const clouds = createClouds(scene);
 const notice = createNoticeBoard(scene);
 const atms = createAtms(scene, terrainFloor);
@@ -1443,18 +1444,11 @@ function updateListeners() {
   }
 }
 
-const teacherDesk = {
-  act() {
-    if (exams.running) return null;
-    if (!examOpen(context.minutes)) {
-      attendPlayer(school.teacherAttention);
-      return `Trường khảo thí mở cửa ${hoursText({ open: CERTIFY.open, close: CERTIFY.close })}, bạn quay lại sau nhé!`;
-    }
-    examHall.open();
-    attendPlayer(school.teacherAttention, () => examHall.isOpen || exams.running);
-    return null;
-  },
-};
+function openExamDesk() {
+  if (exams.running) return;
+  examHall.open();
+  attendPlayer(nightTeacher.present ? nightTeacher : school.teacherAttention, () => examHall.isOpen || exams.running);
+}
 const internalDialog = createInternalDialog();
 const examSitting = {
   get isOpen() {
@@ -1912,20 +1906,13 @@ function goDo(region, target, id, run = false) {
 }
 
 function goTeacher(run = false) {
-  if (!examOpen(context.minutes)) {
-    goDo(teacherDesk, { stand: TEACHER_STAND, x: CX, z: TEACHER_Z }, 'teacher', run);
-    return;
-  }
   if (!town.queues.exam.hasRoom(player)) {
     sayPlayer(EXAM_LINE_FULL, 2.4);
     return;
   }
   joinLine(
     'exam',
-    () => {
-      const reply = teacherDesk.act();
-      if (reply) sayPlayer(reply, 2.4);
-    },
+    openExamDesk,
     examHall,
     { serveIf: () => seats.anyFree('player') || trainingSeats.anyFree('player'), fullText: EXAM_LINE_FULL },
   );
@@ -1961,7 +1948,7 @@ function sceneClick(clientX, clientY, run) {
     villager.greet?.(player.position);
     return true;
   }
-  if (school.isTeacher(hit.object)) {
+  if (school.isTeacher(hit.object) || nightTeacher.owns(hit.object)) {
     leaveLine();
     goTeacher();
     return true;
@@ -3433,6 +3420,7 @@ function stepFrame(time) {
   updateBookIcon();
   updateListeners();
   school.update(t);
+  nightTeacher.update(t, context.minutes);
   for (const hall of studyHalls) hall.update(t, camera);
   inn.update(t);
   ryokan.update(t);

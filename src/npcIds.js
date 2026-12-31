@@ -10,6 +10,7 @@ export const NPC = {
   guardHung: 'v-dw1fhtkg',
   guardDung: 'v-cptp2ido',
   host: 'v-k7m2q9rf',
+  nightTeacher: 'v-n4w8e2ka',
 };
 
 export const classTeacherOf = (deck) => `class:${deck}`;

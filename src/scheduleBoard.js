@@ -4,7 +4,7 @@ import { closable } from './dialog.js';
 import { DECKS, DECK_IDS } from './studyDecks.js';
 import { certify } from './certify.js';
 import { PLAYER } from './inventory.js';
-import { EXAM_HOURS, examOpen } from './examRules.js';
+import { EXAM_HOURS } from './examRules.js';
 
 const todo = (text) => ({ text, todo: true });
 const rest = (text) => ({ text, todo: false });
@@ -79,9 +79,8 @@ export function createScheduleBoard({ context, placeOf = () => null, onTravel = 
         return li;
       }),
     );
-    const examIsOpen = examOpen(ctx.minutes);
-    ui.hint.textContent = `${examIsOpen ? 'Đến trường khảo thí ·' : 'Trường khảo thí mở'} ${hoursText(EXAM_HOURS)}`;
-    goesTo(ui.hint, examIsOpen ? placeOf(null) : null);
+    ui.hint.textContent = `Đến trường khảo thí · Giờ thi ${hoursText(EXAM_HOURS)}`;
+    goesTo(ui.hint, placeOf(null));
   }
 
   function goesTo(node, point) {

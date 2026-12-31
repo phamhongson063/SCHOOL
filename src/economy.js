@@ -33,6 +33,7 @@ export const SHOPKEEPERS = [
   { id: NPC.chief, name: 'Youngsoo', role: 'chief' },
   { id: NPC.mayor, name: 'Haruto', role: 'mayor' },
   { id: NPC.host, name: 'Ngọc', role: 'host' },
+  { id: NPC.nightTeacher, name: 'Khiêm' },
 ];
 
 const QUEST_POOL = { day: { pool: 'dayPool', reward: 'dayReward' }, week: { pool: 'weekPool', reward: 'weekReward' } };
@@ -139,6 +140,8 @@ function charge(purse, value, kind) {
   const taken = Math.min(Math.floor(value), purse.money);
   if (taken > 0 && purse.spend(taken)) deposit(taken, kind);
 }
+
+const EXAMINERS = new Set([NPC.teacher, NPC.nightTeacher]);
 
 export const CLASS_TEACHERS = [
   ...DECK_IDS.map((deck) => ({ id: classTeacherOf(deck), name: DECKS[deck].teacher })),
@@ -501,7 +504,7 @@ export const economy = {
   resume: () => (ctx ? update() : Promise.resolve()),
   tuition(collector, fee, payer = null) {
     if (!ctx || !(fee > 0)) return;
-    const share = collector === NPC.teacher ? ECONOMY.tuitionShare.examiner : ECONOMY.tuitionShare.classroom;
+    const share = EXAMINERS.has(collector) ? ECONOMY.tuitionShare.examiner : ECONOMY.tuitionShare.classroom;
     deposit(fee, 'tuition');
     state.tuition += fee;
     state.tuitionPay[collector] = (state.tuitionPay[collector] ?? 0) + fee * share;

@@ -61,7 +61,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
   closable(dialog);
 
   function relearnBlocker(now) {
-    if (!examOpen(now)) return `Trường khảo thí chỉ mở cửa ${hoursText(EXAM_HOURS)}.`;
+    if (!examOpen(now)) return `Khảo thí chỉ mở ${hoursText(EXAM_HOURS)}.`;
     const clash = arenaClash(now, EXAM_SPAN);
     if (clash) return CLASH_REASONS[clash];
     if (!certify.relearnQualified(PLAYER)) return 'Bạn chưa đủ điều kiện: cần đậu thi nội bộ ở phòng học lại trước.';
@@ -71,7 +71,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
 
   function blocker(deck, now) {
     if (deck === RELEARN.id) return relearnBlocker(now);
-    if (!examOpen(now)) return `Trường khảo thí chỉ mở cửa ${hoursText(EXAM_HOURS)}.`;
+    if (!examOpen(now)) return `Khảo thí chỉ mở ${hoursText(EXAM_HOURS)}.`;
     const clash = arenaClash(now, EXAM_SPAN);
     if (clash) return CLASH_REASONS[clash];
     if (certify.examTaken(PLAYER, deck)) return 'Hôm nay bạn đã khảo thí lớp này rồi.';
@@ -82,7 +82,6 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
   }
 
   function trainingBlocker(now) {
-    if (!examOpen(now)) return `Trường khảo thí chỉ mở cửa ${hoursText(EXAM_HOURS)}.`;
     const clash = arenaClash(now, TRAINING_SPAN);
     if (clash) return CLASH_REASONS[clash];
     if (!certify.poolSize(PLAYER)) return 'Bạn chưa có từ nào để rèn luyện.';
@@ -146,9 +145,11 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
 
   function render() {
     const now = minutes();
+    const examsShown = !onTrain || examOpen(now);
+    note.hidden = !examsShown;
     setRich(note, `Lệ phí: ${coins(CERTIFY.examFee)}, thi lại ${coins(CERTIFY.retakeFee)} + ${CERTIFY.examIntellect} 💡 trí lực. Bạn đang có ${purse.intellect} 💡.`);
     list.replaceChildren(
-      ...DECK_IDS.map((deck) => {
+      ...(examsShown ? DECK_IDS : []).map((deck) => {
         const row = document.createElement('div');
         row.className = 'exam-row';
         const name = document.createElement('strong');
@@ -170,7 +171,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
         row.append(name, info, button);
         return row;
       }),
-      ...(certify.relearnCount(PLAYER) ? [relearnRow(now)] : []),
+      ...(examsShown && certify.relearnCount(PLAYER) ? [relearnRow(now)] : []),
       ...(onTrain ? [trainingRow(now)] : []),
     );
   }
@@ -250,7 +251,7 @@ export function createExamHall({ purse, exams, mailbox, minutes, say, onRegister
         say?.(reason);
         return false;
       }
-      return payTraining(purse, PLAYER, null);
+      return payTraining(purse, PLAYER, minutes(), null);
     },
   };
 }

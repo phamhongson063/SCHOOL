@@ -591,7 +591,7 @@ export function createAwaySim({ town, contextAt }) {
   }
 
   function train(member, clock, { seat }) {
-    if (!payTraining(member.purse, member.id)) return AWAY.walk;
+    if (!payTraining(member.purse, member.id, clock)) return AWAY.walk;
     const gained = trainingIntellect(trainingAnswers(() => member.answerPool()), true);
     if (gained > 0) member.purse.addIntellect(gained);
     seat.push([clock, clock + AWAY.walk + TRAINING.minutes]);
@@ -689,7 +689,7 @@ export function createAwaySim({ town, contextAt }) {
     const internal = internalDeck(member, clock);
     if (internal) options.push({ kind: 'study', quest: 'internal', as: 'study', minutes: INTERNAL_TRIP, rate: member.internalGain(internal, need) / INTERNAL_TRIP, run: () => takeInternal(member, internal, clock) });
     const training = trainingPlan(member, clock);
-    if (training) options.push({ kind: 'study', questless: true, as: 'study', minutes: AWAY.walk + TRAINING.minutes, rate: member.trainingGain(need, training.room) / (AWAY.walk + TRAINING.minutes), run: () => train(member, clock, training) });
+    if (training) options.push({ kind: 'study', questless: true, as: 'training', minutes: AWAY.walk + TRAINING.minutes, rate: member.trainingGain(need, training.room) / (AWAY.walk + TRAINING.minutes), run: () => train(member, clock, training) });
     const deck = studyDeck(member, ctx, slots);
     if (deck) {
       const sit = certify.sitSeconds(deck) / 60;
@@ -749,18 +749,18 @@ export function createAwaySim({ town, contextAt }) {
       occupy(memo, clock, clock + spent, option.as);
       clock += spent;
     }
-    const used = { walk: 0, study: 0, idle: 0, spared: 0 };
+    const used = { walk: 0, study: 0, training: 0, idle: 0, spared: 0 };
     busyTime(memo, ctx.minutes, end, used);
     return used;
   }
 
   function drain(member, ctx, end, minutes, used) {
-    const idle = Math.max(0, minutes - used.walk - used.study - used.spared);
-    const total = used.walk + used.study + used.spared + idle;
+    const idle = Math.max(0, minutes - used.walk - used.study - used.training - used.spared);
+    const total = used.walk + used.study + used.training + used.spared + idle;
     const burner = member.lampBurner();
     const lamp = burner.lit(ctx.night, used.study > 0, member.purse.count('firefly'));
     if (lamp) burner.spend(member.purse, used.study);
-    const rate = (energyRate('walk', ctx.night) * used.walk + energyRate(lamp ? 'lampStudy' : 'study', ctx.night) * used.study + energyRate('idle', ctx.night) * idle) / total;
+    const rate = (energyRate('walk', ctx.night) * used.walk + energyRate(lamp ? 'lampStudy' : 'study', ctx.night) * used.study + energyRate('study', ctx.night) * used.training + energyRate('idle', ctx.night) * idle) / total;
     member.purse.tickEnergy(end, rate);
   }
 
@@ -808,7 +808,7 @@ export function createAwaySim({ town, contextAt }) {
       if (member.purse.energy < ENERGY.workMin) return member.purse.tickEnergy(end, energyRate('rest', ctx.night));
     }
     const used = work(member, ctx, minutes, slots);
-    if (ctx.night && !used.walk && !used.study && !used.idle && !used.spared) return sleep(member, ctx, end);
+    if (ctx.night && !used.walk && !used.study && !used.training && !used.idle && !used.spared) return sleep(member, ctx, end);
     if (ctx.night) sweep(member, used.walk);
     drain(member, ctx, end, minutes, used);
   }

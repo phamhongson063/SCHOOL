@@ -8083,6 +8083,10 @@ dialog.duel::backdrop {
   cursor: pointer;
 }
 
+.duel-option:lang(ja) {
+  font-size: 20px;
+}
+
 .duel-option > span:nth-child(2) {
   display: -webkit-box;
   overflow: hidden;
@@ -8212,6 +8216,17 @@ dialog.duel::backdrop {
   }
   75% {
     transform: translateX(-3px);
+  }
+}
+
+@media (hover: hover) and (min-width: 601px) {
+  .duel-option {
+    min-height: 56px;
+    font-size: 18px;
+  }
+
+  .duel-option:lang(ja) {
+    font-size: 26px;
   }
 }
 

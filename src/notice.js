@@ -29,7 +29,7 @@ function paint(ctx, w, h, day) {
   ctx.font = `600 30px ${FONT}`;
   ctx.fillText(`Ngày ${dateText(day * DAY_MINUTES)}`, w / 2, 110);
   const rows = [
-    ['Mở cửa', hoursText({ open: CERTIFY.open, close: CERTIFY.close })],
+    ['Giờ thi', hoursText({ open: CERTIFY.open, close: CERTIFY.close })],
     ['Lệ phí', `${CERTIFY.examFee} đồng + ${CERTIFY.examIntellect} trí lực`],
     ['Thi lại', `${CERTIFY.retakeFee} đồng + ${CERTIFY.examIntellect} trí lực`],
     ['Đậu', `≥ ${Math.round(CERTIFY.pass * 100)}%`],
