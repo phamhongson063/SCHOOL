@@ -579,6 +579,7 @@ export const LOTO = {
   size: 4,
   wordsPerKanji: 2,
   slip: 0.5,
+  wrongCalls: 10,
   gather: 5,
   heraldLead: 15,
 };

@@ -247,7 +247,7 @@ const VAULT_DECKS = {
     quiz: 'grammar',
     choices: 4,
     wholeGroups: true,
-    reading: { id: 'dokkaiN2', title: '読解', label: '読解', teacher: 'Haruka' },
+    reading: { id: 'dokkaiN2', title: '読解', label: 'Đọc hiểu N2', teacher: 'Haruka' },
     passages: () => readingPassages(vaultItem('grammarN2Units'), 'grammarN2', 'rn2'),
     cards: (points) => grammarCards(points, vaultItem('grammarN2Units'), 'gn2', 'grammarN2'),
   },

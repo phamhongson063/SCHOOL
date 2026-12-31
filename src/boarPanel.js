@@ -42,7 +42,7 @@ export function createBoarPanel({ onPick }) {
       chip.disabled = true;
       chip.addEventListener('click', () => onPick(i));
       chip.dataset.board = String(i + 1);
-      chip.append(el('b', '', String(i + 1)), el('span', '', text));
+      chip.append(el('span', '', text));
       return chip;
     });
     choices.replaceChildren(...chips);
@@ -72,6 +72,7 @@ export function createBoarPanel({ onPick }) {
         status.textContent = words;
         const ready = readyToThrow(round);
         panel.classList.toggle('open', canHitBoar(round));
+        panel.classList.toggle('known', known);
         chips.forEach((chip, i) => {
           chip.disabled = !(ready && i === chosen);
           chip.classList.toggle('ready', ready && i === chosen);

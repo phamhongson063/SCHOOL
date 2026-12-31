@@ -24,6 +24,7 @@ import {
   npcCall,
   reopenWrong,
   roundOf,
+  trackWrong,
   validCall,
   validCard,
 } from './lotoRules.js';
@@ -35,7 +36,7 @@ const knownBy = (id) => (key) => absorption.chance(id, key);
 const heardOdds = (id, key) => 1 - (1 - absorption.chance(id, key)) ** LOTO.rounds;
 const cardOdds = (id, card) => (card.length ? card.reduce((sum, key) => sum + heardOdds(id, key), 0) / card.length : 0);
 
-const blank = (day = null, last = null) => ({ day, start: LOTO.start, pool: day === null ? [] : lotoPool(day), joined: [], marks: {}, cards: {}, closed: 0, places: [], done: false, last });
+const blank = (day = null, last = null) => ({ day, start: LOTO.start, pool: day === null ? [] : lotoPool(day), joined: [], marks: {}, wrong: {}, cards: {}, closed: 0, places: [], done: false, last });
 
 const ids = (list) => (Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []);
 
@@ -66,14 +67,16 @@ function load() {
       const done = saved.done === true || Array.isArray(saved.winners);
       if (done && saved.start !== LOTO.start) return blank(null, cleanLast(saved.last));
       const joined = Array.isArray(saved.joined) ? saved.joined.filter((id) => typeof id === 'string' && MARKS.test(saved.marks?.[id] ?? '')) : [];
+      const closed = Number.isInteger(saved.closed) && saved.closed >= 0 ? saved.closed : 0;
       return {
         day: saved.day,
         start: LOTO.start,
         pool: keepPool(saved.day, saved.pool),
         joined,
         marks: Object.fromEntries(joined.map((id) => [id, saved.marks[id]])),
+        wrong: Object.fromEntries(joined.map((id) => [id, trackWrong(saved.marks[id], saved.wrong?.[id], closed)])),
         cards: keepCards(saved.day, joined, saved.cards),
-        closed: Number.isInteger(saved.closed) && saved.closed >= 0 ? saved.closed : 0,
+        closed,
         places: cleanPlaces(saved.places, saved.winners, saved.prize),
         done,
         last: cleanLast(saved.last),
@@ -112,6 +115,11 @@ export function createLoto({ charge, payout, award, human }) {
   }
   const potOf = () => LOTO.purse;
 
+  function setMarks(id, marks) {
+    state.marks[id] = marks;
+    state.wrong[id] = trackWrong(marks, state.wrong[id], state.closed);
+  }
+
   function settle(at) {
     const already = placed();
     const fresh = state.joined.filter((id) => !already.has(id) && hasBingo(state.marks[id]));
@@ -148,12 +156,12 @@ export function createLoto({ charge, payout, award, human }) {
         const already = placed();
         for (const id of state.joined) {
           if (human(id) || already.has(id)) continue;
-          state.marks[id] = npcCall(cardFor(id, day), state.marks[id], call, pool, (key) => heard(id, key, at));
+          setMarks(id, npcCall(cardFor(id, day), state.marks[id], call, pool, (key) => heard(id, key, at)));
         }
         state.closed += 1;
         settle(at);
-        if (!finished() && roundOf(day, state.closed).turn === 1) {
-          for (const id of state.joined) state.marks[id] = reopenWrong(state.marks[id]);
+        if (!finished()) {
+          for (const id of state.joined) setMarks(id, reopenWrong(state.marks[id], state.wrong[id], state.closed));
         }
       }
       store.save();
@@ -166,7 +174,7 @@ export function createLoto({ charge, payout, award, human }) {
       if (!charge(who, LOTO.fee)) return 'poor';
       if (state.day !== day) state = blank(day, state.last);
       state.joined.push(who);
-      state.marks[who] = blankMarks();
+      setMarks(who, blankMarks());
       state.cards[who] = lotoCard(day, who, knownBy(who));
       oddsCache.delete(who);
       store.save();
@@ -209,7 +217,7 @@ export function createLoto({ charge, payout, award, human }) {
       if (!open || !state.joined.includes(who) || placeIn(who)) return null;
       const { marks, result } = applyTap(cardFor(who, state.day), state.marks[who], new Set(open.call.keys), cell);
       if (!result) return null;
-      state.marks[who] = marks;
+      setMarks(who, marks);
       store.save();
       return result;
     },

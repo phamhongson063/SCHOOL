@@ -186,10 +186,12 @@ export function createArenaDuel({ arena, nameOf, portraitOf, now, sounds = null,
 
   async function readPhase(seconds) {
     bar.style.transform = 'scaleX(1)';
+    options.classList.add('reading');
     for (let left = seconds; left > 0; left--) {
       clock.textContent = `Đọc đề ${left}`;
       await wait(1000);
     }
+    options.classList.remove('reading');
   }
 
   function pickPhase(buttons, seconds) {

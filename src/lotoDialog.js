@@ -1,7 +1,7 @@
 import { LOTO } from './config.js';
 import { coins } from './format.js';
 import { setRich } from './goldArt.js';
-import { HIT, LOCKED, MISSED, OPEN } from './lotoRules.js';
+import { HIT, LOCKED, MISSED, OPEN, bingoCells } from './lotoRules.js';
 
 const MARK_CLASS = { [HIT]: 'hit', [LOCKED]: 'locked', [MISSED]: 'missed' };
 
@@ -68,9 +68,10 @@ export function createLotoDialog({ onTap }) {
       chipText.textContent = call ? call.text : (outcome ?? waiting);
       chipText.lang = clue.lang;
       bar.style.transform = `scaleX(${call ? Math.max(0, left / LOTO.callSeconds) : 0})`;
+      const won = marks ? bingoCells(marks) : new Set();
       buttons.forEach((button, cell) => {
         const mark = marks?.[cell] ?? OPEN;
-        button.className = MARK_CLASS[mark] ?? '';
+        button.className = won.has(cell) ? 'hit bingo' : (MARK_CLASS[mark] ?? '');
         button.disabled = !call || mark !== OPEN || !!outcome;
       });
       result.textContent = outcome ?? '';

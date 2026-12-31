@@ -5,6 +5,7 @@ import { traits } from './traits.js';
 import { quests } from './quests.js';
 import { createArena } from './arena.js';
 import { createStudy } from './study.js';
+import { lastStudy } from './lastStudy.js';
 import { createExams } from './exams.js';
 import { createExamHall, passedInternalReason, qualifyMail, qualifyTag, retakeReason } from './examHall.js';
 import { createInternalDialog } from './internalDialog.js';
@@ -209,41 +210,65 @@ function openExamHall() {
   examHall.open();
 }
 
-function button(text, primary, onClick, blocked = busy()) {
-  const node = el('button', primary ? 'sched-primary' : 'sched-ghost', text);
+function button(text, look, onClick, { blocked = busy(), label = text } = {}) {
+  const node = el('button', look, text);
   node.type = 'button';
+  node.setAttribute('aria-label', label);
   node.disabled = blocked || purse.sleeping;
   node.addEventListener('click', onClick);
   return node;
 }
 
-function row(name, info, actions) {
-  const node = el('div', 'exam-row practice-row');
+function progressBar(ratio) {
+  const bar = el('span', 'practice-bar');
+  const fill = el('span', 'practice-fill');
+  fill.style.width = `${ratio * 100}%`;
+  bar.append(fill);
+  return bar;
+}
+
+function row({ name, info = '', ratio = null, actions, className = '' }) {
+  const node = el('div', `exam-row practice-row ${className}`);
   const box = el('span', 'practice-actions');
   box.append(...actions);
-  node.append(el('strong', '', name), el('span', 'exam-info', info), box);
+  node.append(el('strong', '', name), el('span', 'exam-info', info));
+  if (ratio !== null) node.append(progressBar(ratio));
+  node.append(box);
   return node;
 }
+
+const hallRatio = (deck) => (DECKS[deck] ? certify.certifiedCount(PLAYER, deck) / certify.deckSize(deck) : null);
 
 function hallInfo(deck) {
   if (seat?.deck === deck) return 'Đang ngồi học';
   const wait = seats.waitLeft(deck, PLAYER, now());
   if (wait > 0) return `Đợi ${Math.ceil(wait / 60)} phút`;
   if (!DECKS[deck]) return '';
-  return `🎓 ${certify.certifiedCount(PLAYER, deck)}/${certify.deckSize(deck)}`;
+  return `🎓 ${certify.certifiedCount(PLAYER, deck)}/${certify.deckSize(deck)} · ${Math.floor(hallRatio(deck) * 100)}%`;
 }
 
-function hallRow(hall) {
-  const here = seat?.deck === hall.deck;
+function featuredDeck() {
+  const deck = seat?.deck ?? lastStudy.deck;
+  return STUDY_HALLS.some((hall) => hall.deck === deck) ? deck : STUDY_HALLS[0].deck;
+}
+
+function hallRow({ deck, name }) {
+  const here = seat?.deck === deck;
+  const featured = featuredDeck() === deck;
   const actions = here
-    ? [...(study.visible ? [] : [button('Tiếp tục', true, () => study.show(), examSeated)]), button('Rời ghế', false, standUp, examSeated)]
-    : [button('Vào học', true, () => sitStudy(hall.deck))];
-  if (!READINGS[hall.deck]) actions.push(button('Thi nội bộ', false, () => askInternal(hall.deck)));
-  return row(hall.name, hallInfo(hall.deck), actions);
+    ? [...(study.visible ? [] : [button('Tiếp tục', 'sched-primary', () => study.show(), { blocked: examSeated })]), button('Rời ghế', 'sched-ghost', standUp, { blocked: examSeated })]
+    : [button('Học', featured ? 'sched-primary' : 'practice-soft', () => sitStudy(deck), { label: `Học ${name}` })];
+  if (!READINGS[deck]) actions.push(button('Thi', 'sched-ghost', () => askInternal(deck), { label: `Thi nội bộ ${name}` }));
+  return row({ name, info: hallInfo(deck), ratio: hallRatio(deck), actions, className: here ? 'featured here' : featured ? 'featured' : '' });
+}
+
+function examHallRow() {
+  const register = button('Đăng ký thi', 'practice-soft practice-wide', openExamHall);
+  return row({ name: 'Trường khảo thí', info: hoursText(EXAM_HOURS), actions: [register] });
 }
 
 function render() {
-  rooms.replaceChildren(...STUDY_HALLS.map(hallRow), row('Trường khảo thí', hoursText(EXAM_HOURS), [button('Đăng ký thi', true, openExamHall)]));
+  rooms.replaceChildren(...STUDY_HALLS.map(hallRow), examHallRow());
   gameButton.disabled = busy();
 }
 

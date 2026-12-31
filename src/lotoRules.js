@@ -197,7 +197,21 @@ export const blankMarks = () => OPEN.repeat(LOTO_CELLS);
 
 const setMark = (marks, cell, mark) => marks.slice(0, cell) + mark + marks.slice(cell + 1);
 
-export const reopenWrong = (marks) => marks.replaceAll(LOCKED, OPEN);
+export function trackWrong(marks, wrong, index) {
+  const tracked = {};
+  for (let cell = 0; cell < marks.length; cell++) {
+    if (marks[cell] === LOCKED) tracked[cell] = Number.isInteger(wrong?.[cell]) ? wrong[cell] : index;
+  }
+  return tracked;
+}
+
+export function reopenWrong(marks, wrong, index) {
+  let next = marks;
+  for (const [cell, lockedAt] of Object.entries(wrong)) {
+    if (index - lockedAt >= LOTO.wrongCalls) next = setMark(next, Number(cell), OPEN);
+  }
+  return next;
+}
 
 export function applyTap(card, marks, called, cell) {
   if (!(cell >= 0 && cell < card.length) || marks[cell] !== OPEN) return { marks, result: null };
@@ -222,7 +236,11 @@ export function npcCall(card, marks, call, pool, respond, rand = Math.random) {
   return next;
 }
 
-export const hasBingo = (marks) => LINES.some((line) => line.every((cell) => marks[cell] === HIT));
+const lineDone = (marks, line) => line.every((cell) => marks[cell] === HIT);
+
+export const hasBingo = (marks) => LINES.some((line) => lineDone(marks, line));
+
+export const bingoCells = (marks) => new Set(LINES.filter((line) => lineDone(marks, line)).flat());
 
 export function nearBingo(marks) {
   if (hasBingo(marks)) return false;
