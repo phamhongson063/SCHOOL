@@ -481,7 +481,7 @@ export const ABSORB = {
 
 export const ARENA = {
   decks: ['n2', 'kanjiN2', 'kanjiN3'],
-  size: 12,
+  size: 16,
   matches: 8,
   stages: 8,
   schedule: [{ hours: [20, 21, 22] }],
@@ -504,7 +504,7 @@ export const ARENA = {
   speed: 0.4,
   seconds: 15,
   hardSeconds: 10,
-  read: 5,
+  read: 4,
   turns: 10,
   tiers: { easy: 2, hard: 6 },
   combo: { step: 0.15, max: 3 },
@@ -524,7 +524,7 @@ export const TOWNHALL = {
   reserveDays: 5,
   spend: 0.45,
   blessingShare: 0.3,
-  arenaPrize: 800,
+  arenaPrize: 1100,
   history: 14,
   lanternShare: 0.2,
   questShare: 0.15,
