@@ -26,6 +26,32 @@ export function stopVoice() {
   playing.done();
 }
 
+function startClip(clip, done, from = 0, length = clip.duration) {
+  const source = ctx.createBufferSource();
+  source.buffer = clip;
+  source.connect(ctx.destination);
+  source.done = done;
+  source.onended = () => {
+    if (current !== source) return;
+    current = null;
+    hushMusic(false);
+    done();
+  };
+  hushMusic(true);
+  source.start(0, from, length);
+  current = source;
+}
+
+export async function playTake({ buffer, from, length }, done = () => {}) {
+  if (!ctx) return false;
+  stopVoice();
+  const ticket = generation;
+  if (ctx.state !== 'running') await ctx.resume().catch(() => {});
+  if (ticket !== generation || ctx.state !== 'running') return false;
+  startClip(buffer, done, from, length);
+  return true;
+}
+
 export async function playVoice(name, done = () => {}) {
   if (!ctx) return false;
   stopVoice();
@@ -38,18 +64,6 @@ export async function playVoice(name, done = () => {}) {
     return false;
   }
   if (ticket !== generation || !clip || ctx.state !== 'running') return false;
-  const source = ctx.createBufferSource();
-  source.buffer = clip;
-  source.connect(ctx.destination);
-  source.done = done;
-  source.onended = () => {
-    if (current !== source) return;
-    current = null;
-    hushMusic(false);
-    done();
-  };
-  hushMusic(true);
-  source.start();
-  current = source;
+  startClip(clip, done);
   return true;
 }

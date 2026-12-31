@@ -15,7 +15,8 @@ import { unitLabel } from './examHall.js';
 import { classTeacherOf } from './npcIds.js';
 import { dayOf, gameNow } from './clock.js';
 import { joinPieces, rewardSpeech, scoreSpeech, scoreWordlessSpeech, speechKeys, speechLines, speechSegments } from './speaking.js';
-import { playVoice, stopVoice } from './voiceClips.js';
+import { playTake, playVoice, stopVoice } from './voiceClips.js';
+import { canRecord, createTake } from './voiceRecorder.js';
 import { shuffle } from './random.js';
 import { el } from './dialog.js';
 import { LETTERS } from './format.js';
@@ -32,6 +33,7 @@ const SPEAK_WRONG_VOLUME = 0.3;
 const SPEAK_CORRECT_VOLUME = 0.1;
 const SPEAK_SILENCE = 3000;
 const SPEAK_START_WAIT = 6000;
+const SPEAK_STOP_WAIT = 4000;
 const MIC_BLOCKED = new Set(['not-allowed', 'service-not-allowed']);
 const MIC_FATAL = new Set([...MIC_BLOCKED, 'audio-capture', 'network', 'language-not-supported']);
 
@@ -137,7 +139,12 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   let speakLines = [];
   let speakLine = 0;
   let speakMarks = [];
+  let speakTakes = [];
+  let replaying = null;
+  let afterReplay = null;
   let micState = 'idle';
+  let micCount = 0;
+  let micAllowed = false;
   let listening = null;
 
   showFurigana(loadFurigana());
@@ -294,8 +301,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function stopMode() {
     endDrill();
-    stopVoice();
     stopSpeak();
+    stopVoice();
     body.classList.remove('reading');
     passageBox.hidden = true;
     passage = null;
@@ -767,16 +774,30 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function setMic(state, count = 0) {
     micState = state;
-    mic.disabled = state === 'busy' || state === 'wait';
-    mic.classList.toggle('listening', state === 'listening');
-    mic.textContent = state === 'wait' ? String(count) : '🎤';
+    micCount = count;
+    paintMic();
   }
 
-  function stopSpeak() {
+  function paintMic() {
+    const recording = micState === 'listening';
+    mic.disabled = micState === 'busy' || micState === 'wait' || replaying !== null;
+    mic.classList.toggle('listening', recording);
+    mic.textContent = micState === 'wait' ? String(micCount) : '🎤';
+    for (const button of example.querySelectorAll('.speak-replay')) button.disabled = recording;
+  }
+
+  function dropSpeak() {
     speakRun += 1;
     const recognition = listening;
     listening = null;
     recognition?.abort();
+    speakTakes = [];
+    replaying = null;
+    afterReplay = null;
+  }
+
+  function stopSpeak() {
+    dropSpeak();
     speakArea.hidden = true;
     scoreText.textContent = '';
     micState = 'idle';
@@ -804,6 +825,61 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     return node;
   }
 
+  function replayButton(at) {
+    const playing = replaying === at;
+    const button = el('button', 'speak-replay', playing ? '■' : '▶\uFE0E');
+    button.type = 'button';
+    button.setAttribute('aria-label', playing ? 'Dừng' : 'Nghe lại');
+    button.classList.toggle('playing', playing);
+    button.classList.toggle('empty', !speakTakes[at]);
+    button.disabled = micState === 'listening';
+    button.addEventListener('click', () => toggleReplay(at));
+    return button;
+  }
+
+  async function toggleReplay(at) {
+    if (replaying === at) {
+      stopVoice();
+      endReplay(speakRun, at);
+      return;
+    }
+    const take = speakTakes[at];
+    if (!take || micState === 'listening') return;
+    const token = speakRun;
+    const done = () => endReplay(token, at);
+    replaying = at;
+    paintMic();
+    renderSpeech();
+    if (!(await playTake(take, done))) done();
+  }
+
+  function endReplay(token, at) {
+    if (token !== speakRun || replaying !== at) return;
+    const run = afterReplay;
+    replaying = null;
+    afterReplay = null;
+    paintMic();
+    renderSpeech();
+    run?.();
+  }
+
+  function advance(run) {
+    later(() => {
+      if (replaying === null) run();
+      else afterReplay = run;
+    }, SPEAK_PAUSE);
+  }
+
+  async function keepTake(take, graded, outcome) {
+    const takes = speakTakes;
+    const at = speakLine;
+    if (graded) takes[at] = null;
+    const clip = await take.finish(outcome);
+    if (!graded || !clip || takes !== speakTakes) return;
+    takes[at] = clip;
+    renderSpeech();
+  }
+
   function renderSpeech() {
     const ja = el('p', 'study-example-ja');
     ja.lang = 'ja';
@@ -816,6 +892,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       words.append(...speechSegments(item.text).map((segment, at) => segmentNode(segment, misses ? misses.has(at) : undefined)));
       const row = speakerLine(item.speaker, words, 'study-line speak-line');
       row.classList.toggle('now', i === speakLine);
+      if (speakTakes[i] || canRecord()) row.append(replayButton(i));
       ja.append(row);
     });
     vi.append(...speakLines.filter((item) => item.vi).map((item) => translationLine(item.speaker, item.vi)));
@@ -849,10 +926,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function nextDialog() {
     if (mode !== 'speak' || speakShown < SPEAK.dialogSeconds) return;
-    speakRun += 1;
-    const recognition = listening;
-    listening = null;
-    recognition?.abort();
+    dropSpeak();
     pos += 1;
     if (pos >= order.length) {
       endSit();
@@ -863,7 +937,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function finishDialog() {
     rewardSpeech(PLAYER, deckId, current, dayOf(gameNow()));
-    later(replayDialog, SPEAK_PAUSE);
+    advance(replayDialog);
   }
 
   function cooldown(left) {
@@ -891,7 +965,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     sounds?.correct(SPEAK_CORRECT_VOLUME);
     setMic('busy');
     speakLine += 1;
-    later(playLine, SPEAK_PAUSE);
+    if (speakLine < speakLines.length) advance(playLine);
+    else later(playLine, SPEAK_PAUSE);
   }
 
   function listen() {
@@ -912,15 +987,22 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     let micOpened = false;
     let spoke = false;
     let recognition = null;
+    const take = createTake();
     const session = {
       stop() {
         done = true;
         clearTimeout(quiet);
+        take.stop();
+        quiet = setTimeout(() => {
+          recognition?.abort();
+          settle();
+        }, SPEAK_STOP_WAIT);
         recognition?.stop();
       },
       abort() {
         done = true;
         clearTimeout(quiet);
+        take.stop();
         recognition?.abort();
       },
     };
@@ -933,6 +1015,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       clearTimeout(quiet);
       if (!live()) return;
       listening = null;
+      keepTake(take, Boolean(heards || (spoke && wordless)), { heard: Boolean(heards || spoke), failure });
       if (heards) {
         judge(heards);
         return;
@@ -952,6 +1035,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
       recognition.continuous = true;
       recognition.onaudiostart = () => {
         micOpened = true;
+        micAllowed = true;
+        take.open();
       };
       recognition.onspeechstart = () => {
         spoke = true;
@@ -987,6 +1072,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     scoreText.textContent = '';
     setMic('listening');
     wait(SPEAK_START_WAIT);
+    if (micAllowed) take.open();
     try {
       open();
     } catch {
