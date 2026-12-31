@@ -9439,33 +9439,39 @@ body.practice .practice-stats {
 }
 
 .practice-row {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas:
-    'name action'
-    'info action'
-    'bar action';
+    'name total action'
+    'info info action'
+    'bar bar action';
   align-content: center;
   min-height: 78px;
   box-sizing: border-box;
 }
 
-.practice-row.featured {
+.practice-row.here {
   border-color: var(--lacquer);
 }
 
-.practice-row.here {
-  grid-template-areas:
-    'name info'
-    'bar bar'
-    'action action';
+.practice-row.done {
+  background: rgba(63, 143, 90, 0.16);
+}
+
+.practice-row.done .exam-info {
+  color: #2e6e46;
+  font-weight: 700;
 }
 
 .practice-row .exam-info {
   font-variant-numeric: tabular-nums;
 }
 
-.practice-row .exam-info:empty {
-  display: none;
+.practice-total {
+  grid-area: total;
+  color: var(--wood);
+  font: 500 12px/1.3 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .practice-bar {
@@ -9487,8 +9493,16 @@ body.practice .practice-stats {
 .practice-actions {
   grid-area: action;
   display: grid;
-  grid-template-columns: repeat(2, 58px);
+  grid-template-columns: 90px 78px;
   gap: 8px;
+}
+
+.practice-row.here {
+  grid-template-areas:
+    'name name total'
+    'info info info'
+    'bar bar bar'
+    'action action action';
 }
 
 .practice-row.here .practice-actions {
@@ -9496,6 +9510,23 @@ body.practice .practice-stats {
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
   margin-top: 8px;
+}
+
+@media (max-width: 480px) {
+  .practice-row {
+    grid-template-areas:
+      'name name total'
+      'info info info'
+      'bar bar bar'
+      'action action action';
+  }
+
+  .practice-actions {
+    grid-template-columns: none;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    margin-top: 8px;
+  }
 }
 
 .practice-row button {

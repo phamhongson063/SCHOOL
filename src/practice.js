@@ -5,7 +5,6 @@ import { traits } from './traits.js';
 import { quests } from './quests.js';
 import { createArena } from './arena.js';
 import { createStudy } from './study.js';
-import { lastStudy } from './lastStudy.js';
 import { createExams } from './exams.js';
 import { createExamHall, passedInternalReason, qualifyMail, qualifyTag, retakeReason } from './examHall.js';
 import { createInternalDialog } from './internalDialog.js';
@@ -21,7 +20,9 @@ import { loadItemImages } from './itemArt.js';
 import { leaveRoom } from './lodging.js';
 import { createRoomSeats } from './roomSeats.js';
 import { STUDY_HALLS, STUDY_SEATS_PER_HALL } from './studyHallList.js';
-import { DECKS, READINGS } from './studyDecks.js';
+import { DECKS, READINGS, RELEARN } from './studyDecks.js';
+import { DAY_STAGE, studyDay } from './studyDay.js';
+import { openPassages } from './reading.js';
 import { EXAM_HOURS, examOpen } from './examRules.js';
 import { CERTIFY, ENERGY } from './config.js';
 import { clockText, dateText, dayOf, gameNow, hoursText } from './clock.js';
@@ -58,6 +59,7 @@ const seats = createRoomSeats(
 let seat = null;
 let examSeated = false;
 let noteTimer = 0;
+let paintedStamp = '';
 
 const now = () => performance.now() / 1000;
 const minutes = () => gameNow();
@@ -227,39 +229,73 @@ function progressBar(ratio) {
   return bar;
 }
 
-function row({ name, info = '', ratio = null, actions, className = '' }) {
+function row({ name, info = '', total = '', ratio = null, actions, className = '' }) {
   const node = el('div', `exam-row practice-row ${className}`);
   const box = el('span', 'practice-actions');
   box.append(...actions);
-  node.append(el('strong', '', name), el('span', 'exam-info', info));
+  node.append(el('strong', '', name), el('span', 'practice-total', total), el('span', 'exam-info', info));
   if (ratio !== null) node.append(progressBar(ratio));
   node.append(box);
   return node;
 }
 
-const hallRatio = (deck) => (DECKS[deck] ? certify.certifiedCount(PLAYER, deck) / certify.deckSize(deck) : null);
+const STAGE_TEXT = {
+  [DAY_STAGE.learn]: ({ learned, total }) => `Hôm nay ${learned}/${total}`,
+  [DAY_STAGE.internal]: () => 'Đã học xong · chờ thi nội bộ',
+  [DAY_STAGE.exam]: () => 'Chờ khảo thí',
+  [DAY_STAGE.passed]: () => '✓ Xong hôm nay',
+  [DAY_STAGE.spent]: () => 'Hết lượt thi · mai thi tiếp',
+  [DAY_STAGE.finished]: () => '✓ Đã học hết bộ',
+  [DAY_STAGE.idle]: () => 'Hôm nay không có bài mới',
+  [DAY_STAGE.empty]: () => {
+    const waiting = certify.relearnWaiting(PLAYER);
+    return waiting ? `Đã quên ${waiting}/${CERTIFY.relearnGroup} ${RELEARN.unit}` : `Không có ${RELEARN.unit} cần học lại`;
+  },
+};
+const DONE_STAGES = new Set([DAY_STAGE.passed, DAY_STAGE.finished]);
 
-function hallInfo(deck) {
-  if (seat?.deck === deck) return 'Đang ngồi học';
-  const wait = seats.waitLeft(deck, PLAYER, now());
-  if (wait > 0) return `Đợi ${Math.ceil(wait / 60)} phút`;
-  if (!DECKS[deck]) return '';
-  return `🎓 ${certify.certifiedCount(PLAYER, deck)}/${certify.deckSize(deck)} · ${Math.floor(hallRatio(deck) * 100)}%`;
+const dayPlan = (deck) => (READINGS[deck] ? null : studyDay(PLAYER, deck));
+
+function dayText(deck, plan) {
+  if (plan) return STAGE_TEXT[plan.stage](plan);
+  return `Đã mở ${openPassages(PLAYER, deck).length}/${READINGS[deck].passages.length} bài`;
 }
 
-function featuredDeck() {
-  const deck = seat?.deck ?? lastStudy.deck;
-  return STUDY_HALLS.some((hall) => hall.deck === deck) ? deck : STUDY_HALLS[0].deck;
+function hallInfo(deck, plan) {
+  const text = dayText(deck, plan);
+  if (seat?.deck === deck) return `Đang ngồi học · ${text}`;
+  const wait = seats.waitLeft(deck, PLAYER, now());
+  return wait > 0 ? `${text} · đợi ${Math.ceil(wait / 60)} phút` : text;
+}
+
+const hallTotal = (deck) => (DECKS[deck] ? `🎓 ${certify.certifiedCount(PLAYER, deck)}/${certify.deckSize(deck)}` : '');
+
+function dayRatio(plan) {
+  if (!plan || plan.stage === DAY_STAGE.empty || plan.stage === DAY_STAGE.idle) return null;
+  return plan.total ? plan.learned / plan.total : 1;
+}
+
+function examButton(deck, name, { stage, openExam }) {
+  const learning = stage === DAY_STAGE.learn;
+  if (!openExam && !learning) return null;
+  const look = learning ? 'sched-ghost' : 'sched-primary';
+  if (openExam === DAY_STAGE.exam) return button('Khảo thí', look, openExamHall, { label: `Khảo thí ${name}` });
+  return button('Thi', look, () => askInternal(deck), { blocked: busy() || !openExam, label: `Thi nội bộ ${name}` });
+}
+
+function seatButtons(deck, name, stage) {
+  const look = stage === DAY_STAGE.learn ? 'sched-primary' : 'practice-soft';
+  if (seat?.deck !== deck) return [button('Vào phòng', look, () => sitStudy(deck), { blocked: busy() || stage === DAY_STAGE.empty, label: `Vào phòng ${name}` })];
+  const leave = button('Rời ghế', 'sched-ghost', standUp, { blocked: examSeated });
+  return study.visible ? [leave] : [button('Tiếp tục', look, () => study.show(), { blocked: examSeated }), leave];
 }
 
 function hallRow({ deck, name }) {
-  const here = seat?.deck === deck;
-  const featured = featuredDeck() === deck;
-  const actions = here
-    ? [...(study.visible ? [] : [button('Tiếp tục', 'sched-primary', () => study.show(), { blocked: examSeated })]), button('Rời ghế', 'sched-ghost', standUp, { blocked: examSeated })]
-    : [button('Học', featured ? 'sched-primary' : 'practice-soft', () => sitStudy(deck), { label: `Học ${name}` })];
-  if (!READINGS[deck]) actions.push(button('Thi', 'sched-ghost', () => askInternal(deck), { label: `Thi nội bộ ${name}` }));
-  return row({ name, info: hallInfo(deck), ratio: hallRatio(deck), actions, className: here ? 'featured here' : featured ? 'featured' : '' });
+  const plan = dayPlan(deck);
+  const stage = plan?.stage ?? null;
+  const look = [seat?.deck === deck && 'here', DONE_STAGES.has(stage) && 'done'].filter(Boolean).join(' ');
+  const actions = [...seatButtons(deck, name, stage), plan && examButton(deck, name, plan)].filter(Boolean);
+  return row({ name, info: hallInfo(deck, plan), total: hallTotal(deck), ratio: dayRatio(plan), actions, className: look });
 }
 
 function examHallRow() {
@@ -267,9 +303,16 @@ function examHallRow() {
   return row({ name: 'Trường khảo thí', info: hoursText(EXAM_HOURS), actions: [register] });
 }
 
+const hallsStamp = () => STUDY_HALLS.map(({ deck }) => hallInfo(deck, dayPlan(deck))).join('|');
+
 function render() {
+  paintedStamp = hallsStamp();
   rooms.replaceChildren(...STUDY_HALLS.map(hallRow), examHallRow());
   gameButton.disabled = busy();
+}
+
+function refreshHalls() {
+  if (!study.visible && hallsStamp() !== paintedStamp) render();
 }
 
 function paintStats() {
@@ -320,5 +363,8 @@ paintSleep();
 render();
 tickEnergy();
 setInterval(tickEnergy, ENERGY_TICK_MS);
-setInterval(paintClock, CLOCK_TICK_MS);
+setInterval(() => {
+  paintClock();
+  refreshHalls();
+}, CLOCK_TICK_MS);
 loadingDone();

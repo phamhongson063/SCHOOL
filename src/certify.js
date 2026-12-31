@@ -545,6 +545,10 @@ export const certify = {
   examTaken(actor, deck) {
     return examClosed(deckState(actor, deck));
   },
+  passedToday(actor, deck) {
+    const state = deckState(actor, deck);
+    return examsToday(state) > 0 && state.examPassed;
+  },
   retaking(actor, deck) {
     return examsToday(deckState(actor, deck)) > 0;
   },
@@ -775,6 +779,10 @@ export const certify = {
   relearnRetaking(actor) {
     const state = relearnState(actor);
     return state.examDay === state.day && !state.examPassed;
+  },
+  relearnPassedToday(actor) {
+    const state = relearnState(actor);
+    return state.examDay === state.day && state.examPassed;
   },
   relearnExamFee(actor) {
     return this.relearnRetaking(actor) ? CERTIFY.retakeFee : CERTIFY.examFee;

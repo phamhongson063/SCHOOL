@@ -1,4 +1,3 @@
-import { lastStudy } from './lastStudy.js';
 import { DECKS, DECK_IDS, READINGS, RELEARN, MARKS, deckOf, plainText, unitOf } from './studyDecks.js';
 import { blankChoices, openPassages, pickPassage, readingFee } from './reading.js';
 import { certify } from './certify.js';
@@ -1327,7 +1326,6 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     takeInternal,
     open(id = DECK_IDS[0]) {
       useDeck(id);
-      lastStudy.note(id);
       seated = true;
       paid = new Set();
       weakDrilled = false;
