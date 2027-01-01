@@ -18,7 +18,7 @@ export function trainSpoils(purse, { foes, zone, boss = false }, now, rand = Mat
     if (granted) stones[stone] = (stones[stone] ?? 0) + granted;
   };
   if (boss) {
-    if (!petQuota.take(id, 'caveBoss', 1, day)) return { stones, gain: 0, levels: 0 };
+    if (!petQuota.take(id, 'caveBoss', 1, day)) return { stones, gain: 0, ready: false };
     give('evolve', 'evolve', RULES.boss.stones.evolve);
     give(rand() < 0.5 ? 'fierce' : 'spirit', 'branch', RULES.boss.stones.branch);
   } else if (rand() < RULES.zones[zone].stoneOdds) give('evolve', 'evolve', 1);

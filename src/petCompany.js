@@ -18,7 +18,7 @@ const BUBBLE_ABOVE = 0.38;
 const GAP = { shy: 1.9, close: 1.15 };
 const TOP_LEVEL = 5;
 const EASE = 7;
-const REACTION = { feed: 2.6, stroke: 2, cheer: 1.6, evolve: 2.6 };
+const REACTION = { feed: 2.6, stroke: 2, cheer: 1.6, evolve: 2.6, level: 2.2 };
 const MORPH = { gather: 1.5, fade: 0.9, color: { grown: 0xfff3c4, fierce: 0xffb25a, spirit: 0xbdf6ff, warlord: 0xff7a3a, celestial: 0xffe6a0, overlord: 0xff5a2a, divine: 0xfff6d8 } };
 const HOP = { height: 0.16, beat: 7.5 };
 const POP = 0.3;
@@ -29,7 +29,7 @@ const FRAIL = 0.3;
 const BLINK = { every: 3.4, span: 0.13 };
 const NAME_COLOR = '#ffe9c9';
 
-const GONE = new Set(['away', 'inn', 'arena', 'boar']);
+const GONE = new Set(['away', 'inn']);
 
 function villagerBody(member) {
   const seated = member.state === 'seated';
@@ -38,7 +38,7 @@ function villagerBody(member) {
   return { x, y, z, facing: member.facing, speed: seated ? 0 : member.velocity, settled: seated || member.state === 'resting' };
 }
 
-export function createPetCompany({ scene, self, selfBody, members, floorAt, clearAt, crowd = () => [], barred = () => false }) {
+export function createPetCompany({ scene, self, selfBody, members, floorAt, clearAt, crowd = () => [] }) {
   const root = new THREE.Group();
   scene.add(root);
   const views = new Map();
@@ -333,9 +333,8 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
       now = t;
       moving = false;
       bodies = crowd();
-      const allowed = (body) => (body && !barred(body) ? body : null);
-      step(self, allowed(selfBody()), dt, t, camera);
-      for (const member of members()) step(member.id, allowed(villagerBody(member)), dt, t, camera);
+      step(self, selfBody(), dt, t, camera);
+      for (const member of members()) step(member.id, villagerBody(member), dt, t, camera);
     },
   };
 }

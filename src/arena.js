@@ -436,7 +436,7 @@ export function createArena({ ledger, roster = () => [], present = () => false }
     const total = places.reduce((sum, place) => sum + place.weight, 0);
     const drafted = new Set(event.drafted ?? []);
     let paid = 0;
-    event.places = places.map(({ rank, id, wins, damage, weight }) => {
+    event.places = places.map(({ rank, id, wins, damage, weight, fought }) => {
       const money = total > 0 ? Math.floor((event.pot * weight) / total) : 0;
       const cut = drafted.has(id) ? Math.round(money * ARENA.draftCut) : 0;
       const intellect = economy.grantArenaIntellect(id, dayOf(event.at), wins * ARENA.intellectPerWin);
@@ -444,7 +444,7 @@ export function createArena({ ledger, roster = () => [], present = () => false }
       if (intellect > 0) ledger.purse(id).addIntellect(intellect);
       if (damage > 0) state.damage[id] = (state.damage[id] ?? 0) + damage;
       paid += money;
-      return { rank, id, wins, damage, money: money - cut, intellect };
+      return { rank, id, wins, damage, money: money - cut, intellect, fought };
     });
     economy.returnArena(event.pot - paid);
     for (const place of event.places) place.money += economy.payPrize(ledger.purse(place.id), damageMoney(place.damage), 'arena');

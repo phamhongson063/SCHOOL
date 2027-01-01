@@ -4,7 +4,7 @@ import { charmId, stoneId } from './inventory.js';
 import { pickWeighted } from './lifeRules.js';
 import { petCards } from './petCards.js';
 import { pets } from './petHome.js';
-import { PET_ICON, adoptOdds, altarOdds, boardOdds, careOdds, eats, feedOdds, foodWeight, catchesAt, leadWeight, sellOdds } from './petRules.js';
+import { PET_ICON, adoptOdds, altarOdds, boardOdds, careOdds, eats, feedOdds, foodWeight, catchesAt, leadWeight, sellOdds, raiseOdds } from './petRules.js';
 import { runDuel } from './petDuel.js';
 import { answerTrain, learnedShare, trainDeck } from './raidQuiz.js';
 import { petWilds } from './petWilds.js';
@@ -24,6 +24,7 @@ const BOARD_KEY = 'pet:board';
 const ALTAR_SECONDS = 0.6;
 const RITE_SECONDS = 8;
 const CARE_KEY = 'pet:care';
+const RAISE_KEY = 'pet:raise';
 const STAR_KEY = 'pet:star';
 const STAR_PLAN_DAYS = 7;
 const MATE_PULL = 1.2;
@@ -451,6 +452,16 @@ export class PetBehavior {
     return fed;
   }
 
+  raisePets(now, hour) {
+    for (const pet of pets.list(this.id, now).sort((a, b) => b.lead - a.lead)) {
+      const needs = pets.raiseNeeds(this.purse, pet.no);
+      if (!needs?.ready) continue;
+      const evolving = pets.evolveNeeds(this.purse, now)?.stones.find(({ stone }) => stone === 'evolve');
+      const odds = raiseOdds({ delays: !!evolving && needs.have - needs.need < evolving.need, fresh: traits.fresh(this.id, RAISE_KEY, now) });
+      if (luck(`raise:${pet.no}`, this.id, hour) < odds && pets.raise(this.purse, pet.no)) traits.tire(this.id, RAISE_KEY, now);
+    }
+  }
+
   growTree(pet, now, hour) {
     const { price, reserve } = PET.tree.wash;
     if (luck('wash', this.id, hour) < washOdds(pet)) {
@@ -471,6 +482,7 @@ export class PetBehavior {
     this.petHour = hour;
     const pet = pets.view(this.id, ctx.minutes);
     if (!pet) return null;
+    this.raisePets(ctx.minutes, hour);
     this.growTree(pet, ctx.minutes, hour);
     if (this.tendCards()) return 'card';
     if (this.feedsPet(pet, ctx.minutes, hour)) return 'feed';

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { gameNow } from './clock.js';
 import { PET } from './config.js';
 import { ITEMS, stoneId } from './inventory.js';
+import { mobElement } from './petAffinity.js';
 import { pets } from './petHome.js';
 import { MobActor, PetActor } from './trainActors.js';
 import { FIELD } from './trainPlaces.js';
@@ -74,9 +75,10 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
   }
 
   function report(events, blow = 1) {
-    for (const { type, side, amount, status, who } of events) {
+    for (const { type, side, amount, status, who, edge } of events) {
       if (type === 'damage') {
         hud.burst(onScreen(side, who), String(amount), 'hit', blow > 1);
+        if (edge > 1) hud.burst({ ...onScreen(side, who), y: onScreen(side, who).y - 46 }, 'Khắc hệ!', 'edge');
         hud.jolt(side, who);
         actorOf(side, who).act('hurt', toward(side), blow);
         fx.struck(middle(side, who), HURT_COLOR, blow > 1 ? 1.7 : 1.15);
@@ -268,15 +270,15 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
     view = 'win';
     hud.result('win');
     hud.intend(null);
-    const { stones, gain, levels } = trainSpoils(purse, encounter, gameNow());
+    const { stones, gain, ready } = trainSpoils(purse, encounter, gameNow());
     const gifts = Object.entries(stones).map(([stone, count]) => ` · +${count} ${ITEMS[stoneId(stone)].icon}`).join('');
     sounds.correct();
     hud.say(`Thắng rồi! ${gain > 0 ? `+${gain} exp` : 'Hết lượt exp hôm nay'}${gifts}`);
     await pause(0.6);
     if (gain > 0) hud.burst(onScreen('me'), `+${gain} exp`, 'exp');
     await pause(1.8);
-    if (levels > 0) {
-      hud.say(`${pet.name} lên Lv ${pets.view(self).lv}!`);
+    if (ready) {
+      hud.say(`${pet.name} đủ exp lên Lv ${pets.view(self).lv + 1}!`);
       fx.caught(middle('me'));
       await pause(1.6);
     }
@@ -302,7 +304,7 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
     field.show(zone);
     cast.visible = true;
     session.foes = foes.map((foe, who) => new MobActor(cast, foe, foeSpot(who, foes.length), facing(BACK)));
-    hud.open(foes.map(({ kind, lv, boss }) => `${boss ? '👑 ' : ''}${TRAIN_MOBS[kind].name} · Lv ${lv}`));
+    hud.open(foes.map(({ kind, lv, boss }) => ({ title: `${boss ? '👑 ' : ''}${TRAIN_MOBS[kind].name} · Lv ${lv}`, element: mobElement(kind) })));
     enter(pet);
     session.entered = true;
     hud.show(session.duel);

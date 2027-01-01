@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { elementOf, mobElement } from './petAffinity.js';
 import { PET } from './config.js';
 import { createBubble } from './bubble.js';
 import { createBlobShadow } from './groundfx.js';
@@ -72,7 +73,7 @@ export function createTrainCave({ zone, here, shown, visitor, eye, pet, bossRead
     const own = pet();
     const [{ kind, lv }] = body.foes;
     const color = boss ? NAME.boss : own && tooStrong(own, lv) ? NAME.risky : NAME.calm;
-    const text = `${boss ? '👑 ' : ''}${TRAIN_MOBS[kind].name}${body.foes.length > 1 ? ` ×${body.foes.length}` : ''} · Lv ${lv}`;
+    const text = `${boss ? '👑 ' : ''}${elementOf(mobElement(kind)).glyph} ${TRAIN_MOBS[kind].name}${body.foes.length > 1 ? ` ×${body.foes.length}` : ''} · Lv ${lv}`;
     if (body.named === text + color) return;
     body.named = text + color;
     body.bubble.setName(text, color);

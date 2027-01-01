@@ -3,6 +3,7 @@ import { PetDuel, petStats } from './petDuel.js';
 import { clamp } from './math.js';
 import { pickWeighted } from './lifeRules.js';
 import { skillsOf } from './petSkills.js';
+import { edgeOf, mobElement } from './petAffinity.js';
 
 const RULES = PET.train;
 const move = (id, name, icon, power, fx, color, effect = null) => ({ id, name, icon, power, fx, color, effect, qi: 0 });
@@ -57,8 +58,10 @@ export function gatherFoes(zone, { kind = null, lv = null } = {}, rand = Math.ra
 
 export const bossFoes = () => [{ kind: 'titan', lv: RULES.boss.lv, boss: true }];
 
+const zoneEdge = (pet, kinds) => kinds.reduce((sum, kind) => sum + edgeOf(pet.element, mobElement(kind)) / edgeOf(mobElement(kind), pet.element), 0) / kinds.length;
+
 export function pickZone(pet, roll) {
-  const options = RULES.zones.map(({ levels: [low, high] }, zone) => ({ zone, weight: pet.lv + RULES.riskyGap > low ? Math.exp(-(((pet.lv - (low + high) / 2) / RULES.zoneReach) ** 2)) : 0 }));
+  const options = RULES.zones.map(({ levels: [low, high], kinds }, zone) => ({ zone, weight: pet.lv + RULES.riskyGap > low ? zoneEdge(pet, kinds) * Math.exp(-(((pet.lv - (low + high) / 2) / RULES.zoneReach) ** 2)) : 0 }));
   return (pickWeighted(options, () => roll) ?? { zone: 0 }).zone;
 }
 
@@ -72,8 +75,8 @@ export function pickMode(pet, foes, { learned, freshOf }, rand = Math.random) {
 export class TrainDuel extends PetDuel {
   constructor({ pet, foes, zone, power = 1, rand = Math.random }) {
     const stats = (foe) => mobStats(foe, zone, { crowd: foes.length, power });
-    super({ pet, species: pet.species, foe: { stats: stats(foes[0]), skills: [] }, rand });
-    this.foes = foes.map((foe) => ({ ...this.sideFor(stats(foe), []), ...foe, intent: null, sincePower: 0 }));
+    super({ pet, species: pet.species, foe: { stats: stats(foes[0]), skills: [], element: mobElement(foes[0].kind) }, rand });
+    this.foes = foes.map((foe) => ({ ...this.sideFor(stats(foe), [], 1, mobElement(foe.kind)), ...foe, intent: null, sincePower: 0 }));
     [this.foe] = this.foes;
     this.round = 1;
     this.enter(pet);
@@ -82,7 +85,7 @@ export class TrainDuel extends PetDuel {
 
   enter(pet) {
     this.pet = pet;
-    this.me = { ...this.sideFor(petStats(pet), trainSkills(pet), pet.health), qi: RULES.startQi, guard: 0 };
+    this.me = { ...this.sideFor(petStats(pet), trainSkills(pet), pet.health, pet.element), qi: RULES.startQi, guard: 0 };
   }
 
   get standing() {

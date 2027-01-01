@@ -4,6 +4,7 @@ import { clamp } from './math.js';
 import { createStore, readSaved } from './persist.js';
 import { PET_CARD } from './inventory.js';
 import { petStats } from './petDuel.js';
+import { bossElement, edgeOf, elementOf } from './petAffinity.js';
 import { petQuota } from './petQuota.js';
 import { skillLift } from './petSkills.js';
 import { washDrops } from './petTree.js';
@@ -39,7 +40,7 @@ const cleanMob = (raw) => (Number.isInteger(raw?.no) && raw.hp > 0 && raw.max >=
 
 function cleanFighter(raw) {
   const fine = raw && ['hp', 'max', 'attack', 'accuracy', 'since', 'damage'].every((name) => Number.isFinite(raw[name]));
-  return fine ? { hp: raw.hp, max: raw.max, attack: raw.attack, accuracy: raw.accuracy, since: raw.since, damage: raw.damage, cheer: Number.isInteger(raw.cheer) && raw.cheer > 0 ? Math.min(RULES.quiz.most, raw.cheer) : 0, slipped: raw.slipped === true, left: raw.left === true } : null;
+  return fine ? { hp: raw.hp, max: raw.max, attack: raw.attack, accuracy: raw.accuracy, since: raw.since, damage: raw.damage, cheer: Number.isInteger(raw.cheer) && raw.cheer > 0 ? Math.min(RULES.quiz.most, raw.cheer) : 0, slipped: raw.slipped === true, left: raw.left === true, element: elementOf(raw.element) ? raw.element : null } : null;
 }
 
 function load() {
@@ -81,12 +82,12 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     emit({ type: 'faint', id });
   }
 
-  function mobsBite(team, at) {
+  function mobsBite(team, at, element) {
     for (const { no } of state.mobs) {
       if (rand() >= RULES.mobs.bite) continue;
       const [id, fighter] = team[Math.floor(rand() * team.length)];
       if (fighter.hp <= 0) continue;
-      wound(id, fighter, Math.min(fighter.hp, Math.round(blow(RULES.mobs.hit, RULES.mobs.hitShare, fighter) * between(0.8, 1.2, rand))), at, { type: 'bite', no });
+      wound(id, fighter, Math.min(fighter.hp, Math.round(blow(RULES.mobs.hit, RULES.mobs.hitShare, fighter) * edgeOf(element, fighter.element) * between(0.8, 1.2, rand))), at, { type: 'bite', no });
     }
   }
 
@@ -95,7 +96,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     if (!pet || pet.restLeft > 0) return null;
     const { attack, accuracy, ...stats } = petStats(pet);
     const hp = Math.round(stats.hp / (1 - stats.armor));
-    return { hp: Math.max(1, Math.round(hp * pet.health)), max: hp, attack: attack * skillLift(pet), accuracy, since: now };
+    return { hp: Math.max(1, Math.round(hp * pet.health)), max: hp, attack: attack * skillLift(pet), accuracy, element: pet.element, since: now };
   }
 
   function substitute(id, now) {
@@ -118,6 +119,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     callBench(at);
     const team = standing(at);
     if (!team.length) return;
+    const foe = bossElement(raid.boss);
     summon(team);
     for (const [id, fighter] of team) {
       if (!answersLive(id) && state.round % RULES.quiz.every === 0) answered(fighter, answerRaid(id, dayOf(at)));
@@ -126,7 +128,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
       if (cheered) fighter.cheer -= 1;
       fighter.slipped = false;
       const hit = rand() < fighter.accuracy;
-      const force = hit ? Math.round(RULES.power * fighter.attack * mood * between(0.8, 1.2, rand)) : 0;
+      const force = hit ? Math.round(RULES.power * fighter.attack * edgeOf(fighter.element, foe) * mood * between(0.8, 1.2, rand)) : 0;
       const mob = state.mobs.length && rand() < RULES.mobs.lure ? state.mobs[Math.floor(rand() * state.mobs.length)] : null;
       if (mob) {
         const amount = Math.min(mob.hp, force);
@@ -147,9 +149,9 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     for (let i = 0; i < count; i++) {
       const [id, fighter] = team[Math.floor(rand() * team.length)];
       if (fighter.hp <= 0) continue;
-      wound(id, fighter, Math.min(fighter.hp, Math.round(blow(RULES.hit, RULES.hitShare, fighter) * soften * between(0.8, 1.2, rand))), at, { type: 'strike' });
+      wound(id, fighter, Math.min(fighter.hp, Math.round(blow(RULES.hit, RULES.hitShare, fighter) * edgeOf(foe, fighter.element) * soften * between(0.8, 1.2, rand))), at, { type: 'strike' });
     }
-    mobsBite(team, at);
+    mobsBite(team, at, foe);
   }
 
   function keepWounds(id, { hp, max, left }, at) {

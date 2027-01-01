@@ -1,6 +1,6 @@
 import { ARENA } from './config.js';
 import { comboOf, roundName, SIDES } from './arena.js';
-import { fighterSpot, stageOf } from './arenaIsland.js';
+import { stageOf } from './arenaIsland.js';
 import { onStage, replayState, resolveAt, skillOf } from './arenaReplay.js';
 import { plainText, unitOf } from './studyDecks.js';
 import { buildQuestion, pickOf, seeded } from './arenaQuestion.js';
@@ -9,6 +9,7 @@ import { LETTERS } from './format.js';
 
 const LATE_MINUTES = 1.5 / 60;
 const CRITICAL = 1.4;
+const HAND_IMPACT = 0.45;
 const other = (side) => (side === 'a' ? 'b' : 'a');
 
 const wordOf = (key) => {
@@ -30,7 +31,7 @@ const setText = (node, text) => {
   if (node.textContent !== text) node.textContent = text;
 };
 
-export function createArenaBattle({ arena, fx, nameOf, portraitOf, here, cast, hidden = () => false, onHit = null, onWatch = null }) {
+export function createArenaBattle({ arena, fx, troupe, nameOf, portraitOf, here, cast, hidden = () => false, onHit = null, onWatch = null }) {
   const hud = document.getElementById('battleHud');
   const views = { a: sideView(hud.querySelector('.battle-side.a')), b: sideView(hud.querySelector('.battle-side.b')) };
   const round = hud.querySelector('.battle-round');
@@ -65,9 +66,12 @@ export function createArenaBattle({ arena, fx, nameOf, portraitOf, here, cast, h
 
 
 
+  const isHeavy = (move) => move.damage >= ARENA.hit * CRITICAL;
+  const moveOf = (match, side, seed, heavy) => troupe.skillOf(match[side], seed, heavy) ?? skillOf(seed);
+
   function fire(key, size, index, match, turnIndex) {
     const turn = match.turns[turnIndex];
-    const spot = (side) => fighterSpot(size, index, side);
+    const spot = (side) => troupe.frontOf(match[side]) ?? troupe.standOf(size, index, match, side);
     const striker = turn.striker;
     for (const side of SIDES) {
       if (!turn[side].correct) fx.label(spot(side), 'Trượt', { color: '#cfc8dc', size: 0.75 });
@@ -78,17 +82,23 @@ export function createArenaBattle({ arena, fx, nameOf, portraitOf, here, cast, h
     }
     const move = turn[striker];
     const rival = other(striker);
-    const skill = skillOf(`${key}:${turnIndex}:${striker}`);
+    const heavy = isHeavy(move);
+    const skill = moveOf(match, striker, `${key}:${turnIndex}:${striker}`, heavy);
     const color = `#${skill.color.toString(16).padStart(6, '0')}`;
-    fx.charge(spot(striker), skill.color);
-    fx.cast(spot(striker), spot(rival), skill.color, move.damage >= ARENA.hit * CRITICAL ? 1.6 : 1);
+    const impact = troupe.strike(match[striker], match[rival], skill, heavy);
+    const landing = impact ?? HAND_IMPACT;
+    if (impact === null) {
+      fx.charge(spot(striker), skill.color);
+      fx.cast(spot(striker), spot(rival), skill.color, heavy ? 1.6 : 1);
+    }
+    troupe.suffer(match[rival], match[striker], landing, heavy);
     fx.label(spot(striker), `${skill.icon} ${skill.name}`, { color, size: 0.95 });
     if (move.combo >= 2) fx.label(spot(striker), `Liên kích ×${comboOf(move.combo).toFixed(1)}`, { color: '#ffe08a', delay: 0.2, lift: 0.5, size: 0.8 });
     if (move.rage) fx.label(spot(striker), '🔥 Bạo nộ!', { color: '#ff5a5a', delay: 0.1, lift: 0.95, size: 0.85 });
-    fx.label(spot(rival), `-${move.damage}`, { color: '#ff6b6b', delay: 0.45, size: 1.25 });
+    fx.label(spot(rival), `-${move.damage}`, { color: '#ff6b6b', delay: landing, size: 1.25 });
     if (turn[rival].blocked) {
-      fx.shield(spot(rival), 0.4);
-      fx.label(spot(rival), '🛡 Đỡ', { color: '#9ad8ff', delay: 0.4, lift: 0.55, size: 0.8 });
+      fx.shield(spot(rival), Math.max(0, landing - 0.05));
+      fx.label(spot(rival), '🛡 Đỡ', { color: '#9ad8ff', delay: Math.max(0, landing - 0.05), lift: 0.55, size: 0.8 });
     }
     onHit?.(stageOf(size, index));
   }
@@ -102,7 +112,7 @@ export function createArenaBattle({ arena, fx, nameOf, portraitOf, here, cast, h
     if (!move.correct) return `✗ ${move.seconds.toFixed(1)}s`;
     if (turnIndex >= state.resolved) return `✓ ${move.seconds.toFixed(1)}s`;
     if (turn.striker !== side) return '🛡 Đỡ đòn';
-    const skill = skillOf(`${key}:${turnIndex}:${side}`);
+    const skill = moveOf(match, side, `${key}:${turnIndex}:${side}`, isHeavy(move));
     return `${skill.icon} ${skill.name} −${move.damage}${move.combo >= 2 ? ` ×${move.combo}` : ''}`;
   }
 

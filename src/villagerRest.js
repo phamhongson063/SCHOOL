@@ -10,6 +10,7 @@ import { economy } from './economy.js';
 import { realSeconds } from './clock.js';
 import { blessingCloseAt, blessingStayMinutes } from './villagerMind.js';
 import { blessingScore } from './blessingRules.js';
+import { pets } from './petHome.js';
 import { createLampBurner } from './fireflyRules.js';
 import { lanternNeed } from './lanterns.js';
 import { NPC } from './npcIds.js';
@@ -216,7 +217,9 @@ export class RestBehavior {
     const tally = this.blessingTally;
     if (!tally || this.town.blessing?.session(this.town.context.minutes) === tally.session) return;
     this.blessingTally = null;
-    const { money, intellect } = economy.payBlessing(this.id, tally.session, blessingScore(tally.correct, tally.wrong));
+    const score = blessingScore(tally.correct, tally.wrong);
+    const { money, intellect } = economy.payBlessing(this.id, tally.session, score);
+    if (tally.correct + tally.wrong > 0) pets.attend(this.id, 'blessing', { score });
     if (money > 0) economy.reward(this.purse, money);
     if (intellect > 0) this.purse.addIntellect(intellect);
   }

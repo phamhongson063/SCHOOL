@@ -243,7 +243,7 @@ export function createLanterns({ ground, roster, reward, award, charge, budget, 
       const settled = state.settled[who] ?? 0;
       const intellect = lanternIntellect(solved) - lanternIntellect(settled);
       const money = lanternMoney(solved) - lanternMoney(settled);
-      if (intellect > 0 || money > 0) award(who, { intellect, money, solved });
+      if (intellect > 0 || money > 0) award(who, { intellect, money, solved, settled });
     }
     state.paid = true;
     state.settled = { ...state.tally };

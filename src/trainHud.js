@@ -1,4 +1,5 @@
 import { el } from './dialog.js';
+import { elementChip } from './elementChip.js';
 import { createOrbQuiz } from './orbQuiz.js';
 
 const STATUS_ICON = { burn: '🔥', weak: '💢', stun: '💫', dodge: '🌀', shield: '🛡️' };
@@ -88,9 +89,9 @@ export function createTrainHud({ portrait }) {
 
   return {
     open(names) {
-      foes = names.map((name, who) => {
-        const view = foeCard(who);
-        view.name.textContent = name;
+      foes = names.map(({ title, element }, who) => {
+        const view = { ...foeCard(who), title, element };
+        view.name.textContent = title;
         return view;
       });
       foeBox.replaceChildren(...foes.map(({ card }) => card));
@@ -112,7 +113,8 @@ export function createTrainHud({ portrait }) {
       replay(veil, 'sweep');
     },
     me(pet) {
-      mine.name.textContent = `${pet.name} · Lv ${pet.lv}`;
+      mine.name.replaceChildren(...[elementChip(pet.element)].filter(Boolean), `${pet.name} · Lv ${pet.lv}`);
+      foes.forEach(({ name, title, element }) => name.replaceChildren(...[elementChip(element, pet.element)].filter(Boolean), title));
       const art = portrait(pet);
       mine.face.hidden = !art;
       if (art) mine.face.src = art;

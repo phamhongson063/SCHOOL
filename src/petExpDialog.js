@@ -5,6 +5,7 @@ import { meter, plain } from './petMeters.js';
 import { expNeeded } from './petRules.js';
 
 const { exp: EXP } = PET;
+const { events: EVENTS } = EXP;
 const SOURCES = [
   { key: 'cave', icon: '⚔️', name: 'Luyện thú', gain: 'Bằng cấp của quái' },
   { key: 'study', icon: '📖', name: 'Học', gain: `+${plain(EXP.perMinute)} mỗi phút` },
@@ -12,6 +13,11 @@ const SOURCES = [
   { key: 'wild', icon: '🦊', name: 'Bắt thú hoang', gain: `+${EXP.win} mỗi trận` },
   { key: 'boss', icon: '🐉', name: 'Thắng boss', gain: `+${EXP.caps.boss} mỗi đêm` },
   { key: 'board', icon: '🏠', name: 'Gửi nuôi', gain: `+${PET.board.exp} mỗi ngày` },
+  { key: 'arena', icon: '🏟️', name: 'Lôi đài', gain: `+${EVENTS.join} · +${1 / EVENTS.per.arena} mỗi trận thắng · vô địch +${EVENTS.champion}` },
+  { key: 'blessing', icon: '🙏', name: 'Chúc phúc', gain: `+${EVENTS.join} · +1 mỗi ${EVENTS.per.blessing} điểm` },
+  { key: 'fireworks', icon: '🎆', name: 'Pháo hoa', gain: `+${EVENTS.join} · +1 mỗi ${EVENTS.per.fireworks} từ` },
+  { key: 'lantern', icon: '🏮', name: 'Đèn lồng', gain: `+${EVENTS.join} · +1 mỗi ${EVENTS.per.lantern} đèn` },
+  { key: 'boar', icon: '🐗', name: 'Săn heo rừng', gain: `+${EVENTS.join} · +1 mỗi ${EVENTS.per.boar} lần trúng` },
 ];
 
 export function createPetExpDialog({ purse, portrait, onEmpty }) {
@@ -34,7 +40,7 @@ export function createPetExpDialog({ purse, portrait, onEmpty }) {
     const names = el('span', 'px-names');
     names.append(el('b', 'notranslate', pet.name), el('span', '', `Lv ${pet.lv}`));
     facts.append(names);
-    if (pet.lv < EXP.most) facts.append(meter(pet.expShare), el('span', 'pc-dim', `${plain(pet.expShare * expNeeded(pet.lv))}/${expNeeded(pet.lv)} exp`));
+    if (pet.lv < EXP.most) facts.append(meter(pet.expShare), el('span', 'pc-dim', `${plain(pet.exp)}/${expNeeded(pet.lv)} exp`));
     row.append(face, facts);
     return row;
   }

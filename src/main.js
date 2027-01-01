@@ -162,6 +162,7 @@ import { BOOST_SEED } from './boostRules.js';
 import { createTownGate } from './arenaGate.js';
 import { createArenaFx } from './arenaFx.js';
 import { createArenaBattle } from './arenaBattle.js';
+import { createArenaPets } from './arenaPets.js';
 import { createArenaDuel } from './arenaDuel.js';
 import { createArenaCast } from './arenaCast.js';
 import { createArenaSummon } from './arenaSummon.js';
@@ -170,8 +171,8 @@ import { arenaLines, arenaMenu, createArenaDesk } from './arenaDesk.js';
 import { NPC } from './npcIds.js';
 import { stashPopups } from './popupStash.js';
 import { quests } from './quests.js';
+import { elementOf } from './petAffinity.js';
 import { createPetCompany } from './petCompany.js';
-import { createPetVenues } from './petVenues.js';
 import { createPetModel, hasPetModel, loadPetModels, modelReady as petModelReady } from './petModel.js';
 import { PET_CENTER_NAME, createPetCenter } from './petCenter.js';
 import { HOUSE_LAYER, aboveCeiling, buildPetHouse, inPetHouse } from './petHousePlan.js';
@@ -1137,7 +1138,9 @@ town.beast = spiritCave.beast;
 const arena = createArena({ ledger, roster: () => town.members.map((member) => member.id), present: (id) => id === PLAYER && !purse.sleeping });
 const arenaFx = createArenaFx(scene);
 const summon = createArenaSummon({ sounds: uiSounds });
-arenaTrip = createArenaTrip({ arena, player, town, busy: () => exams.running || fishing.active, say: (text) => sayPlayer(text, 2.4), warp: (at, color, size) => arenaFx.beam(at, color, size), summon, gate: townGate, wake: () => purse.sleeping && wakeUp('⚔️ Dậy đi lôi đài!', true), closeMap });
+const arenaPets = createArenaPets({ company: () => petCompany, fx: () => petFx });
+town.arenaPose = (id) => arenaPets.poseOf(id);
+arenaTrip = createArenaTrip({ arena, player, town, standOf: arenaPets.standOf, busy: () => exams.running || fishing.active, say: (text) => sayPlayer(text, 2.4), warp: (at, color, size) => arenaFx.beam(at, color, size), summon, gate: townGate, wake: () => purse.sleeping && wakeUp('⚔️ Dậy đi lôi đài!', true), closeMap });
 town.arena = arena;
 town.arenaDesk = district.arenaDesk;
 const portraits = new Map();
@@ -1150,11 +1153,12 @@ function portraitOf(id) {
   portraits.set(id, img.getAttribute('src'));
   return portraits.get(id);
 }
-const arenaBattle = createArenaBattle({ arena, fx: arenaFx, nameOf, portraitOf, here: () => arenaTrip.here, cast: createArenaCast({ nameOf }), hidden: () => arenaDuel.open, onHit: (stage) => arenaTrip.cheer(stage), onWatch: watchStage });
+const arenaBattle = createArenaBattle({ arena, fx: arenaFx, troupe: arenaPets, nameOf, portraitOf, here: () => arenaTrip.here, cast: createArenaCast({ nameOf }), hidden: () => arenaDuel.open, onHit: (stage) => arenaTrip.cheer(stage), onWatch: watchStage });
 const arenaDuel = createArenaDuel({ arena, nameOf, portraitOf, now: () => gameNow(), sounds: uiSounds, onTurn: () => arenaBattle.played(), onLeave: () => arenaTrip.leave(), veil: (keep) => (keep ? town.veil(keep) : town.unveil()), focus: (stage, toward) => arenaIsland.focusStage(stage, toward) });
 const bracketDialog = createBracketDialog({ arena, nameOf, now: () => gameNow() });
 const arenaDesk = createArenaDesk({ arena, minutes: () => gameNow(), greet: (text, duration) => district.arenaDesk?.say(text, duration) });
 arena.onFinish((event) => {
+  for (const { id, wins, rank, fought } of event.places) if (fought) pets.attend(id, 'arena', { score: wins, champion: rank === 1 });
   if (!event.entrants.includes(PLAYER)) return;
   mailbox.notify({ icon: '⚔️', lines: arenaLines(event, nameOf), keep: true, days: RECORD_DAYS, tag: 'arena' });
 });
@@ -1172,6 +1176,7 @@ function updateArena(dt) {
   if (!hasEntered()) return;
   const now = gameNow();
   arenaTrip.update(now, clock.elapsedTime);
+  arenaPets.update(arena.event, now, clock.elapsedTime);
   arenaBattle.update(now, dt, player.position);
   arenaIsland.paintBoard(bracketKey(arena.event, now), (ctx) => drawBracket(ctx, BOARD_SIZE, arena.event, { nameOf, now, palette: PALETTES.board }));
   if (!arenaDuel.running && arenaTrip.fighting && arena.liveMatch(PLAYER) && !kanjiQuiz.open && !exams.running) arenaDuel.run();
@@ -1220,8 +1225,9 @@ const lanterns = createLanterns({
     if (energy > 0) wallet.add('energy', energy);
     return { energy };
   },
-  award: (who, { intellect, money, solved }) => {
+  award: (who, { intellect, money, solved, settled }) => {
     const wallet = ledger.purse(who);
+    pets.attend(who, 'lantern', { score: solved, paid: settled || null });
     if (intellect > 0) wallet.addIntellect(intellect);
     const paid = economy.payPrize(wallet, money, 'lantern');
     if (who !== PLAYER) return;
@@ -1256,6 +1262,9 @@ const fireworks = createFireworks({
   human: (id) => id === PLAYER,
 });
 town.fireworks = fireworks;
+fireworks.onFinish(({ places }) => {
+  for (const { id, words } of places) if (words > 0) pets.attend(id, 'fireworks', { score: words });
+});
 town.fireworksField = riverIsle.field;
 const fireworksShow = createFireworksShow({ anchor: CASTLE_LOOK, eye: { x: riverIsle.field.watch.x, y: 1.6, z: riverIsle.field.watch.z } });
 scene.add(fireworksShow.group);
@@ -1589,7 +1598,7 @@ const fireflyLamp = createFireflyLamp(scene);
 const playerLamp = createLampBurner();
 const catchFrom = player.position.clone();
 function playerPetBody() {
-  if (arenaTrip.fighting || arenaTrip.emerging || player.cloaked) return null;
+  if (arenaTrip.emerging || player.cloaked) return null;
   const seated = player.posture !== 'free' && !!player.seat;
   const { x, z } = seated ? player.seat.spot : player.position;
   return { x, y: player.position.y, z, facing: player.facing, speed: seated ? 0 : Math.hypot(player.velocity.x, player.velocity.z), settled: seated || player.resting };
@@ -1606,7 +1615,6 @@ function peopleAround() {
   people.push(...caveMobs());
   return people;
 }
-const petVenues = createPetVenues({ onIsland, atFireworks: (position) => riverIsle.field.inside(position), fireworksDone: (now) => !!fireworks.result(now), boarDone: (now) => boarHunt.over(now) });
 const petCompany = createPetCompany({
   scene,
   self: PLAYER,
@@ -1615,7 +1623,6 @@ const petCompany = createPetCompany({
   floorAt: (x, z) => boatPier.floorAt(x, z) ?? player.nav.heightAt(x, z),
   clearAt: (x, z) => player.nav.bodyClear(x, z),
   crowd: peopleAround,
-  barred: (position) => petVenues(position, context.minutes),
 });
 const wildPets = createWildPets({ scene, ground: openGround, heightAt: (x, z) => player.nav.heightAt(x, z) });
 town.wildPets = wildPets;
@@ -1666,6 +1673,10 @@ const petAltarSpot = {
     const evolve = () => {
       const done = pets.evolve(purse);
       if (done) uiSounds.correct();
+      if (done === 'grown') {
+        const { name, element } = pets.view(PLAYER);
+        sayPlayer(`${name} thức tỉnh hệ ${elementOf(element).name}!`, 3.2);
+      }
       return done;
     };
     if (petRite.owner !== null) sayPlayer('Chờ bé kia tiến hóa xong đã nhé!', 2.2);
@@ -3826,6 +3837,7 @@ function boarCrew() {
 }
 
 boarHunt.onEvent((event) => {
+  if (event.type === 'finish') for (const { id, hits } of event.places) if (hits > 0) pets.attend(id, 'boar', { score: hits });
   if (economy.catching) return;
   const watching = playerInBoarField();
   town.boarEvent(event);
@@ -3944,7 +3956,7 @@ function updateBoar(dt, t, night) {
     const view = boarHunt.view(now, PLAYER);
     boarPanel.render(view, boardOf(player.position.x, player.position.z), !!view.round?.lanes.some((lane) => inLane(lane, player.position)));
   }
-  playerThrow.update(avatar, t < playerThrowUntil ? 'throw' : null, t, dt);
+  playerThrow.update(avatar, t < playerThrowUntil ? 'throw' : arenaPets.poseOf(PLAYER), t, dt);
   if (!hasEntered()) return;
   remindBoar(now);
   if (boarHunt.live(now) && boarAnnounced !== context.day) {
@@ -4062,7 +4074,9 @@ function settleBlessing() {
   const { session, correct, wrong } = blessingTally;
   blessingTally = null;
   saveTally();
-  const { money, intellect } = economy.payBlessing(PLAYER, session, blessingScore(correct, wrong));
+  const score = blessingScore(correct, wrong);
+  const { money, intellect } = economy.payBlessing(PLAYER, session, score);
+  if (correct + wrong > 0) pets.attend(PLAYER, 'blessing', { score });
   const lines = [`Buổi chúc phúc đã kết thúc. Bạn trả lời đúng ${correct} câu, sai ${wrong} câu.`];
   if (!money && !intellect) lines.push('Chưa đủ số câu đúng để nhận thưởng, lần sau cố gắng hơn nhé!');
   mailbox.notify({
@@ -4179,6 +4193,9 @@ function warmRegions() {
 }
 
 function stepMapCapture(count) {
+  const jobs = regions.regions.map((region) => region.handle?.job).filter((job) => job?.waiting);
+  if (jobs.length && count !== Infinity) return;
+  for (const job of jobs) job.finish();
   const done = mapCapture.step(count);
   tuning.invalidateShadows();
   if (!done) return;

@@ -1,6 +1,7 @@
 import { PET } from './config.js';
 import { closable, el } from './dialog.js';
-import { ITEMS } from './inventory.js';
+import { elementChip } from './elementChip.js';
+import { ITEMS, stoneId } from './inventory.js';
 import { paintIcon } from './itemArt.js';
 import { petCards } from './petCards.js';
 import { pets } from './petHome.js';
@@ -45,6 +46,15 @@ export function createPetPanel({ purse, portrait, onCards, busy = () => false, s
   const stats = part('petStats');
   const exp = part('petExp');
   const expText = part('petExpText');
+  const raise = part('petRaise');
+  const costs = part('petCosts');
+  const aura = part('petAura');
+  aura.append(...Array.from({ length: 10 }, (_, i) => {
+    const ray = el('i');
+    ray.style.setProperty('--turn', `${i * 36 + (i % 2) * 11}deg`);
+    ray.style.setProperty('--reach', `${i % 2 ? 62 : 84}px`);
+    return ray;
+  }));
   const meter = part('petMeter');
   const meal = part('petMealText');
   const tabs = part('petTabs');
@@ -176,12 +186,12 @@ export function createPetPanel({ purse, portrait, onCards, busy = () => false, s
     }
     const gifts = petCards.sealed(purse) + petCards.list(purse.id).length;
     const mates = pets.list(purse.id);
-    const key = JSON.stringify([tab, chosen, gifts, busy(), mates.map(({ no, lead, form, restLeft }) => [no, lead, form, restLeft > 0]), { ...pet, restLeft: Math.ceil(pet.restLeft), health: Math.round(pet.health * 100), careWait: 0, boardGrown: 0, fullness: Math.round(pet.fullness), hearts: pet.hearts.toFixed(2), bond: 0 }, Object.keys(PET.foods).map((item) => purse.count(item))]);
+    const key = JSON.stringify([tab, chosen, gifts, busy(), mates.map(({ no, lead, form, restLeft }) => [no, lead, form, restLeft > 0]), { ...pet, restLeft: Math.ceil(pet.restLeft), health: Math.round(pet.health * 100), careWait: 0, boardGrown: 0, fullness: Math.round(pet.fullness), hearts: pet.hearts.toFixed(2), bond: 0 }, purse.count(stoneId('evolve')), Object.keys(PET.foods).map((item) => purse.count(item))]);
     if (key === shown) return;
     shown = key;
     const { hp, attack, accuracy } = petStats(pet);
-    hero.className = `pet-hero ${pet.species} ${pet.form}`;
-    title.textContent = pet.name;
+    hero.className = `pet-hero ${pet.species} ${pet.form}${hero.classList.contains('rising') ? ' rising' : ''}`;
+    title.replaceChildren(pet.name, ...[elementChip(pet.element)].filter(Boolean));
     team.replaceChildren(...(mates.length > 1 ? mates.map(teamFace) : []));
     level.textContent = `Lv ${pet.lv}`;
     stars.textContent = starText(pet.stars);
@@ -198,7 +208,11 @@ export function createPetPanel({ purse, portrait, onCards, busy = () => false, s
     }));
     const full = pet.lv >= PET.exp.most;
     exp.style.transform = `scaleX(${pet.expShare})`;
-    expText.textContent = full ? 'Tối đa' : `${Math.floor(pet.expShare * expNeeded(pet.lv))}/${expNeeded(pet.lv)}`;
+    expText.textContent = full ? 'Tối đa' : `${Math.floor(pet.exp)}/${expNeeded(pet.lv)}`;
+    const needs = pets.raiseNeeds(purse, pet.no);
+    raise.hidden = !needs;
+    raise.classList.toggle('ready', !!needs?.ready);
+    raise.setAttribute('aria-label', `Lên Lv ${pet.lv + 1}`);
     meter.style.transform = `scaleX(${pet.fullness / PET.full})`;
     meter.classList.toggle('low', pet.hungry);
     meter.parentElement.setAttribute('aria-valuenow', String(Math.round(pet.fullness)));
@@ -210,6 +224,47 @@ export function createPetPanel({ purse, portrait, onCards, busy = () => false, s
     body.replaceChildren(...PAGES[tab](pet));
   }
 
+  function play(node, name) {
+    node.classList.remove(name);
+    void node.offsetWidth;
+    node.classList.add(name);
+  }
+
+  function floatCosts(rows, short) {
+    costs.replaceChildren(...rows.map(([amount, unit], i) => {
+      const node = el('div', short ? 'pet-cost short' : 'pet-cost');
+      node.style.setProperty('--wait', `${i * 0.14}s`);
+      node.append(el('b', '', amount), el('span', unit === 'EXP' ? 'pet-cost-exp' : 'pet-cost-icon', unit));
+      node.addEventListener('animationend', () => node.remove());
+      return node;
+    }));
+  }
+
+  dialog.addEventListener('close', () => {
+    costs.replaceChildren();
+    hero.classList.remove('rising');
+    raise.classList.remove('refused');
+  });
+  aura.addEventListener('animationend', ({ target }) => {
+    if (target === aura) hero.classList.remove('rising');
+  });
+  raise.addEventListener('click', () => {
+    const pet = current();
+    const needs = pets.raiseNeeds(purse, pet.no);
+    if (!needs) return;
+    const exp = expNeeded(pet.lv);
+    const { icon } = ITEMS[stoneId('evolve')];
+    if (pets.raise(purse, pet.no)) {
+      sounds?.correct();
+      play(hero, 'rising');
+      floatCosts([[`−${exp}`, 'EXP'], [`−${needs.need}`, icon]], false);
+    } else {
+      play(raise, 'refused');
+      const lacks = [[pet.exp, exp, 'EXP'], [needs.have, needs.need, icon]].filter(([have, need]) => have < need);
+      floatCosts(lacks.map(([have, need, unit]) => [`${Math.floor(have)}/${need}`, unit]), true);
+    }
+    render();
+  });
   cards.addEventListener('click', () => {
     dialog.close();
     onCards();

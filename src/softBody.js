@@ -46,7 +46,7 @@ export function castOnto(field, from, toward, reach = 40) {
   return { at, normal: fieldSlope(field, at) };
 }
 
-export function wrapField(field, limits, cell) {
+export function* wrapSteps(field, limits, cell) {
   const size = limits.map(([low, high]) => Math.ceil((high - low) / cell / BLOCK) * BLOCK + 1);
   const [nx, ny, nz] = size;
   const values = new Float32Array(nx * ny * nz).fill(1);
@@ -54,6 +54,7 @@ export function wrapField(field, limits, cell) {
   const point = (i, j, k) => [limits[0][0] + i * cell, limits[1][0] + j * cell, limits[2][0] + k * cell];
   const reach = (BLOCK * cell * Math.sqrt(3)) / 2 + cell * 2;
   for (let bk = 0; bk < nz - 1; bk += BLOCK) for (let bj = 0; bj < ny - 1; bj += BLOCK) for (let bi = 0; bi < nx - 1; bi += BLOCK) {
+    if (!bi) yield;
     const middle = field(...point(bi + BLOCK / 2, bj + BLOCK / 2, bk + BLOCK / 2));
     const near = Math.abs(middle) < reach;
     if (!near && middle > 0) continue;
@@ -69,6 +70,7 @@ export function wrapField(field, limits, cell) {
   const vertices = [];
   const faces = [];
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    if (!i && j % BLOCK === 0) yield;
     const v = corners.map(([a, b, c]) => values[index(i + a, j + b, k + c)]);
     const inside = v.filter((d) => d < 0).length;
     if (!inside || inside === 8) continue;
@@ -91,6 +93,7 @@ export function wrapField(field, limits, cell) {
     faces.push(...(flip ? [[a, c, b], [a, d, c]] : [[a, b, c], [a, c, d]]));
   };
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    if (i === 1 && j === 1) yield;
     const here = values[index(i, j, k)] < 0;
     const at = (a, b, c) => vertexOf[index(i - a, j - b, k - c)];
     if (here !== values[index(i + 1, j, k)] < 0) quad(at(0, 1, 1), at(0, 0, 1), at(0, 0, 0), at(0, 1, 0), !here);
@@ -98,6 +101,13 @@ export function wrapField(field, limits, cell) {
     if (here !== values[index(i, j, k + 1)] < 0) quad(at(1, 1, 0), at(0, 1, 0), at(0, 0, 0), at(1, 0, 0), !here);
   }
   return { vertices, faces };
+}
+
+export function wrapField(field, limits, cell) {
+  const steps = wrapSteps(field, limits, cell);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
 }
 
 const GRIP = 9;

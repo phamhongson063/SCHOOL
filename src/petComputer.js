@@ -1,8 +1,9 @@
 import { PET } from './config.js';
 import { closable, el } from './dialog.js';
+import { elementChip } from './elementChip.js';
 import { ITEMS, stoneId } from './inventory.js';
 import { pets } from './petHome.js';
-import { FORM_NEEDS, LINES, expNeeded, heartLevel, isFinal, lineOf } from './petRules.js';
+import { FORM_NEEDS, LINES, expNeeded, heartLevel, isFinal, lineOf, raiseCost } from './petRules.js';
 import { coins } from './format.js';
 import { meter, plain } from './petMeters.js';
 import { heartRow, starText } from './petPanel.js';
@@ -81,9 +82,11 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
     const facts = el('span', 'pc-pet-facts');
     const need = expNeeded(pet.lv);
     const line = lineOf(pet.form);
-    facts.append(el('b', '', pet.name), el('span', '', pet.lv < EXP.most ? `Lv ${pet.lv} · ${plain(pet.expShare * need)}/${need} exp` : `Lv ${pet.lv}`));
+    const kin = el('span', 'pc-kin');
+    kin.append(...(pet.element ? [elementChip(pet.element)] : ['🌱 Chưa thức tỉnh']), ...(line ? [KIN[line[0]]] : []));
+    facts.append(el('b', '', pet.name), el('span', '', pet.lv < EXP.most ? `Lv ${pet.lv} · ${plain(pet.exp)}/${need} exp` : `Lv ${pet.lv}`));
     if (pet.lv < EXP.most) facts.append(meter(pet.expShare, 'thin'));
-    facts.append(el('span', 'pc-stars', starText(pet.stars)), el('span', 'pc-kin', line ? KIN[line[0]] : '🌱 Chưa có hệ'));
+    facts.append(el('span', 'pc-stars', starText(pet.stars)), kin);
     node.append(picture(pet, 'pc-pet-face'), facts);
     node.addEventListener('click', () => {
       chosen = pet.no;
@@ -193,13 +196,21 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
     });
   }
 
+  function raiseButton(pet) {
+    const { need, have, ready } = pets.raiseNeeds(purse, pet.no);
+    return wideButton(`⬆️ Lên Lv ${pet.lv + 1} · ${ITEMS[stoneId('evolve')].icon} ${Math.min(have, need)}/${need}`, !ready, () => {
+      if (pets.raise(purse, pet.no)) sounds?.correct();
+      refresh();
+    });
+  }
+
   function milestones(pet) {
     const grid = el('div', 'pc-miles');
     if (pet.lv >= EXP.most) return el('p', 'pc-done', 'Bé đã lên hết các cấp.');
     for (let lv = pet.lv + 1; lv <= EXP.most; lv++) {
       const state = lv === pet.lv + 1 ? ' next' : '';
       const node = el('span', `pc-mile${state}`);
-      node.append(el('b', '', `Lv ${lv}`), el('span', '', `${expNeeded(lv - 1)} exp`));
+      node.append(el('b', '', `Lv ${lv}`), el('span', '', `${expNeeded(lv - 1)} exp · ${ITEMS[stoneId('evolve')].icon} ${raiseCost(lv - 1)}`));
       if (EVOLVE_LEVELS.has(lv)) node.append(el('span', 'pc-mile-note', '✨ Tiến hóa'));
       grid.append(node);
     }
@@ -229,7 +240,7 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
   }
 
   const gateText = ({ otherLine, shut, unlock, line, need }, pet) => {
-    if (otherLine) return `🔒 Chỉ hệ ${KIN[line]}`;
+    if (otherLine) return `🔒 Chỉ nhánh ${KIN[line]}`;
     if (shut) return `🔒 ${unlock || KIN[line]}`;
     return need ? `🔒 ${treeNode(pet, need).name} ${PET.tree.open} điểm` : '';
   };
@@ -387,7 +398,7 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
   }
 
   const PAGES = { evolve: evolvePage, miles: (pet) => [milestones(pet)], tree: treePage, star: starPage, bond: bondPage };
-  const FEET = { evolve: (pet) => (isFinal(pet.form) ? [] : [pet.lead ? evolveButton() : joinButton(pet)]), tree: (pet) => [nodeCard(pet)], star: (pet) => (topStar(pet) ? [] : [starButton(pet)]) };
+  const FEET = { evolve: (pet) => (isFinal(pet.form) ? [] : [pet.lead ? evolveButton() : joinButton(pet)]), miles: (pet) => (pet.lv >= EXP.most ? [] : [raiseButton(pet)]), tree: (pet) => [nodeCard(pet)], star: (pet) => (topStar(pet) ? [] : [starButton(pet)]) };
 
   function render() {
     const mine = pets.list(purse.id);

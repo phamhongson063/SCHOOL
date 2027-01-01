@@ -11,9 +11,10 @@ import { petQuota } from './petQuota.js';
 import { studyTime } from './studyTime.js';
 import { traits } from './traits.js';
 import { rankOf, skillsOf } from './petSkills.js';
+import { ELEMENTS, bornElement, rollElement } from './petAffinity.js';
 import { isMate, starNeeds, starOdds } from './petStars.js';
 import { cleanTree, raiseTree, treeLeft, treeSpent } from './petTree.js';
-import { PET_FORMS, boardPet, canBoard, carePlan, catchesAt, cleanPath, expNeeded, expRoom, feedPet, growBoarder, healthOf, heartsOf, inCare, isBoarding, isHungry, leanPet, levelOf, newPet, nextForm, petName, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet, woundPet } from './petRules.js';
+import { EXP_BANK, PET_FORMS, boardPet, canBoard, canRaise, carePlan, catchesAt, cleanPath, expNeeded, expRoom, feedPet, eventExp, growBoarder, healthOf, heartsOf, inCare, isBoarding, isHungry, leanPet, levelOf, newPet, nextForm, petName, raiseCost, raiseLevel, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet, woundPet } from './petRules.js';
 
 const KEY = worldKey('pets');
 const SPECIES = Object.keys(PET.species);
@@ -32,6 +33,7 @@ function cleanPet(raw) {
   pet.strokes = { day: dayMark(raw.strokes?.day), count: within(raw.strokes?.count, PET.strokes) ? Math.floor(raw.strokes.count) : 0 };
   pet.study = { day: dayMark(raw.study?.day), gain: within(raw.study?.gain, PET.studyBondCap) ? raw.study.gain : 0 };
   if (PET_FORMS.includes(raw.form)) pet.form = raw.form;
+  if (pet.form !== 'cub') pet.element = ELEMENTS.includes(raw.element) ? raw.element : bornElement(pet);
   pet.path = cleanPath(raw.path);
   if (Number.isFinite(raw.restUntil)) pet.restUntil = raw.restUntil;
   pet.restFrom = Number.isFinite(raw.restFrom) ? raw.restFrom : pet.restUntil - PET.battle.restMinutes;
@@ -42,7 +44,7 @@ function cleanPet(raw) {
   const { care } = raw;
   if (Number.isFinite(care?.from) && care.to > care.from && care.to - care.from <= PET.care.minutes && Number.isInteger(care.pod) && care.pod >= 0 && care.pod < PET.care.pods) pet.care = { from: care.from, to: care.to, pod: care.pod };
   if (Number.isInteger(raw.lv) && raw.lv >= 1 && raw.lv <= PET.exp.most) pet.lv = raw.lv;
-  if (within(raw.exp, expNeeded(pet.lv))) pet.exp = raw.exp;
+  if (pet.lv < PET.exp.most && within(raw.exp, EXP_BANK)) pet.exp = raw.exp;
   pet.gained = { day: dayMark(raw.gained?.day), exp: within(raw.gained?.exp, PET.exp.perDay) ? raw.gained.exp : 0, by: Object.fromEntries(Object.entries(PET.exp.caps).flatMap(([source, cap]) => (within(raw.gained?.by?.[source], cap) ? [[source, raw.gained.by[source]]] : []))) };
   pet.starter = raw.starter === true;
   pet.skills = Object.fromEntries(Object.entries(raw.skills ?? {}).filter(([, rank]) => Number.isInteger(rank) && rank > 0 && rank <= PET.skill.most));
@@ -111,9 +113,12 @@ const viewOf = (pet, now) => ({
   strokesLeft: strokesLeft(pet, dayOf(now)),
   price: salePrice(pet),
   form: pet.form,
+  element: pet.element,
   next: nextForm(pet),
   lv: pet.lv,
-  expShare: pet.lv >= PET.exp.most ? 1 : pet.exp / expNeeded(pet.lv),
+  exp: pet.exp,
+  expShare: pet.lv >= PET.exp.most ? 1 : Math.min(1, pet.exp / expNeeded(pet.lv)),
+  canRaise: canRaise(pet),
   starter: pet.starter,
   skills: { ...pet.skills },
   tree: { ...pet.tree },
@@ -398,6 +403,19 @@ export const pets = {
     changed(purse.id, 'tree');
     return true;
   },
+  raiseNeeds(purse, no) {
+    const pet = petOf(purse.id, no);
+    if (!pet || pet.lv >= PET.exp.most) return null;
+    const [need, have] = [raiseCost(pet.lv), purse.count(stoneId('evolve'))];
+    return { need, have, ready: canRaise(pet) && have >= need };
+  },
+  raise(purse, no) {
+    const needs = pets.raiseNeeds(purse, no);
+    if (!needs?.ready || !purse.take(stoneId('evolve'), needs.need)) return false;
+    raiseLevel(petOf(purse.id, no));
+    changed(purse.id, homes[purse.id].lead === no ? 'level' : 'exp');
+    return true;
+  },
   evolveNeeds(purse, now = gameNow()) {
     const pet = leadOf(purse.id, now);
     const form = pet && nextForm(pet);
@@ -414,16 +432,24 @@ export const pets = {
       stones[stone] = granted;
       purse.add(stoneId(stone), granted);
     }
-    const grown = pet ? trainPet(pet, PET.exp.win, dayOf(now), 'wild') : { gain: 0, levels: 0 };
-    changed(purse.id, grown.levels > 0 ? 'level' : 'exp');
+    const grown = pet ? trainPet(pet, PET.exp.win, dayOf(now), 'wild') : { gain: 0, ready: false };
+    changed(purse.id, 'exp');
     return { stones, ...grown };
   },
   prize(purse, stones, exp, source, now = gameNow()) {
     for (const [stone, count] of Object.entries(stones)) purse.add(stoneId(stone), count);
     const pet = leadOf(purse.id, now);
-    const grown = pet ? trainPet(pet, exp, dayOf(now), source) : { gain: 0, levels: 0 };
-    changed(purse.id, grown.levels > 0 ? 'level' : 'exp');
+    const grown = pet ? trainPet(pet, exp, dayOf(now), source) : { gain: 0, ready: false };
+    changed(purse.id, 'exp');
     return grown;
+  },
+  attend(id, event, { score = 0, champion = false, paid = null }, now = gameNow()) {
+    const pet = leadOf(id, now);
+    if (!pet) return 0;
+    const amount = eventExp(event, score, champion) - (paid === null ? 0 : eventExp(event, paid));
+    const { gain } = trainPet(pet, amount, dayOf(now), event);
+    if (gain > 0) changed(id, 'exp');
+    return gain;
   },
   evolve(purse, now = gameNow()) {
     const { id } = purse;
@@ -431,7 +457,9 @@ export const pets = {
     if (!needs?.ready) return null;
     for (const { stone, need } of needs.stones) purse.take(stoneId(stone), need);
     const { form } = needs;
-    leadOf(id, now).form = form;
+    const pet = leadOf(id, now);
+    pet.form = form;
+    pet.element ??= rollElement();
     changed(id, 'evolve');
     return form;
   },
@@ -444,8 +472,7 @@ function teach(id, amount, source) {
   const now = gameNow();
   const pet = leadOf(id, now);
   if (!pet) return;
-  const { gain, levels } = trainPet(pet, amount, dayOf(now), source);
-  if (gain > 0) changed(id, levels > 0 ? 'level' : 'exp');
+  if (trainPet(pet, amount, dayOf(now), source).gain > 0) changed(id, 'exp');
 }
 
 certify.onPass((id, deck, kind) => teach(id, PET.exp[kind] ?? 0, 'exam'));

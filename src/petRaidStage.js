@@ -5,6 +5,7 @@ import { createBossModel } from './bossModel.js';
 import { createBubble } from './bubble.js';
 import { createBlobShadow } from './groundfx.js';
 import { pooledLight } from './lightPool.js';
+import { bossElement, elementOf } from './petAffinity.js';
 import { pets } from './petHome.js';
 import { skillsOf } from './petSkills.js';
 import { LOW_POWER } from './quality.js';
@@ -209,7 +210,7 @@ export function createPetRaidStage({ scene, raid, company, fx, player, self, nud
     callMobs(raid.mobs);
     health = { ...raid.boss };
     const { icon, name } = PET.raid.bosses[shown];
-    title = `${icon} ${name}`;
+    title = `${icon} ${elementOf(bossElement(shown)).glyph} ${name}`;
     titleShown = '';
     label.setHealth({ ...health, large: true });
     lamps.forEach((lamp, i) => lamp.position.set(site.x + LAMPS[i].x, site.y + LAMPS[i].y, site.z));

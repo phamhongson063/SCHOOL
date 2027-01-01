@@ -1,12 +1,13 @@
 import { PET } from './config.js';
 import { clamp } from './math.js';
+import { edgeOf } from './petAffinity.js';
 import { pickWeighted } from './lifeRules.js';
 import { skillsOf, wildSkills } from './petSkills.js';
 import { treePerks } from './petTree.js';
 
 const RULES = PET.battle;
 
-const sideOf = (stats, skills, health = 1) => ({ hp: Math.max(1, Math.round(stats.hp * health)), max: stats.hp, attack: stats.attack, accuracy: stats.accuracy, armor: stats.armor ?? 0, skills, qi: 0, shield: 0, weak: 0, dodge: 0, burn: 0, stun: 0 });
+const sideOf = (stats, skills, health = 1, element = null) => ({ element, hp: Math.max(1, Math.round(stats.hp * health)), max: stats.hp, attack: stats.attack, accuracy: stats.accuracy, armor: stats.armor ?? 0, skills, qi: 0, shield: 0, weak: 0, dodge: 0, burn: 0, stun: 0 });
 
 export function petStats(pet) {
   const { stars, hearts, form, lv } = pet;
@@ -32,12 +33,12 @@ export class PetDuel {
   constructor({ pet, species, foe = null, rand = Math.random }) {
     this.species = species;
     this.rand = rand;
-    this.me = sideOf(petStats(pet), skillsOf(pet), pet.health);
-    this.foe = foe ? sideOf(foe.stats, foe.skills) : sideOf(wildStats(species), wildSkills(species));
+    this.me = sideOf(petStats(pet), skillsOf(pet), pet.health, pet.element);
+    this.foe = foe ? sideOf(foe.stats, foe.skills, 1, foe.element) : sideOf(wildStats(species), wildSkills(species));
   }
 
-  sideFor(stats, skills, health) {
-    return sideOf(stats, skills, health);
+  sideFor(stats, skills, health, element) {
+    return sideOf(stats, skills, health, element);
   }
 
   other(side) {
@@ -64,7 +65,7 @@ export class PetDuel {
   }
 
   forecast(side, skill) {
-    return skill.power * this[side].attack * (this[side].weak > 0 ? RULES.weakCut : 1) * (this[this.other(side)].shield > 0 ? RULES.shieldCut : 1) * RULES.spread[1];
+    return skill.power * this[side].attack * edgeOf(this[side].element, this[this.other(side)].element) * (this[side].weak > 0 ? RULES.weakCut : 1) * (this[this.other(side)].shield > 0 ? RULES.shieldCut : 1) * RULES.spread[1];
   }
 
   use(side, skill, { spare = false, lift = 1, sure = false } = {}) {
@@ -82,9 +83,10 @@ export class PetDuel {
       events.push({ type: 'dodge', side: foe });
     } else {
       const [low, high] = RULES.spread;
-      const guard = (target.shield > 0 ? RULES.shieldCut : 1) * (1 - (target.guard ?? 0)) * (1 - target.armor) * lift;
+      const edge = edgeOf(user.element, target.element);
+      const guard = edge * (target.shield > 0 ? RULES.shieldCut : 1) * (1 - (target.guard ?? 0)) * (1 - target.armor) * lift;
       if (target.shield > 0) target.shield -= 1;
-      events.push({ type: 'damage', side: foe, amount: this.hurt(foe, skill.power * user.attack * (weakened ? RULES.weakCut : 1) * guard * (low + this.rand() * (high - low)), spare) });
+      events.push({ type: 'damage', side: foe, edge, amount: this.hurt(foe, skill.power * user.attack * (weakened ? RULES.weakCut : 1) * guard * (low + this.rand() * (high - low)), spare) });
       this.afflict(foe, skill, events);
     }
     this.bless(side, skill, events);

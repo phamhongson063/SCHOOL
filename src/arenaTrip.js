@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARRIVAL, ISLAND, SPECTATORS, STAGES, aislePath, crowdSpot, fighterSpot, lineupSpot, onIsland, stageOf, wander } from './arenaIsland.js';
+import { ARRIVAL, ISLAND, SPECTATORS, STAGES, aislePath, crowdSpot, lineupSpot, onIsland, stageOf, wander } from './arenaIsland.js';
 import { PLAYER } from './inventory.js';
 import { calledUp, onStage } from './arenaReplay.js';
 import { roundName } from './arena.js';
@@ -21,7 +21,7 @@ const SETTLED = { reach: 0.8, speed: 0.1 };
 
 const facingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 
-function stageSpots(event, now) {
+function stageSpots(event, now, standOf) {
   const spots = new Map();
   const slots = new Map();
   const busy = [];
@@ -30,7 +30,7 @@ function stageSpots(event, now) {
   round.forEach((match, index) => {
     if (!onStage(match, now)) return;
     for (const side of ['a', 'b']) {
-      spots.set(match[side], fighterSpot(round.length, index, side));
+      spots.set(match[side], standOf(round.length, index, match, side));
       slots.set(match[side], lineupSpot(round.length, index, side));
     }
     busy.push(stageOf(round.length, index));
@@ -57,7 +57,7 @@ function nearest(list, from) {
   return best;
 }
 
-export function createArenaTrip({ arena, player, town, busy = () => false, say = null, warp = null, summon = null, gate = null, wake = null, closeMap = null }) {
+export function createArenaTrip({ arena, player, town, standOf, busy = () => false, say = null, warp = null, summon = null, gate = null, wake = null, closeMap = null }) {
   const where = new Map();
   const lives = new Map();
   const fought = new Map();
@@ -269,7 +269,7 @@ export function createArenaTrip({ arena, player, town, busy = () => false, say =
       const round = event.rounds[event.round];
       const index = round.indexOf(live);
       const side = live.a === PLAYER ? 'a' : 'b';
-      const spot = fighterSpot(round.length, index, side);
+      const spot = standOf(round.length, index, live, side);
       if (!fighting && ready()) {
         fighting = true;
         walkIn = null;
@@ -333,7 +333,7 @@ export function createArenaTrip({ arena, player, town, busy = () => false, say =
   function syncVillagers(event, running, now, t, lineup) {
     const villagers = new Map(town.members.map((member) => [member.id, member]));
     const staying = running || (event?.phase === 'done' && homeAt !== null && t < homeAt);
-    const { spots, slots, busy: active } = running ? stageSpots(event, now) : { spots: new Map(), slots: new Map(), busy: [] };
+    const { spots, slots, busy: active } = running ? stageSpots(event, now, standOf) : { spots: new Map(), slots: new Map(), busy: [] };
     const order = event?.entrants.filter((id) => villagers.has(id) && !villagers.get(id).raidCalled?.(town.context)) ?? [];
     if (staying) {
       order.forEach((id, i) => {

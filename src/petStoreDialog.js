@@ -1,5 +1,6 @@
 import { PET } from './config.js';
 import { closable, el } from './dialog.js';
+import { elementChip } from './elementChip.js';
 import { coins } from './format.js';
 import { setRich } from './goldArt.js';
 import { petStats } from './petDuel.js';
@@ -93,7 +94,7 @@ export function createPetStoreDialog({ purse, portrait, sounds = null }) {
     const line = lineOf(pet.form);
     const facts = el('div', 'ks-facts');
     const names = el('div', 'ks-names');
-    names.append(el('b', 'notranslate', pet.name), el('span', '', `Lv ${pet.lv}`));
+    names.append(el('b', 'notranslate', pet.name), el('span', '', `Lv ${pet.lv}`), ...[elementChip(pet.element)].filter(Boolean));
     facts.append(names, el('span', 'ks-stars', starText(pet.stars)), el('span', 'ks-stats', `❤️ ${hp}  ⚔️ ${Math.round(attack * 100)}${line ? `  ${KIN[line[0]]}` : ''}`));
     const acts = el('div', 'ks-acts');
     const move = nursed

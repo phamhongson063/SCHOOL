@@ -1,7 +1,6 @@
 import { PET } from './config.js';
 import { makeRandom } from './random.js';
 
-export const TRAIN_NAME = 'Luyện thú';
 export const TRAIN_Y = 10;
 const PAD = { ahead: 2.6, radius: 4.2, blend: 6 };
 const gateAt = (x, z, path = null) => ({ x, z, path, pad: path && { x, z: z + PAD.ahead, radius: PAD.radius, blend: PAD.blend, sink: 0 }, stand: { x, z: z + 3.1 }, exit: { x, z: z + 4.3, facing: 0 }, clear: 7.5 });

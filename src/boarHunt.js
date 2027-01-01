@@ -159,7 +159,7 @@ export function createBoarHunt({ charge, prize, sponsor, pay, refund, award, hum
     }
     if (pot > paid) refund(pot - paid);
     state.last = { day: hunt.day, at: won ? hunt.settled : huntEnd(hunt.day), won, places };
-    emit({ type: 'finish', won });
+    emit({ type: 'finish', won, places });
   }
 
   function score(hunt, id, target) {

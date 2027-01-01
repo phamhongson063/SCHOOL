@@ -193,7 +193,16 @@ export const PET = {
   board: { fee: 6, exp: 12, perHour: 2, villagerPerHour: 0.25, budget: 12 },
   health: { minutes: 60, least: 0.05, perFood: 0.0025 },
   care: { pods: 4, minutes: 10, fee: 5, budget: 12, far: 8, calm: 0.6, most: 0.85 },
-  exp: { perMinute: 0.5, internal: 8, exam: 20, win: 5, perDay: 200, caps: { study: 60, exam: 60, cave: 200, wild: 25, boss: 20, board: 12 }, step: 120, most: 80 },
+  exp: { perMinute: 0.5, internal: 8, exam: 20, win: 5, perDay: 200, caps: { study: 60, exam: 60, cave: 200, wild: 25, boss: 20, board: 12, arena: 8, blessing: 8, fireworks: 8, lantern: 8, boar: 8 }, step: 240, most: 80, events: { join: 2, most: 8, champion: 2, per: { arena: 1, blessing: 5, fireworks: 5, lantern: 3, boar: 10 } } },
+  elements: {
+    kinds: { metal: { name: 'Kim', glyph: '金' }, wood: { name: 'Mộc', glyph: '木' }, water: { name: 'Thủy', glyph: '水' }, fire: { name: 'Hỏa', glyph: '火' }, earth: { name: 'Thổ', glyph: '土' } },
+    beats: { water: 'fire', fire: 'metal', metal: 'wood', wood: 'earth', earth: 'water' },
+    strong: 1.2,
+    weak: 0.85,
+    mobs: { shroom: 'wood', bat: 'wood', geode: 'metal', beetle: 'metal', wisp: 'fire', jelly: 'water', crab: 'water', drake: 'fire', brute: 'earth', phantom: 'fire', colossus: 'earth', tyrant: 'metal', titan: 'fire' },
+    bosses: { dragon: 'water', bear: 'earth' },
+  },
+  raise: { stones: [{ below: 10, count: 1 }, { below: 20, count: 2 }, { below: 30, count: 3 }, { below: 40, count: 4 }, { below: 50, count: 5 }, { below: 60, count: 6 }, { below: 70, count: 7 }, { below: 80, count: 8 }], villagerOdds: 0.5, saving: 0.12 },
   stones: {
     evolve: { name: 'Đá tiến hóa', icon: '🔮' },
     fierce: { name: 'Đá lửa', icon: '🌋' },

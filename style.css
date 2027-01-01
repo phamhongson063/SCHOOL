@@ -9908,6 +9908,7 @@ dialog.paper.pet-sheet::backdrop {
 }
 
 .train-name {
+  padding-bottom: 3px;
   overflow: hidden;
   font-weight: 800;
   font-size: 15px;
@@ -10067,6 +10068,13 @@ dialog.paper.pet-sheet::backdrop {
   white-space: pre;
   -webkit-text-stroke-color: #7a4a08;
   animation-duration: 1.9s;
+}
+
+.train-burst.edge .train-figure {
+  color: #ffe66a;
+  font-size: 26px;
+  white-space: pre;
+  -webkit-text-stroke-color: #6a3a08;
 }
 
 .train-burst.miss .train-figure {
@@ -11954,6 +11962,205 @@ dialog.paper.pet-sheet {
   height: 9px;
 }
 
+.pet-raise {
+  position: relative;
+  z-index: 2;
+  grid-area: pet;
+  align-self: end;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #b9b3a6;
+  box-shadow: 0 3px 0 #8f897c;
+  cursor: pointer;
+}
+
+.pet-raise.ready {
+  background: linear-gradient(#67d3b3, #2c9477);
+  box-shadow: 0 3px 0 #1c6350;
+}
+
+.pet-raise:active {
+  transform: translateY(2px);
+}
+
+.pet-raise svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pet-raise[hidden] {
+  display: none;
+}
+
+.pet-raise.refused {
+  animation: pet-refuse 0.34s ease-out;
+}
+
+@keyframes pet-refuse {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.pet-aura {
+  position: relative;
+  grid-area: pet;
+  align-self: center;
+  justify-self: center;
+  width: 130px;
+  height: 130px;
+  margin: -20px 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fffbe0, rgba(255, 226, 130, 0.75) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pet-aura i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 7px 2px #ffd45e;
+  opacity: 0;
+}
+
+.pet-hero.rising .pet-aura {
+  animation: pet-aura 1.1s ease-out;
+}
+
+.pet-hero.rising .pet-aura i {
+  animation: pet-spark 0.9s cubic-bezier(0.15, 0.7, 0.3, 1);
+}
+
+.pet-hero.rising .pet-portrait {
+  animation: pet-rise 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes pet-aura {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  25% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes pet-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--turn)) translateX(20px);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(var(--turn)) translateX(var(--reach)) scale(0.2);
+  }
+}
+
+@keyframes pet-rise {
+  35% {
+    transform: translateY(-9px) scale(1.07);
+  }
+}
+
+.pet-costs {
+  position: relative;
+  z-index: 3;
+  grid-area: pet;
+  align-self: end;
+  justify-self: end;
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  margin: 0 2px 54px 0;
+  pointer-events: none;
+}
+
+.pet-cost {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #6b3410;
+  font: 900 25px/1 var(--font-ui);
+  white-space: nowrap;
+  text-shadow: 0 0 3px #fff8e2, 0 0 3px #fff8e2, 0 0 4px #fff8e2, 0 0 8px #fff8e2;
+  animation: pet-cost 1.35s both var(--wait, 0s);
+}
+
+.pet-cost.short {
+  color: #c4281c;
+}
+
+.pet-cost-exp {
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+.pet-cost-icon {
+  font-size: 27px;
+  filter: drop-shadow(0 1px 2px rgba(90, 40, 120, 0.45));
+}
+
+@keyframes pet-cost {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.6);
+    animation-timing-function: cubic-bezier(0.2, 1.5, 0.4, 1);
+  }
+
+  22% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+
+  62% {
+    opacity: 1;
+    transform: translateY(-5px);
+    animation-timing-function: ease-in;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
 .pet-gift,
 .pet-rest {
   position: absolute;
@@ -12962,7 +13169,68 @@ dialog.paper.pet-pc {
 }
 
 .pc-kin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
+}
+
+.element-chip {
+  --hue: #8a6a3a;
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--hue);
+  color: #fff;
+  font: 700 12px/1 "BIZ UDPGothic", "Hiragino Sans", sans-serif;
+  text-shadow: none;
+  vertical-align: middle;
+}
+
+.element-chip.metal {
+  --hue: #7d8794;
+}
+
+.element-chip.wood {
+  --hue: #3a8f4a;
+}
+
+.element-chip.water {
+  --hue: #2b7fc4;
+}
+
+.element-chip.fire {
+  --hue: #d8432c;
+}
+
+.element-chip.earth {
+  --hue: #a8742c;
+}
+
+.element-chip i {
+  position: absolute;
+  right: -7px;
+  bottom: -4px;
+  color: #4be07a;
+  font: 900 11px/1 var(--font-ui);
+  -webkit-text-stroke: 3px #10131c;
+  paint-order: stroke fill;
+}
+
+.element-chip i.down {
+  color: #ff6a5a;
+}
+
+#petTitle .element-chip {
+  margin-left: 9px;
+}
+
+.train-name .element-chip {
+  margin-right: 9px;
 }
 
 .ks-team {

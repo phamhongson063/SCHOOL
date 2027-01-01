@@ -3,7 +3,7 @@ import { PET } from './config.js';
 import { clamp } from './math.js';
 import { pickWeighted } from './lifeRules.js';
 
-export const PET_ICON = { feed: '🍖', stroke: '💗', evolve: '✨', card: '🎴' };
+export const PET_ICON = { feed: '🍖', stroke: '💗', evolve: '✨', level: '⬆️', card: '🎴' };
 
 export const LINES = { fierce: ['fierce', 'warlord', 'overlord'], spirit: ['spirit', 'celestial', 'divine'] };
 export const PET_FORMS = ['cub', 'grown', ...LINES.fierce, ...LINES.spirit];
@@ -57,6 +57,7 @@ export const newPet = ({ no, species, now, rand = Math.random }) => ({
   strokes: { day: null, count: 0 },
   study: { day: null, gain: 0 },
   form: 'cub',
+  element: null,
   restUntil: 0,
   restFrom: 0,
   pickup: false,
@@ -138,6 +139,19 @@ export function leanPet({ path }, way, amount, day) {
 }
 
 export const expNeeded = (lv) => lv * PET.exp.step;
+export const EXP_BANK = (PET.exp.step * PET.exp.most * (PET.exp.most - 1)) / 2;
+export const raiseCost = (lv) => PET.raise.stones.find(({ below }) => lv < below)?.count ?? 0;
+export const canRaise = ({ lv, exp }) => lv < PET.exp.most && exp >= expNeeded(lv);
+
+export function raiseLevel(pet) {
+  if (!canRaise(pet)) return false;
+  pet.exp = round(pet.exp - expNeeded(pet.lv));
+  pet.lv += 1;
+  if (pet.lv >= PET.exp.most) pet.exp = 0;
+  return true;
+}
+
+export const raiseOdds = ({ delays, fresh }) => PET.raise.villagerOdds * (delays ? PET.raise.saving : 1) * fresh;
 
 export function expRoom({ gained, lv }, day, source) {
   if (lv >= PET.exp.most) return 0;
@@ -149,17 +163,17 @@ export function trainPet(pet, amount, day, source) {
   const gain = Math.min(amount, expRoom(pet, day, source));
   if (pet.gained.day !== day) pet.gained = { day, exp: 0, by: {} };
   const { gained } = pet;
-  if (!(gain > 0)) return { gain: 0, levels: 0 };
+  if (!(gain > 0)) return { gain: 0, ready: false };
+  const before = canRaise(pet);
   gained.exp = round(gained.exp + gain);
   gained.by[source] = round((gained.by[source] ?? 0) + gain);
   pet.exp = round(pet.exp + gain);
-  const before = pet.lv;
-  while (pet.lv < PET.exp.most && pet.exp >= expNeeded(pet.lv)) {
-    pet.exp = round(pet.exp - expNeeded(pet.lv));
-    pet.lv += 1;
-  }
-  if (pet.lv >= PET.exp.most) pet.exp = 0;
-  return { gain, levels: pet.lv - before };
+  return { gain, ready: !before && canRaise(pet) };
+}
+
+export function eventExp(kind, score, champion = false) {
+  const { join, most, per, champion: crown } = PET.exp.events;
+  return Math.min(most, join + Math.floor(Math.max(0, score) / per[kind]) + (champion ? crown : 0));
 }
 
 export function rollStones(species, rand = Math.random) {

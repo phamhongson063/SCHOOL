@@ -506,6 +506,10 @@ export class Villager {
     this.arenaFacing = facing;
   }
 
+  get arenaPose() {
+    return this.state === 'arena' ? this.town.arenaPose?.(this.id) ?? null : null;
+  }
+
   arenaStep(dt) {
     const goal = this.arenaGoal;
     if (goal) {
@@ -873,7 +877,7 @@ export class Villager {
     const curious = (this.state === 'idle' && !this.lookAt) || this.pauseTimer > 0;
     const headTarget = curious ? Math.sin(t * 0.9 + this.wobbleP) * 0.55 : Math.sin(t * LOTO_SWAY.turnSpeed + this.wobbleP) * LOTO_SWAY.turn * sway;
     w.head.rotation.y += (headTarget - w.head.rotation.y) * (1 - Math.exp(-4 * dt));
-    const pose = this.cheerPose.update(w, this.boarPose, t, dt);
+    const pose = this.cheerPose.update(w, this.boarPose ?? this.arenaPose, t, dt);
     if (pose) w.head.rotation.y += pose.turn;
     const hop = this.tossLift + (pose?.hop ?? 0) + (this.velocity > 2.5 ? Math.abs(Math.sin(g.phase)) * 0.08 * Math.min(1, (this.velocity - 2.5) / 0.8) : 0);
     w.group.position.set(pos.x, pos.y + g.bob + hop, pos.z);
