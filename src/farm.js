@@ -6,7 +6,7 @@ import { bedsGeometry, raggedPatch, soilMaterial } from './soil.js';
 import { BEDS, FIELDS, FIELD_OF, FIRST_SPOT, SPOT_BED, bedHead, bedPlace, bedPoint, bedsOf, fieldObstacles, fieldOf, layoutSpots, leasePrice, leasesFromSave, leasesToSave, signPoint, spotAt, spotsFromSave, spotsToSave, standFor, standsAt } from './fieldPlan.js';
 import { CROPS } from './cropData.js';
 import { CROP_MODELS, RIPE, SPENT, mound } from './crops.js';
-import { bedNeeds, growing, needsCure, thirsty } from './bedStatus.js';
+import { bedNeeds, drinks, growing, needsCure, thirsty } from './bedStatus.js';
 import { LOW_POWER } from './quality.js';
 import { gameNow, durationText, countdownText, DAY_MINUTES } from './clock.js';
 import { elementNote, findElement } from './petElements.js';
@@ -146,6 +146,7 @@ const ACTIONS = {
     if (spot.stage === 0) return 'Chưa gieo hạt mà!';
     if (spot.stage === RIPE) return 'Chín rồi, hái thôi!';
     if (spot.stage === SPENT) return 'Hái rồi, dọn thôi!';
+    if (!drinks(spot)) return 'Sắp chín rồi, khỏi tưới nữa!';
     if (spot.watered) return 'Đất còn ẩm mà!';
     if (spot.late) return 'Lỡ mất rồi, đợi giai đoạn sau!';
     spot.watered = true;
@@ -244,7 +245,7 @@ class FarmState {
       if (!growing(spot)) continue;
       const span = stageMinutes(spot);
       while (growing(spot) && now - spot.stageStart >= span) {
-        if (!spot.watered) spot.missed += 1;
+        if (drinks(spot) && !spot.watered) spot.missed += 1;
         spot.stage += 1;
         spot.stageStart += span;
         spot.watered = false;

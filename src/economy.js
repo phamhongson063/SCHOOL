@@ -5,7 +5,7 @@ import { createStore, readSaved } from './persist.js';
 import { holdWrites } from './seal.js';
 import { worldKey } from './saveKeys.js';
 import { arenaGrant, foldArenaSurplus, planDay, pruneBook, record, sumBook } from './townhall.js';
-import { blessingReward, parseSession, sessionShare } from './blessingRules.js';
+import { blessingReward, parseSession } from './blessingRules.js';
 import { NPC, classTeacherOf } from './npcIds.js';
 import { DECKS, DECK_IDS, READINGS, READING_IDS, RELEARN } from './studyDecks.js';
 import { trade } from './trade.js';
@@ -60,18 +60,16 @@ function load() {
         book: saved.book && typeof saved.book === 'object' ? foldArenaSurplus(saved.book) : {},
         plans: saved.plans && typeof saved.plans === 'object' ? saved.plans : {},
         blessingPool: Number.isFinite(saved.blessingPool) ? saved.blessingPool : 0,
-        blessingCaps: saved.blessingCaps && typeof saved.blessingCaps === 'object' ? saved.blessingCaps : {},
         blessingJoins: saved.blessingJoins && typeof saved.blessingJoins === 'object' ? saved.blessingJoins : {},
         blessingCarry: saved.blessingCarry && typeof saved.blessingCarry === 'object' ? saved.blessingCarry : {},
         tuition: Number.isFinite(saved.tuition) ? saved.tuition : 0,
         tuitionPay: saved.tuitionPay && typeof saved.tuitionPay === 'object' ? saved.tuitionPay : {},
-        lanternPaid: Number.isFinite(saved.lanternPaid?.day) && Number.isFinite(saved.lanternPaid?.paid) ? saved.lanternPaid : { day: null, paid: 0 },
         intellectDays: saved.intellectDays && typeof saved.intellectDays === 'object' ? saved.intellectDays : {},
         quest: cleanQuest(saved.quest),
       };
     }
   } catch {}
-  return { day: null, owed: {}, seeded: false, seen: null, observed: 0, flows: {}, book: {}, plans: {}, blessingPool: 0, blessingCaps: {}, blessingJoins: {}, blessingCarry: {}, tuition: 0, tuitionPay: {}, lanternPaid: { day: null, paid: 0 }, intellectDays: {}, quest: cleanQuest(null) };
+  return { day: null, owed: {}, seeded: false, seen: null, observed: 0, flows: {}, book: {}, plans: {}, blessingPool: 0, blessingJoins: {}, blessingCarry: {}, tuition: 0, tuitionPay: {}, intellectDays: {}, quest: cleanQuest(null) };
 }
 
 let ctx = null;
@@ -228,50 +226,7 @@ function payGuards() {
   }
 }
 
-function closeBlessingPool() {
-  const left = Math.max(0, state.blessingPool);
-  state.blessingPool = 0;
-  state.blessingCaps = {};
-  state.blessingJoins = {};
-  if (left > 0) ctx.ledger.purse(FUND).earn(left);
-}
-
-function shareOf(session) {
-  const at = parseSession(session);
-  return at ? sessionShare(Math.max(0, state.blessingPool), blessingSlots(at.day), at.start) : 0;
-}
-
-function capOf(session) {
-  state.blessingCaps[session] ??= { cap: shareOf(session), paid: 0 };
-  return state.blessingCaps[session];
-}
-
 const joinsOf = (session) => state.blessingJoins[session] ?? [];
-
-function headShare(session, extra = 0) {
-  const cap = capOf(session);
-  const left = Math.max(0, Math.min(cap.cap - cap.paid, Math.floor(state.blessingPool)));
-  const waiting = Math.max(1, joinsOf(session).length - (cap.payers ?? 0) + extra);
-  return Math.floor(left / waiting);
-}
-
-function grantBlessing(session, value) {
-  const share = headShare(session);
-  const cap = capOf(session);
-  cap.payers = (cap.payers ?? 0) + 1;
-  const paid = Math.min(Math.floor(value), share);
-  if (!(paid > 0)) return 0;
-  cap.paid += paid;
-  state.blessingPool -= paid;
-  record(state.book, today(), 'out', 'blessing', paid);
-  return paid;
-}
-
-function openBlessingPool(value) {
-  const amount = takeFund(value);
-  if (amount > 0) state.blessingPool = amount;
-  return amount;
-}
 
 const draftPlan = (day) =>
   planDay({
@@ -310,12 +265,11 @@ function openQuests(day, budget) {
 }
 
 function planFor(day) {
-  closeBlessingPool();
+  state.blessingJoins = {};
   closeQuests(day);
   const plan = draftPlan(day);
-  const blessingPool = openBlessingPool(plan.blessingPool);
   openQuests(day, plan.questBudget);
-  state.plans[day] = { arenaPrize: plan.arenaPrize, lanternBudget: plan.lanternBudget, questBudget: plan.questBudget, lotoBudget: plan.lotoBudget, reserve: plan.reserve, blessingPool };
+  state.plans[day] = { arenaPrize: plan.arenaPrize, questBudget: plan.questBudget, reserve: plan.reserve };
   for (const key of Object.keys(state.plans)) if (Number(key) < day - 1) delete state.plans[key];
   pruneBook(state.book, day);
 }
@@ -414,9 +368,7 @@ function settleThrough(t) {
   if (state.day < now) dayStart.mark(now, ctx.people(), ctx);
   for (let day = state.day; day < now; day++) settleDay(day + 1);
   state.day = now;
-  if (!Number.isFinite(state.plans[now]?.blessingPool)) planFor(now);
-  if (!Number.isFinite(state.plans[now].lanternBudget)) state.plans[now].lanternBudget = draftPlan(now).lanternBudget;
-  if (!Number.isFinite(state.plans[now].lotoBudget)) state.plans[now].lotoBudget = draftPlan(now).lotoBudget;
+  if (!Number.isFinite(state.plans[now]?.reserve)) planFor(now);
   if (state.quest.day !== now) {
     closeQuests(now);
     const budget = draftPlan(now).questBudget;
@@ -431,6 +383,11 @@ function mergeArenaPool() {
   const money = pool.money;
   if (money > 0 && pool.spend(money)) ctx.ledger.purse(FUND).earn(money);
   delete state.owed[ARENA_POOL];
+}
+
+function returnBlessingPool() {
+  if (state.blessingPool > 0) ctx.ledger.purse(FUND).earn(state.blessingPool);
+  delete state.blessingPool;
 }
 
 function stepAway(t, to) {
@@ -493,6 +450,7 @@ export const economy = {
       pay(FUND, ECONOMY.fundSeed);
     }
     mergeArenaPool();
+    returnBlessingPool();
     trade.open(bank);
     store.save();
     await update(progress);
@@ -598,13 +556,10 @@ export const economy = {
     const reward = blessingReward(score, state.blessingCarry[id]);
     if (!ctx) return { money: 0, intellect: Math.min(reward.intellect, blessingIntellectLeft(id, session)) };
     state.blessingCarry[id] = reward.carry;
-    const money = grantBlessing(session, reward.money);
+    const money = withdraw(reward.money, 'blessing');
     const intellect = grantIntellect('blessing', id, sessionDay(session), reward.intellect, CERTIFY.blessingIntellectCap);
     store.save();
     return { money, intellect };
-  },
-  blessingLeft(session) {
-    return headShare(session, joinsOf(session).length ? 1 : 0);
   },
   joinBlessing(id, session, purse) {
     if (!session) return false;
@@ -619,30 +574,26 @@ export const economy = {
     store.save();
     return true;
   },
-  blessingBudget(day = today()) {
-    return planOf(day)?.blessingPool ?? 0;
+  lanternLeft() {
+    return Math.floor(economy.treasury / ENERGY_PRICE);
   },
-  lanternLeft(at = gameNow()) {
-    if (!ctx) return 0;
-    const day = dayOf(at);
-    const paid = state.lanternPaid.day === day ? state.lanternPaid.paid : 0;
-    const left = Math.min((planOf(day)?.lanternBudget ?? 0) - paid, ctx.ledger.purse(FUND).money);
-    return Math.max(0, Math.floor(left / ENERGY_PRICE));
-  },
-  payLantern(points, at = gameNow()) {
-    const funded = Math.min(Math.floor(points), economy.lanternLeft(at));
+  payLantern(points) {
+    const funded = Math.min(Math.floor(points), economy.lanternLeft());
     if (!(funded > 0)) return 0;
     const cost = withdraw(Math.ceil(funded * ENERGY_PRICE), 'lantern');
     if (!(cost > 0)) return 0;
-    const day = dayOf(at);
-    if (state.lanternPaid.day !== day) state.lanternPaid = { day, paid: 0 };
-    state.lanternPaid.paid += cost;
     payEarner(NPC.cook, cost);
     store.save();
     return funded;
   },
-  lotoBudget(day = today()) {
-    return planOf(day)?.lotoBudget ?? 0;
+  payPrize(purse, amount, kind) {
+    if (!ctx) return 0;
+    const paid = withdraw(amount, kind);
+    if (!(paid > 0)) return 0;
+    purse.earn(paid);
+    trackEarn(purse.id, paid);
+    store.save();
+    return paid;
   },
   payLoto(winners, pot) {
     if (!ctx || !winners.length) return 0;
@@ -682,7 +633,7 @@ export const economy = {
   },
   arenaPrize(at = gameNow()) {
     const plan = planOf(dayOf(at));
-    return ctx && plan ? arenaGrant({ fund: ctx.ledger.purse(FUND).money, reserve: plan.reserve ?? 0, prize: plan.arenaPrize ?? 0 }) : 0;
+    return ctx && plan ? arenaGrant({ fund: ctx.ledger.purse(FUND).money, prize: plan.arenaPrize ?? 0 }) : 0;
   },
   sponsorArena(at) {
     return ctx ? takeFund(economy.arenaPrize(at)) : 0;

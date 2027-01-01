@@ -1,9 +1,11 @@
 export const RIPE = 6;
 export const SPENT = 7;
+export const WATERINGS = RIPE - 2;
 export const BED_NEEDS = ['ripe', 'water', 'clear', 'empty'];
 
 export const growing = (spot) => spot.stage > 0 && spot.stage < RIPE;
-export const thirsty = (spot) => growing(spot) && !spot.watered && !spot.late;
+export const drinks = (spot) => spot.stage > 0 && spot.stage <= WATERINGS;
+export const thirsty = (spot) => drinks(spot) && !spot.watered && !spot.late;
 export const needsCure = (spot) => growing(spot) && !thirsty(spot) && spot.missed > 0;
 
 export function bedNeeds(spots, owner) {

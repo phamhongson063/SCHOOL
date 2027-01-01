@@ -1,4 +1,4 @@
-import { ENERGY, FISH, FISHING, RODS, TRAITS } from './config.js';
+import { ENERGY, FISH, FISHING, MIND, RODS, TRAITS } from './config.js';
 import { minuteOfDay } from './clock.js';
 import { clamp } from './math.js';
 
@@ -16,6 +16,10 @@ function nightLuck(minutes) {
 }
 
 export const rodOf = (purse) => BEST_FIRST.find((rod) => purse.count(rod) > 0) ?? null;
+
+export const biteSeconds = (rod) => FISHING.biteSeconds * (RODS[rod]?.wait ?? 1);
+
+export const castSeconds = (rod) => MIND.castSeconds - FISHING.biteSeconds + biteSeconds(rod);
 
 export const betterRods = (current) => BEST_FIRST.filter((rod) => RODS[rod].luck > (RODS[current]?.luck ?? 0));
 

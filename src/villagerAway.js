@@ -2,7 +2,7 @@ import { AWAY, BANK, BLESSING, CERTIFY, FIREWORKS, LOTO, ENERGY, FIREFLY, FISHIN
 import { DAY_MINUTES, dayOf, isOpenAt } from './clock.js';
 import { certify } from './certify.js';
 import { gameId } from './inventory.js';
-import { rodOf } from './fishRules.js';
+import { castSeconds, rodOf } from './fishRules.js';
 import { energyRate, homeActivity } from './stamina.js';
 import { between } from './random.js';
 import { AVERAGE_CASTS, BLESSING_STAY, blessingStayMinutes } from './villagerMind.js';
@@ -30,7 +30,6 @@ import { browseSeconds } from './drillRules.js';
 import { advancePatrol, patrolEnergyRate } from './patrol.js';
 
 const SIT = CERTIFY.sitSeconds / 60;
-const CAST = MIND.castSeconds / 60;
 const HUNT = MIND.huntSeconds / 60;
 const FARM = MIND.workSeconds / 60;
 const SPIRIT_TRIP = AWAY.walk + SPIRIT.careSeconds / 60;
@@ -437,7 +436,7 @@ export function createAwaySim({ town, contextAt }) {
       const cast = spot && member.payCast();
       if (!cast) break;
       casts -= 1;
-      spent += CAST;
+      spent += castSeconds(cast.rod) / 60;
       member.landFish(spot, ctx.minutes, cast.rod);
     }
     return spent;
@@ -731,7 +730,8 @@ export function createAwaySim({ town, contextAt }) {
     if (trip.jobs.length) options.push({ kind: 'farm', as: 'walk', minutes: AWAY.walk + trip.jobs.length * FARM, rate: trip.gain / (AWAY.walk + trip.jobs.length * FARM), run: () => tend(member, trip.jobs) });
     if (canFish(member, slots)) {
       const casts = Math.min(AVERAGE_CASTS, member.purse.count('bait'));
-      options.push({ kind: 'fish', as: 'walk', minutes: AWAY.walk + casts * CAST, rate: member.fishGain(need, casts) / (AWAY.walk + casts * CAST), run: () => fish(member, ctx, slots) });
+      const minutes = AWAY.walk + (casts * castSeconds(rodOf(member.purse))) / 60;
+      options.push({ kind: 'fish', as: 'walk', minutes, rate: member.fishGain(need, casts) / minutes, run: () => fish(member, ctx, slots) });
     }
     if (canHunt(member, slots)) options.push({ kind: 'hunt', as: 'walk', minutes: AWAY.walk + HUNT, rate: member.huntGain(need) / (AWAY.walk + HUNT), run: () => hunt(member, slots) });
     if (ctx.night && flyDensity() > 0) options.push({ kind: 'firefly', as: 'walk', minutes: swatMinutes(), rate: member.fireflyGain() / swatMinutes(), run: () => swat(member) });

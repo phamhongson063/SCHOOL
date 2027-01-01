@@ -1,9 +1,8 @@
 import { CROP_ECONOMY, ECONOMY, ENERGY, MEAL_ENERGY_PRICE, SHOP, growDays } from './config.js';
-import { RIPE } from './bedStatus.js';
+import { WATERINGS } from './bedStatus.js';
 import { CROPS } from './cropData.js';
 import { cropWorth } from './farmTrip.js';
 
-const WATERINGS = RIPE - 1;
 const CROP_ENERGY = ENERGY.costs.plant + WATERINGS * ENERGY.costs.water + ENERGY.costs.harvest;
 const SUPPLIES = { fertilize: SHOP.fertilizer };
 

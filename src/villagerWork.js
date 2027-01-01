@@ -5,7 +5,7 @@ import { ITEMS, seedId, fishId } from './inventory.js';
 import { FISHING, ENERGY, FIREFLY, HUNTING, CERTIFY } from './config.js';
 import { FIELD_TREES } from './farm.js';
 import { iconTag } from './itemArt.js';
-import { fishLuck, payCast, rodOf, rollFish } from './fishRules.js';
+import { biteSeconds, fishLuck, payCast, rodOf, rollFish } from './fishRules.js';
 import { BAGGED, CAUGHT, ESCAPED, FIELD, GOSSIP, MISSED, REST, SNAPPED, TEND, pick } from './villagerData.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
@@ -232,7 +232,7 @@ export class WorkBehavior {
     session.nextCastAt = null;
     this.facing = session.berth.facing;
     this.effects.angler.cast(session.berth.float, cast.rod);
-    session.biteAt = this.now + FISHING.biteSeconds;
+    session.biteAt = this.now + biteSeconds(cast.rod);
     this.state = 'fishing';
   }
 

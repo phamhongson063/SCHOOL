@@ -157,6 +157,8 @@ export function damageOf({ correct, seconds }, limit = ARENA.seconds) {
   return Math.round(ARENA.hit * (1 + ARENA.speed * left));
 }
 
+export const damageMoney = (damage) => Math.floor(Math.max(0, damage) / ARENA.damageReward.per) * ARENA.damageReward.money;
+
 export const comboOf = (streak) => 1 + ARENA.combo.step * Math.min(Math.max(0, streak - 1), ARENA.combo.max);
 
 export const enraged = (hp) => hp > 0 && hp <= ARENA.hp * ARENA.rage.below;
@@ -445,6 +447,7 @@ export function createArena({ ledger, roster = () => [], present = () => false }
       return { rank, id, wins, damage, money: money - cut, intellect };
     });
     economy.returnArena(event.pot - paid);
+    for (const place of event.places) place.money += economy.payPrize(ledger.purse(place.id), damageMoney(place.damage), 'arena');
     const champion = places.find((place) => place.rank === 1 && place.fought);
     if (champion) state.champions = [{ at: event.at, id: champion.id }, ...state.champions].slice(0, ARENA.champions);
     event.phase = 'done';
@@ -586,7 +589,8 @@ export function createArena({ ledger, roster = () => [], present = () => false }
       const prize = economy.arenaPrize(event.at) + event.pot;
       const { share, wins } = outlook(event, id);
       const intellect = Math.min(wins * ARENA.intellectPerWin, economy.arenaIntellectLeft(id, dayOf(event.at))) * MIND.intellectValue * traits.diligence(id);
-      return prize * share + intellect - cost > ARENA.fee && Math.random() < npc.eager;
+      const damageGold = ((wins * ARENA.hp) / ARENA.damageReward.per) * ARENA.damageReward.money;
+      return prize * share + damageGold + intellect - cost > ARENA.fee && Math.random() < npc.eager;
     },
     lostOut(id) {
       return state.event?.phase === 'running' && state.event.rounds.flat().some((match) => match.winner && match.winner !== id && sideOf(match, id));

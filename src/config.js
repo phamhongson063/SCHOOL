@@ -17,7 +17,7 @@ export const BOAT = { stay: 3 * 60, away: 15, linger: 1, sail: 1.5, rate: 1.6, b
 
 export const CHIEF = { open: 6 * 60, close: 20 * 60 };
 
-export const CROP_TIME_FACTOR = 0.00625;
+export const CROP_TIME_FACTOR = 0.0046875;
 
 export const CROP_ECONOMY = {
   waterSpinach: { days: 20, seed: 1, price: 3 },
@@ -242,9 +242,9 @@ export const FISH = {
 };
 
 export const RODS = {
-  rod: { name: 'Cần câu tre', art: 'rodBamboo', price: 40, casts: null, luck: 1 },
-  'rod:reel': { name: 'Cần câu máy', art: 'rodReel', price: 80, casts: 200, luck: 2 },
-  'rod:carbon': { name: 'Cần câu carbon', art: 'rodCarbon', price: 180, casts: 300, luck: 3 },
+  rod: { name: 'Cần câu tre', art: 'rodBamboo', price: 40, casts: 500, luck: 1, wait: 1 },
+  'rod:reel': { name: 'Cần câu máy', art: 'rodReel', price: 80, casts: 200, luck: 2, wait: 0.75 },
+  'rod:carbon': { name: 'Cần câu carbon', art: 'rodCarbon', price: 180, casts: 300, luck: 3, wait: 0.5 },
 };
 
 export const FISHING = {
@@ -457,7 +457,7 @@ export const CERTIFY = {
   harvestDrop: 0.5,
   harvestIntellectCap: 25,
   harvestCoin: 1,
-  blessingCoinPer: 10,
+  blessingCoinPer: 5,
   blessingIntellectPer: 5,
   blessingIntellectCap: 30,
 };
@@ -701,6 +701,7 @@ export const ARENA = {
   rage: { below: 0.3, boost: 1.5 },
   guard: 0.5,
   reward: { base: 1, perWin: 1, champion: 2 },
+  damageReward: { per: 100, money: 1 },
   intellectPerWin: 1,
   intellectCap: 20,
   champions: 30,
@@ -713,12 +714,9 @@ export const HERALD = { lead: 15, every: 3 };
 export const TOWNHALL = {
   reserveDays: 5,
   spend: 0.45,
-  blessingShare: 0.3,
   arenaPrize: 1100,
   history: 14,
-  lanternShare: 0.2,
   questShare: 0.15,
-  lotoShare: 0.1,
 };
 
 const EVENING_SIGN_OPEN = 19 * 60 + 30;
@@ -872,7 +870,7 @@ export const LANTERN = {
   readSeconds: 1,
   tapSeconds: 0.55,
   pickSeconds: 1.5,
-  reward: { energy: 1, intellect: 1, maxIntellect: 20 },
+  reward: { energy: 1, intellect: 1, maxIntellect: 20, money: 1 },
   prepare: 60,
 };
 

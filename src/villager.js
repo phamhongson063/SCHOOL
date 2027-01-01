@@ -65,6 +65,7 @@ export class Villager {
     this.bankAt = null;
     this.bankRoll = Math.random();
     this.rodWish = null;
+    this.rodThought = null;
     this.boatPick = null;
     this.tossed = null;
     this.boarAct = null;

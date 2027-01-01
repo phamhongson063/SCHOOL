@@ -22,11 +22,6 @@ export function blessingReward(score, carry = null) {
 
 export const sessionKey = (day, start) => `${day}:${start}`;
 
-export function sessionShare(pool, slots, start) {
-  const left = Math.max(1, slots.filter((slot) => slot.start >= start).length);
-  return Math.floor(pool / left);
-}
-
 export function parseSession(session) {
   const [day, start] = String(session).split(':').map(Number);
   return Number.isInteger(day) && Number.isInteger(start) ? { day, start } : null;

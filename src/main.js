@@ -1213,17 +1213,20 @@ const lanterns = createLanterns({
   human: (id) => id === PLAYER,
   ground: openGround,
   roster: () => [PLAYER, ...town.members.map((member) => member.id)],
-  budget: (now) => economy.lanternLeft(now),
+  budget: () => economy.lanternLeft(),
   reward: (who, now, points) => {
     const wallet = ledger.purse(who);
-    const energy = points > 0 ? economy.payLantern(points, now) : 0;
+    const energy = points > 0 ? economy.payLantern(points) : 0;
     if (energy > 0) wallet.add('energy', energy);
     return { energy };
   },
-  award: (who, intellect, solved) => {
-    ledger.purse(who).addIntellect(intellect);
+  award: (who, { intellect, money, solved }) => {
+    const wallet = ledger.purse(who);
+    if (intellect > 0) wallet.addIntellect(intellect);
+    const paid = economy.payPrize(wallet, money, 'lantern');
     if (who !== PLAYER) return;
-    mailbox.notify({ icon: '🏮', lines: [`Hội đèn trời đã kết thúc: bạn giải được ${solved} đèn · +${intellect} trí lực`], keep: true, days: 1 });
+    const gifts = [intellect > 0 ? `+${intellect} trí lực` : '', paid > 0 ? `+${coins(paid)}` : ''].filter(Boolean);
+    mailbox.notify({ icon: '🏮', lines: [[`Hội đèn trời đã kết thúc: bạn giải được ${solved} đèn`, ...gifts].join(' · ')], keep: true, days: 1 });
   },
   charge: chargeFee('lantern'),
 });

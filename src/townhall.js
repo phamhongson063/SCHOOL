@@ -6,22 +6,16 @@ export const EXPENSE_KINDS = ['wage', 'stipend', 'blessing', 'lantern', 'loto', 
 export function planDay({ fund, wages, starts }) {
   const reserve = wages * TOWNHALL.reserveDays;
   const budget = Math.max(0, fund - reserve) * TOWNHALL.spend;
-  const blessingPool = Math.max(0, Math.min(fund, Math.floor(budget * TOWNHALL.blessingShare)));
-  const lanternBudget = Math.floor(budget * TOWNHALL.lanternShare);
   const questBudget = Math.floor(budget * TOWNHALL.questShare);
-  const lotoBudget = Math.floor(budget * TOWNHALL.lotoShare);
   return {
-    blessingPool,
-    lanternBudget,
     questBudget,
-    lotoBudget,
     arenaPrize: starts > 0 ? TOWNHALL.arenaPrize : 0,
     reserve,
     budget,
   };
 }
 
-export const arenaGrant = ({ fund, reserve, prize }) => Math.max(0, Math.min(prize, Math.floor(fund - reserve)));
+export const arenaGrant = ({ fund, prize }) => Math.max(0, Math.min(prize, Math.floor(fund)));
 
 export function bookDay(book, day) {
   book[day] ??= { in: {}, out: {} };

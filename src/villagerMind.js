@@ -14,7 +14,7 @@ import { fluency } from './fluency.js';
 import { LAMP_SAVING } from './fireflyRules.js';
 import { affordableJobs, tripMinutes } from './farmTrip.js';
 import { readingFee } from './reading.js';
-import { castGain, rodOf } from './fishRules.js';
+import { castGain, castSeconds, rodOf } from './fishRules.js';
 import { pickWeighted } from './lifeRules.js';
 import { spiritGarden } from './spiritGarden.js';
 import { surfacePoint } from './spaces.js';
@@ -64,8 +64,9 @@ export class MindBehavior {
 
   fishGain(need, casts) {
     const skill = traits.skill(this.id, 'fish');
-    const profit = castGain({ skill, rod: rodOf(this.purse), rate: afterTax(trade.fishRate(this.purse)) }) - energyCost(ENERGY.costs.fish);
-    const joy = (MIND.fishValue * MIND.castSeconds) / 60;
+    const rod = rodOf(this.purse);
+    const profit = castGain({ skill, rod, rate: afterTax(trade.fishRate(this.purse)) }) - energyCost(ENERGY.costs.fish);
+    const joy = (MIND.fishValue * castSeconds(rod)) / 60;
     return casts * (profit * need + joy);
   }
 
@@ -120,7 +121,7 @@ export class MindBehavior {
 
   blessingGain(need, stay, session) {
     const score = (blessingAskScore(this.answerOdds()) * stay * 60) / BLESSING_ASK_SECONDS;
-    const coins = Math.min(score / CERTIFY.blessingCoinPer, economy.blessingLeft(session));
+    const coins = Math.min(score / CERTIFY.blessingCoinPer, economy.treasury);
     const intellect = Math.min(score / CERTIFY.blessingIntellectPer, economy.blessingIntellectLeft(this.id, session));
     return (coins - BLESSING.fee) * need + intellect * MIND.intellectValue * this.diligence;
   }
@@ -162,7 +163,7 @@ export class MindBehavior {
     if (!berth) return null;
     const casts = Math.min(AVERAGE_CASTS, berth.spot.fish, this.purse.count('bait'));
     const gain = this.fishGain(need, casts);
-    const minutes = this.walkMinutes(berth.stand) + (casts * MIND.castSeconds) / 60;
+    const minutes = this.walkMinutes(berth.stand) + (casts * castSeconds(rodOf(this.purse))) / 60;
     const crowd = 1 - MIND.crowdCut * (river.anglers / FISHING.villagerAnglers);
     return { kind: 'fish', minutes, rate: (gain / minutes) * crowd, go: () => this.goFish() || this.leisure() };
   }

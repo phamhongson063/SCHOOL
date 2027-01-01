@@ -188,8 +188,7 @@ export function createMartUI({ market, purse }) {
 }
 
 function rodDetail({ casts, luck }) {
-  if (!casts) return 'không gãy';
-  return `${casts} lần câu · cá quý ×${luck}`;
+  return [`${casts} lần câu`, luck > 1 ? `cá quý ×${luck}` : ''].filter(Boolean).join(' · ');
 }
 
 export function createFishShopUI({ market, purse }) {

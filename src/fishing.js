@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FISH, FISHING, ENERGY, RODS } from './config.js';
-import { fishLuck, payCast, rodOf, rollFish } from './fishRules.js';
+import { biteSeconds, fishLuck, payCast, rodOf, rollFish } from './fishRules.js';
 import { fishId } from './inventory.js';
 
 const REACH = 0.9;
@@ -62,7 +62,7 @@ export function createPlayerFishing({ river, purse, angler, quiz, harvest, playe
     player.faceToward(float.x, float.z);
     angler.cast(float, rod);
     session.phase = 'waiting';
-    session.at = now() + FISHING.biteSeconds;
+    session.at = now() + biteSeconds(rod);
   }
 
   async function bite() {

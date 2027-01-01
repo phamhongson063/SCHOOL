@@ -16,6 +16,7 @@ import { traits } from './traits.js';
 
 const SHOP_KINDS = ['produce', 'game'];
 const FISH_KINDS = ['fish'];
+const CHEAPEST_ROD = Object.keys(RODS).sort((a, b) => RODS[a].price - RODS[b].price)[0];
 
 export const martOpen = (minutes) => isOpenAt(MART, minutes);
 export const martHours = () => hoursText(MART);
@@ -63,8 +64,11 @@ function wantsBait(villager) {
   return !!rodOf(purse) && purse.count('bait') < FISHING.villagerBaitBelow && purse.money - reserveOf(villager) >= FISHING.baitPack * FISHING.villagerBaitPacks && trade.available('bait', FISHING.villagerBaitPacks);
 }
 
+const replacesLastRod = (villager, rod) => rod === CHEAPEST_ROD && !rodOf(villager.purse);
+
 function rodAffordable(villager, rod) {
   const savings = villager.town.bank?.savingsOf(villager.id) ?? 0;
+  if (replacesLastRod(villager, rod)) return villager.purse.money + savings >= RODS[rod].price;
   const funds = netFunds({ money: villager.purse.money, savings, debt: villager.debt() }) - reserveOf(villager);
   return funds >= RODS[rod].price * FISHING.villagerRodCushion;
 }
@@ -73,7 +77,8 @@ const wishedRod = (villager) => (villager.rodWish && rodAffordable(villager, vil
 
 const rodCash = (villager) => {
   const rod = wishedRod(villager);
-  return rod ? RODS[rod].price + reserveOf(villager) : 0;
+  if (!rod) return 0;
+  return RODS[rod].price + (replacesLastRod(villager, rod) ? 0 : reserveOf(villager));
 };
 
 function rodReady(villager) {
@@ -90,6 +95,13 @@ function rodChoice(villager) {
     .filter((rod) => rodAffordable(villager, rod) && trade.available(rod))
     .map((rod) => ({ rod, weight: rodAppeal({ skill, rod, current, rate }) * villager.tasteFor('fish') }));
   return pickWeighted([{ rod: null, weight: 1 + villager.thrift }, ...offers])?.rod ?? null;
+}
+
+function replaceLostRod(villager) {
+  const day = villager.town.context.day;
+  if (rodOf(villager.purse) || villager.rodThought === day) return;
+  villager.rodThought = day;
+  villager.rodWish = wishedRod(villager) ?? rodChoice(villager);
 }
 
 export function createMarket() {
@@ -151,6 +163,7 @@ export function createMarket() {
       return [earned ? `Bán cho thuyền được ${coins(earned)}` : 'Thuyền mua đủ mất rồi!'];
     },
     wantsFish(villager) {
+      replaceLostRod(villager);
       return worthSelling(forSale(villager, FISH_KINDS), FISHING.villagerSellAt) || wantsBait(villager) || rodReady(villager);
     },
     fishTrade(villager) {

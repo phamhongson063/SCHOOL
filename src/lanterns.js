@@ -62,10 +62,13 @@ export function lanternEnergy(left) {
 
 export const lanternIntellect = (solved) => Math.min(Math.max(0, solved) * LANTERN.reward.intellect, LANTERN.reward.maxIntellect);
 
+export const lanternMoney = (solved) => Math.max(0, solved) * LANTERN.reward.money;
+
 export function lanternWorth(id, key, need, diligence, points, intellectLeft = LANTERN.reward.intellect) {
   const energy = points * ENERGY_PRICE * need;
   const intellect = Math.min(LANTERN.reward.intellect, intellectLeft) * MIND.intellectValue * diligence;
-  return absorption.chance(id, key) * (energy + intellect);
+  const money = LANTERN.reward.money * need;
+  return absorption.chance(id, key) * (energy + intellect + money);
 }
 
 export const knowsLantern = (id, key) => certify.familiarity(id, key) !== 'new';
@@ -234,11 +237,13 @@ export function createLanterns({ ground, roster, reward, award, charge, budget, 
     return lanternEnergy(budget(now));
   }
 
-  function payIntellect() {
+  function payRewards() {
     if (state.day === null || state.paid) return false;
     for (const [who, solved] of Object.entries(state.tally)) {
-      const gain = lanternIntellect(solved) - lanternIntellect(state.settled[who] ?? 0);
-      if (gain > 0) award(who, gain, solved);
+      const settled = state.settled[who] ?? 0;
+      const intellect = lanternIntellect(solved) - lanternIntellect(settled);
+      const money = lanternMoney(solved) - lanternMoney(settled);
+      if (intellect > 0 || money > 0) award(who, { intellect, money, solved });
     }
     state.paid = true;
     state.settled = { ...state.tally };
@@ -263,7 +268,7 @@ export function createLanterns({ ground, roster, reward, award, charge, budget, 
       const slot = lanternWindow(now);
       let changed = false;
       if (slot && state.day !== slot.day) {
-        payIntellect();
+        payRewards();
         state = { ...blank(), signup: state.signup, totals: state.totals };
         state.day = slot.day;
         claims.clear();
@@ -275,7 +280,7 @@ export function createLanterns({ ground, roster, reward, award, charge, budget, 
         changed = true;
       }
       if (now >= endOf()) {
-        if (payIntellect()) changed = true;
+        if (payRewards()) changed = true;
         for (const lantern of live()) {
           lantern.doneAt = endOf();
           changed = true;
