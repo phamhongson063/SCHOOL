@@ -29,7 +29,7 @@ const PLOTS = [
   { side: 'north', x: 145.8, beds: [['sau-8', 10, 3091], ['sau-9', 10, 3104], ['sau-10', 10, 3117]] },
 ];
 
-function plotField({ side, x, beds, edge = PLOT_EDGE[side] }, index) {
+function plotField({ side, x, beds, edge = PLOT_EDGE[side], tree = true }, index) {
   const north = side === 'north';
   const length = Math.max(...beds.map(([, holes]) => holes)) * SPACING;
   const head = north ? edge - BED_MARGIN : edge + BED_MARGIN;
@@ -45,7 +45,7 @@ function plotField({ side, x, beds, edge = PLOT_EDGE[side] }, index) {
     soil: [soil],
     paths: [],
     jars: [{ x: soil.x0 - 0.5, z: north ? soil.z0 + 0.4 : soil.z1 - 0.4 }],
-    trees: [[soil.x1 + 0.2, north ? soil.z0 + 0.6 : soil.z1 - 1.2]],
+    trees: tree ? [[soil.x1 + 0.2, north ? soil.z0 + 0.6 : soil.z1 - 1.2]] : [],
     beds: beds.map(([id, holes, seed], k) => ({ id, x: first + k * BED.pitch, z: head, heading: north ? Math.PI : 0, holes, seed })),
   };
 }
@@ -62,6 +62,20 @@ const FRONTIER_PLOTS = [
   { side: 'north', x: 161.8, beds: [['dong-1', 8, 5143], ['dong-2', 8, 5156], ['dong-3', 8, 5169]] },
   { side: 'north', x: 171.3, beds: [['dong-4', 8, 5182], ['dong-5', 8, 5195], ['dong-6', 8, 5208]] },
   { side: 'north', x: 180.8, beds: [['dong-7', 8, 5221], ['dong-8', 8, 5234], ['dong-9', 8, 5247]] },
+];
+
+const HALL_PLOTS = [
+  { side: 'north', x: 57, edge: 0, beds: [['hoc-1', 9, 5260]] },
+  { side: 'north', x: 79, edge: 0, beds: [['hoc-2', 10, 5273]] },
+  { side: 'north', x: 104.2, edge: 0, tree: false, beds: [['hoc-3', 9, 5286]] },
+  { side: 'north', x: 123, edge: 0, beds: [['hoc-4', 10, 5299]] },
+  { side: 'north', x: 143.5, edge: 0, beds: [['hoc-5', 10, 5312]] },
+  { side: 'north', x: 168, edge: 0, beds: [['hoc-6', 10, 5325]] },
+  { side: 'north', x: 86.5, edge: -21.4, beds: [['loto-1', 10, 5338], ['loto-2', 10, 5351]] },
+];
+
+const BOAR_ROW_PLOTS = [
+  { x: 143, z: -32.7, beds: [['heo-1', 10, 5364], ['heo-2', 10, 5377], ['heo-3', 10, 5390], ['heo-4', 10, 5403]] },
 ];
 
 function rowField({ x, z, beds }, index) {
@@ -87,6 +101,8 @@ export const FIELDS = [
   ...PLOTS.map(plotField),
   ...ROW_PLOTS.map((plot, k) => rowField(plot, PLOTS.length + k)),
   ...FRONTIER_PLOTS.map((plot, k) => plotField(plot, PLOTS.length + ROW_PLOTS.length + k)),
+  ...HALL_PLOTS.map((plot, k) => plotField(plot, PLOTS.length + ROW_PLOTS.length + FRONTIER_PLOTS.length + k)),
+  ...BOAR_ROW_PLOTS.map((plot, k) => rowField(plot, PLOTS.length + ROW_PLOTS.length + FRONTIER_PLOTS.length + HALL_PLOTS.length + k)),
 ];
 
 const LEGACY_ORDER = [

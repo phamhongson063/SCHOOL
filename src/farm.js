@@ -394,6 +394,16 @@ const cropNormal = new THREE.Matrix3();
 const cropTint = new THREE.Color();
 const cropPoint = new THREE.Vector3();
 let hiddenMaterial = null;
+const modelGeometries = new Map();
+
+function modelGeometry(key, build) {
+  if (!modelGeometries.has(key)) {
+    const b = new Batch();
+    build(b);
+    modelGeometries.set(key, b.geometry());
+  }
+  return modelGeometries.get(key);
+}
 
 const instanceKey = (mesh, k) => `${mesh.id}:${mesh.instanceMatrix.array.subarray(k * 16, k * 16 + 16).join(',')}:${mesh.instanceColor ? mesh.instanceColor.array.subarray(k * 3, k * 3 + 3).join(',') : ''}`;
 
@@ -447,6 +457,7 @@ class FarmView {
     this.state = state;
     this.field = field;
     this.beds = bedsOf(field);
+    this.holes = this.beds.reduce((sum, bed) => sum + BEDS[bed].holes, 0);
     this.group = new THREE.Group();
     this.group.matrixAutoUpdate = false;
     this.clickables = [];
@@ -455,19 +466,21 @@ class FarmView {
     this.anims = new Map();
     this.buildField();
     this.models = new Map();
-    STAGES.forEach((build, stage) => this.models.set(modelKey(stage), this.instanced((b) => build(b, makeRandom(100 + stage)))));
+    const addModel = (key, build, options) => this.models.set(key, this.instanced(key, build, options));
+    STAGES.forEach((build, stage) => addModel(modelKey(stage), (b) => build(b, makeRandom(100 + stage))));
     for (const [id, crop] of Object.entries(CROPS)) {
       crop.varieties.forEach((variety, v) => {
         for (let stage = SHAPED_FROM; stage <= SPENT; stage++) {
-          this.models.set(modelKey(stage, id, v), this.instanced((b) => CROP_MODELS[id](b, stage, variety), { tinted: true, shadow: !LOW_POWER }));
+          addModel(modelKey(stage, id, v), (b) => CROP_MODELS[id](b, stage, variety), { tinted: true, shadow: !LOW_POWER });
         }
       });
     }
     hiddenMaterial ??= new THREE.MeshBasicMaterial({ visible: false });
     for (const mesh of this.models.values()) mesh.material = hiddenMaterial;
     this.crops = [true, false].map((shadow) => this.cropBatch(shadow));
-    this.wet = this.instanced((b) => b.add(shapes.cylinder(0.22, 0.22, 0.012, 16), C.wet, { p: [0, 0.006, 0] }), { shadow: false, click: false });
+    this.wet = this.instanced('wet', (b) => b.add(shapes.cylinder(0.22, 0.22, 0.012, 16), C.wet, { p: [0, 0.006, 0] }), { shadow: false, click: false });
     this.drops = this.instanced(
+      'drops',
       (b) => {
         b.add(shapes.sphere(0.065, 10, 8), C.drop, { p: [0, 0, 0] });
         b.add(shapes.cone(0.062, 0.12, 10), C.drop, { p: [0, 0.075, 0] });
@@ -662,11 +675,9 @@ class FarmView {
     }
   }
 
-  instanced(build, { shadow = true, click = true, tinted = false } = {}) {
-    const b = new Batch();
-    build(b);
-    const mesh = new THREE.InstancedMesh(b.geometry(), vertexMaterial(), this.spots.length);
-    if (tinted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.spots.length * 3).fill(1), 3);
+  instanced(key, build, { shadow = true, click = true, tinted = false } = {}) {
+    const mesh = new THREE.InstancedMesh(modelGeometry(key, build), vertexMaterial(), this.holes);
+    if (tinted) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.holes * 3).fill(1), 3);
     mesh.count = 0;
     mesh.castShadow = shadow;
     mesh.receiveShadow = true;
