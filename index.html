@@ -518,8 +518,11 @@
     <span id="phaseClock"></span>
   </button>
   <button id="cloudSyncBtn" class="icon-btn" type="button" title="Đồng bộ" aria-label="Đồng bộ" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+    <svg class="sync-cloud" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+    </svg>
+    <svg class="sync-spin" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" />
     </svg>
   </button>
   <div id="coords" class="coords" aria-hidden="true"><b>X</b><span id="coordsX"></span><b>Y</b><span id="coordsY"></span></div>
@@ -1059,15 +1062,6 @@
       <div class="sched-actions">
         <span class="spacer"></span>
         <button id="elsewhereBtn" class="sched-primary" type="button">Đăng nhập lại</button>
-      </div>
-    </div>
-  </dialog>
-  <dialog id="syncDoneDialog" class="paper" aria-labelledby="syncDoneTitle">
-    <div class="paper-body">
-      <p id="syncDoneTitle" class="elsewhere-text"><strong>Đã đồng bộ lên máy chủ</strong></p>
-      <div class="sched-actions">
-        <span class="spacer"></span>
-        <button id="syncDoneBtn" class="sched-primary" type="button">Đóng</button>
       </div>
     </div>
   </dialog>

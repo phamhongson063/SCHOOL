@@ -2741,6 +2741,25 @@ button.sched-status:not(:disabled) {
   z-index: var(--z-hud);
 }
 
+#cloudSyncBtn[aria-busy='true'] {
+  opacity: 1;
+}
+
+#cloudSyncBtn:not([aria-busy='true']) .sync-spin,
+#cloudSyncBtn[aria-busy='true'] .sync-cloud {
+  display: none;
+}
+
+.sync-spin {
+  animation: sync-spin 0.8s linear infinite;
+}
+
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .paper-btn {
   display: flex;
   align-items: center;
