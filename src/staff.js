@@ -237,6 +237,10 @@ export class Guard extends ShiftWorker {
     return this.town.patrolStops;
   }
 
+  get holdsLine() {
+    return true;
+  }
+
   onDuty() {
     return true;
   }

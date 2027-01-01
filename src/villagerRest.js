@@ -155,10 +155,11 @@ export class RestBehavior {
   }
 
   stirAtNight(ctx) {
-    if (!ctx.night || this.now < (this.stirAt ?? 0) || !this.sleepingAtNight()) return;
+    const called = !!this.town.raidAlarm;
+    if (!ctx.night || (this.now < (this.stirAt ?? 0) && !called) || !this.sleepingAtNight()) return;
     this.stirAt = this.now + between(...VILLAGER.nightStir);
-    if (this.state === 'inn' && !this.purse.full && !this.eventSeatWanted(ctx)) return;
-    if (this.wantsSleep(ctx)) return;
+    if (this.state === 'inn' && !this.purse.full && !this.eventSeatWanted(ctx) && !this.wantsRaid(ctx)) return;
+    if (this.wantsSleep(ctx) && !this.wantsRaid(ctx)) return;
     if (this.state === 'away') this.wakeAt = this.now + between(0.5, 3);
     else if (this.state === 'inn') this.leaveInn(true);
     else this.getUp();
@@ -327,7 +328,7 @@ export class RestBehavior {
 
   mealGap() {
     if (this.wantsVendor()) return this.vendorGap();
-    return Math.min(...this.town.eateries.map((eatery) => this.gapTo(eatery.at)));
+    return Math.min(...this.town.openEateries().map((eatery) => this.gapTo(eatery.at)));
   }
 
   takeLodge() {

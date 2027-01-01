@@ -41,7 +41,7 @@ import { createRoad, SPAWN } from './road.js';
 import { createStreetLamps } from './streetLamps.js';
 import { createBubble, updateBubbles, setBubbleOcclusion } from './bubble.js';
 import { createHudMotion } from './hudMotion.js';
-import { ITEMS, Ledger, PLAYER } from './inventory.js';
+import { ITEMS, Ledger, PET_CARD, PLAYER, stoneId } from './inventory.js';
 import { createBag } from './bag.js';
 import { ticketsOf } from './tickets.js';
 import { ticketText } from './ticketText.js';
@@ -49,9 +49,9 @@ import { createMailbox, RECORD_DAYS } from './mailbox.js';
 import { createAtms, createAtmUI } from './atm.js';
 import { LOW_POWER } from './quality.js';
 import { freeze, settleFrozen, X_AXIS } from './toon.js';
-import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, clockText, dateText, durationText } from './clock.js';
-import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, BLESSING, CERTIFY, TRAITS, LANTERN, LOTO, TRAINING, BOAR, SPIRIT } from './config.js';
-import { trainingIntellect } from './training.js';
+import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, clockText, dateText, durationText, hoursText, isOpenAt } from './clock.js';
+import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, BLESSING, CERTIFY, TRAITS, LANTERN, LOTO, TRAINING, BOAR, SPIRIT, PET, WORKS } from './config.js';
+import { trained, trainingIntellect } from './training.js';
 import { createFireworks } from './fireworks.js';
 import { createFireworksShow } from './fireworksShow.js';
 import { createFireworksPanel } from './fireworksPanel.js';
@@ -135,7 +135,7 @@ import { createStandingsBoard } from './lanternBoard.js';
 import { createProfile } from './profile.js';
 import { traits } from './traits.js';
 import { economy, SHOPKEEPERS, CLASS_TEACHERS } from './economy.js';
-import { trade } from './trade.js';
+import { priceOf, trade } from './trade.js';
 import { loadingStep, loadingDone, hasEntered, startGame } from './loading.js';
 import { createRegen } from './regen.js';
 import { iconTag, loadItemImages } from './itemArt.js';
@@ -171,6 +171,30 @@ import { arenaLines, arenaMenu, createArenaDesk } from './arenaDesk.js';
 import { NPC } from './npcIds.js';
 import { stashPopups } from './popupStash.js';
 import { quests } from './quests.js';
+import { createPetCompany } from './petCompany.js';
+import { createPetModel, hasPetModel, loadPetModels } from './petModel.js';
+import { PET_CENTER_NAME, createPetCenter } from './petCenter.js';
+import { createPetCenterDialog } from './petCenterDialog.js';
+import { createWildPets } from './wildPets.js';
+import { petWilds } from './petWilds.js';
+import { createPetBattle } from './petBattle.js';
+import { createPetBattleHud } from './petBattleHud.js';
+import { createPetFx } from './petFx.js';
+import { createPetRaid } from './petRaid.js';
+import { townWorks } from './townWorks.js';
+import { createTownWorksView } from './townWorksView.js';
+import { createWorksDialog } from './worksDialog.js';
+import { dailyMark } from './daily.js';
+import { createPetRaidStage, raidSeats, raidSite } from './petRaidStage.js';
+import { Skirmish } from './petSkirmish.js';
+import { createPetRaidQuiz } from './petRaidQuiz.js';
+import { pets } from './petHome.js';
+import { createPetCardDialog } from './petCardDialog.js';
+import { CARD_DECK } from './petCards.js';
+import { createPetRaidHud } from './petRaidHud.js';
+import { createPetPanel } from './petPanel.js';
+import { STAND } from './petPose.js';
+import { PERSON_RADIUS } from './petYield.js';
 import { diamondRoom } from './drillRules.js';
 
 const FRAME_RATE = LOW_POWER ? 30 : 60;
@@ -193,6 +217,10 @@ const MAP_HOUR = 14;
 const MAP_TILES_PER_FRAME = 1;
 const WAKE_LEAD = 2;
 const WARM_IDLE_WAIT = 1000;
+const PET_PORTRAIT_TURN = 0.5;
+const PET_CALL = 'petCenter';
+const RAID_STAND_GAP = 16;
+const BOSS_VIEW = { every: 0.8, yield: 4000, wide: 0.5, pitch: 0.16 };
 
 let loopRunning = false;
 let loopFrame = 0;
@@ -290,6 +318,7 @@ navigator.getBattery?.()
 
 const itemImages = loadItemImages();
 const characterModels = loadCharacterModels();
+const petModels = loadPetModels();
 await loadingStep(0.4, 'Dựng trường khảo thí');
 const world = new VoxelWorld();
 const layout = buildWorld(world);
@@ -303,6 +332,7 @@ for (const child of scene.children) {
 
 await loadingStep(0.52, 'Dựng nhà, khơi sông');
 await characterModels;
+await petModels;
 const school = populate(scene);
 const nightTeacher = createNightTeacher(school);
 const clouds = createClouds(scene);
@@ -323,6 +353,7 @@ const inn = createInn(scene);
 const ryokan = createRyokan(scene);
 const quarter = createQuarter();
 const blessing = createBlessing(scene);
+const petCenter = createPetCenter(scene);
 const countryside = createCountryside();
 const district = createDistrict();
 school.obstacles.push(
@@ -342,6 +373,7 @@ school.obstacles.push(
   ...streetLamps.obstacles,
   ...boarFieldObstacles(),
   ...boarDeskObstacles(),
+  ...petCenter.obstacles,
 );
 
 await loadingStep(0.62, 'Gieo mạ, mở chợ');
@@ -356,6 +388,7 @@ const fieldMusic = new Music('assets/music/field');
 const riversideMusic = new Music('assets/music/riverside');
 const caveMusic = new Music('assets/music/spirit-cave');
 const lotoMusic = new Music('assets/music/loto');
+const bossMusic = new Music('assets/music/boss.m4a');
 const LOTO_MUSIC_RANGE = 35;
 const blessingTracks = ['blessing-1', 'blessing-2'].map((name) => new Music(`assets/music/${name}`));
 let blessingTrack = null;
@@ -374,16 +407,18 @@ function updateSoundscape(focus) {
   const shore = village ? regions.shoreAt(focus.x, focus.z) : null;
   const riverside = soundRegion === 'river' || shore?.zone === 'near';
   riverAmbience.set(riverside || soundRegion === 'spiritCave');
-  const blessed = blessing.member(PLAYER, context.minutes);
+  const bossing = !!petRaid.live(context.minutes) && raidStage.near();
+  bossMusic.set(bossing);
+  const blessed = !bossing && blessing.member(PLAYER, context.minutes);
   if (!blessed) blessingTrack = null;
   else blessingTrack ??= blessingTracks[Math.floor(Math.random() * blessingTracks.length)];
   for (const track of blessingTracks) track.set(track === blessingTrack);
-  const festival = !studyMusic.playing && !blessed && lotoMusicWanted(focus);
+  const festival = !studyMusic.playing && !bossing && !blessed && lotoMusicWanted(focus);
   lotoMusic.set(festival);
-  fieldMusic.set(FIELD_REGIONS.has(soundRegion) && !studyMusic.playing && !blessed && !festival);
-  riversideMusic.set(riverside && !studyMusic.playing && !blessed && !festival);
-  caveMusic.set(soundRegion === 'spiritCave' && !studyMusic.playing && !blessed && !festival);
-  villageMusic.set(village && !shore && !studyMusic.playing && !blessed && !festival);
+  fieldMusic.set(FIELD_REGIONS.has(soundRegion) && !studyMusic.playing && !bossing && !blessed && !festival);
+  riversideMusic.set(riverside && !studyMusic.playing && !bossing && !blessed && !festival);
+  caveMusic.set(soundRegion === 'spiritCave' && !studyMusic.playing && !bossing && !blessed && !festival);
+  villageMusic.set(village && !shore && !studyMusic.playing && !bossing && !blessed && !festival);
 }
 const player = new PlayerController({
   camera,
@@ -405,7 +440,7 @@ trade.start({ ledger });
 const purse = ledger.purse(PLAYER);
 if (purse.sleeping && purse.lodging) book(purse.lodging, PLAYER);
 else if (purse.heldRoom) book(purse.heldRoom.room, PLAYER);
-createBag(purse, { tickets: playerTickets });
+createBag(purse, { tickets: playerTickets, onCards: () => petCardUI.open() });
 function playerTickets() {
   if (!hasEntered()) return [];
   const now = gameNow();
@@ -555,7 +590,7 @@ const districtRegion = district.region({
   arenaMenu: () => arenaMenu(arena),
   openArena: (choice) => openArena(choice),
   hallMenu: () => hallMenu(economy),
-  openHall: (choice) => hallUI.open(choice),
+  openHall: (choice) => (choice === 'works' ? worksUI.open() : hallUI.open(choice)),
   lanternMenu: () => lanternMenu(),
   openLantern: (choice) => registerLantern(choice),
   minutes: () => gameNow(),
@@ -1199,6 +1234,51 @@ const boarHunt = createBoarHunt({
   skillOf: (id) => traits.skill(id, 'hunt'),
 });
 town.boarHunt = boarHunt;
+const MATERIAL_KINDS = new Set(['produce', 'fish', 'game', 'snack', 'fertilizer', 'seed']);
+const materials = () => Object.keys(ITEMS).filter((item) => MATERIAL_KINDS.has(ITEMS[item].kind) && priceOf(item) >= 2).map((item) => ({ item, price: priceOf(item) }));
+const raidEvents = [];
+const petRaid = createPetRaid({ purseOf: (id) => ledger.purse(id), onLost: (severity) => ({ money: economy.raidLoot(severity), wrecks: townWorks.wreck(severity, materials()) }), onEvent: (event) => raidEvents.push(event), answersLive: (id) => id === PLAYER });
+town.petRaid = petRaid;
+town.repairWorks = (day) => townWorks.repair(day, (cost) => economy.payRepair(cost));
+const worksView = createTownWorksView(
+  scene,
+  [
+    ['shop', village.places.shop, village.places.shop.look],
+    ['eatery', village.places.eatery, village.places.eatery.look],
+    ['fish', village.places.fish, village.places.fish.look],
+    ['chief', village.places.chief, village.places.chief.look],
+    ['bank', district.bankDoor, null],
+    ['hall', district.hallStand, district.hallLook],
+    ['petCenter', petCenter.stand, petCenter.at],
+  ]
+    .filter(([, at]) => at)
+    .map(([id, at, look]) => ({ id, at, look: look ?? { x: at.x, z: at.z + 1 } })),
+);
+const raidSites = new Map();
+const navHeight = (x, z) => player.nav.heightAt(x, z);
+function raidSiteOf(place) {
+  if (!raidSites.has(place)) raidSites.set(place, raidSite(PET.raid.places[place], navHeight));
+  return raidSites.get(place);
+}
+const raidStandOf = (place) => {
+  const { x, z } = raidSiteOf(place);
+  return new THREE.Vector3(x + RAID_STAND_GAP, 0, z);
+};
+const raidPlaces = { day: null, taken: new Map(), seats: null };
+town.raidSeat = () => raidStandOf(petRaid.live(context.minutes)?.place ?? 'middle');
+town.raidPlaceOf = (id, behind = false) => {
+  if (raidPlaces.day !== context.day) Object.assign(raidPlaces, { day: context.day, taken: new Map(), seats: raidSeats(town.raidSpot, navHeight) });
+  const { taken, seats } = raidPlaces;
+  if (!taken.has(id) || behind) {
+    const used = new Set(taken.values());
+    const seat = (behind ? seats.back : [...seats.side, ...seats.back]).find((place) => !used.has(place));
+    if (!seat) return town.raidSeat();
+    taken.set(id, seat);
+  }
+  const { x, z } = taken.get(id);
+  return new THREE.Vector3(x, 0, z);
+};
+Object.defineProperty(town, 'raidSpot', { get: () => raidSiteOf(petRaid.live(context.minutes)?.place ?? 'middle') });
 const boarField = createBoarField(scene, { dust });
 const boarDesk = createBoarDesk(scene);
 town.boarDesk = boarDesk;
@@ -1466,6 +1546,343 @@ const lanternDialog = createLanternDialog({ sounds: uiSounds, attempt: (id, answ
 const fireflyLamp = createFireflyLamp(scene);
 const playerLamp = createLampBurner();
 const catchFrom = player.position.clone();
+function playerPetBody() {
+  if (arenaTrip.fighting || arenaTrip.emerging || player.cloaked) return null;
+  const seated = player.posture !== 'free' && !!player.seat;
+  const { x, z } = seated ? player.seat.spot : player.position;
+  return { x, y: player.position.y, z, facing: player.facing, speed: seated ? 0 : Math.hypot(player.velocity.x, player.velocity.z), settled: seated || player.resting };
+}
+function peopleAround() {
+  const people = town.all
+    .filter((member) => member.visible && member.near && member.state !== 'seated')
+    .map(({ position: { x, y, z }, facing, velocity }) => ({ x, y, z, vx: Math.sin(facing) * velocity, vz: Math.cos(facing) * velocity, radius: PERSON_RADIUS }));
+  if (player.posture === 'free' && !player.cloaked) {
+    const { x, y, z } = player.position;
+    people.push({ x, y, z, vx: player.velocity.x, vz: player.velocity.z, radius: PERSON_RADIUS });
+  }
+  return people;
+}
+const petCompany = createPetCompany({
+  scene,
+  self: PLAYER,
+  selfBody: playerPetBody,
+  members: () => town.members,
+  floorAt: (x, z) => boatPier.floorAt(x, z) ?? player.nav.heightAt(x, z),
+  clearAt: (x, z) => player.nav.bodyClear(x, z),
+  crowd: peopleAround,
+});
+const wildPets = createWildPets({ scene, ground: openGround, heightAt: (x, z) => player.nav.heightAt(x, z) });
+town.wildPets = wildPets;
+town.petCenter = petCenter;
+const worksUI = createWorksDialog({ purse, sounds: uiSounds });
+const petPortraits = new Map();
+function petPortrait({ species, coat, form = 'cub' }) {
+  if (!hasPetModel(species)) return null;
+  const key = `${species}:${coat}:${form}`;
+  if (!petPortraits.has(key)) {
+    const model = createPetModel(species, coat, form);
+    model.setPose({ ...STAND, t: 0, phase: 0, sit: 1 });
+    model.group.rotation.y = PET_PORTRAIT_TURN;
+    const img = new Image();
+    paintPortrait(renderer, model, img);
+    petPortraits.set(key, img.getAttribute('src'));
+  }
+  return petPortraits.get(key);
+}
+const petCardUI = createPetCardDialog({ purse, sounds: uiSounds, onStudy: () => travelTo(HALL_PLACES.get(CARD_DECK).point) });
+const petBusy = () => petBattle.active || petRaid.fighting(PLAYER);
+const petPanel = createPetPanel({ busy: petBusy, purse, portrait: petPortrait, sounds: uiSounds, onCards: () => petCardUI.open() });
+const petCenterUI = createPetCenterDialog({ purse, portrait: petPortrait, sounds: uiSounds, onReveal: (pet) => petCenter.say('⭐'.repeat(pet.stars), 2.4) });
+purse.onChange(({ item, amount }) => {
+  if (ITEMS[item]?.kind !== 'wildPet' || !(amount > 0)) return;
+  mailbox.removeTag(PET_CALL);
+  mailbox.notify({ icon: ITEMS[item].icon, lines: [`Bạn có ${ITEMS[item].name.toLowerCase()}.`], place: PET_CENTER_NAME, point: petCenter.stand, keep: true, tag: PET_CALL });
+});
+function openPetCenter() {
+  if (!townWorks.open('petCenter')) {
+    sayPlayer('Trung tâm đang hư, chờ sửa xong đã.', 2.4);
+    return;
+  }
+  if (!isOpenAt(PET.center, context.minutes)) {
+    sayPlayer(`Trung tâm mở ${hoursText(PET.center)} nhé!`, 2.4);
+    return;
+  }
+  mailbox.removeTag(PET_CALL);
+  attendPlayer(petCenter, () => petCenterUI.isOpen);
+  petCenter.greet();
+  petCenterUI.open();
+}
+const petCenterDesk = {
+  act() {
+    openPetCenter();
+    return null;
+  },
+};
+const levelWith = (base) => (x, z) => {
+  const floor = navHeight(x, z);
+  return floor !== null && Math.abs(floor - base()) < 1.6;
+};
+const petFx = createPetFx(scene, {
+  floorAt: navHeight,
+  shake(amount) {
+    if (petBattle.active || raidStage.near()) petShake = Math.max(petShake, Math.min(1.2, amount));
+  },
+});
+const petBattle = createPetBattle({
+  self: PLAYER,
+  purse,
+  company: petCompany,
+  wilds: wildPets,
+  fx: petFx,
+  hud: createPetBattleHud({ purse }),
+  portrait: petPortrait,
+  sounds: uiSounds,
+  player: () => player.position,
+  say: (text, seconds) => sayPlayer(text, seconds),
+  allowed: () => !purse.sleeping && !arenaTrip.here && !arenaTrip.fighting && player.posture === 'free' && !player.lying,
+  clearAt: levelWith(() => player.position.y),
+});
+function catchWildPet(wild) {
+  if (petBattle.active) return null;
+  if (!wildPets.reachable(wild, player.position)) return wild.state === 'gone' || wild.state === 'flee' || wild.state === 'battle' ? 'Nó chạy mất rồi!' : 'Xa quá, lại gần thêm chút!';
+  const blocker = petRaid.fighting(PLAYER) ? 'Thú cưng đang đánh boss.' : petBattle.blocker();
+  if (blocker) return blocker;
+  if (!purse.spendEnergy(PET.wild.energy)) return 'Mệt quá, không đuổi nổi nữa!';
+  playerWorked('hunt', PET.wild.energy);
+  player.faceToward(wild.x, wild.z);
+  player.faceTarget(wild, { then: () => {} });
+  petBattle.start(wild);
+  return null;
+}
+const RAID_CALL = 'petRaid';
+const RAID_JOIN_RANGE = 24;
+const MAX_LIVE_EVENTS = 200;
+const raidStage = createPetRaidStage({
+  scene,
+  raid: petRaid,
+  company: petCompany,
+  fx: petFx,
+  player: () => player.position,
+  self: PLAYER,
+  nudge: (body, dx, dz) => town.nudge(body, dx, dz),
+  people: () => [...town.all.filter((member) => member.visible && member.near), ...(player.posture === 'free' ? [player] : [])],
+  floorAt: navHeight,
+  siteOf: raidSiteOf,
+  sounds: uiSounds,
+});
+const raidJoinable = () => !petBattle.active && raidStage.closeTo(RAID_JOIN_RANGE) && (petRaid.canJoin(PLAYER) || petRaid.canReturn(PLAYER));
+function joinRaid() {
+  if (petRaid.fighting(PLAYER) || petBattle.active) return;
+  if (!petRaid.live(context.minutes)) return;
+  const fighter = petRaid.fighter(PLAYER);
+  const blocker = fighter && fighter.hp <= 0 ? 'Thú cưng kiệt sức rồi.' : petBattle.blocker();
+  if (blocker) {
+    sayPlayer(blocker, 2.4);
+    return;
+  }
+  if (petRaid.join(PLAYER)) uiSounds.pop();
+  else sayPlayer('Đội đánh boss đủ người rồi.', 2.4);
+}
+const raidDesk = {
+  act() {
+    joinRaid();
+    return null;
+  },
+};
+const raidHud = createPetRaidHud({
+  onJoin: joinRaid,
+  portrait: petPortrait,
+  onSwap(no) {
+    if (!petBusy() && pets.lead(PLAYER, no) && petRaid.join(PLAYER)) uiSounds.pop();
+  },
+});
+const raidQuiz = createPetRaidQuiz({
+  actor: PLAYER,
+  onAnswer(correct, answered) {
+    if (!answered || !petRaid.answer(PLAYER, correct)) return;
+    if (correct) {
+      uiSounds.correct();
+      petCompany.cheer(PLAYER);
+    } else uiSounds.wrong();
+  },
+});
+const raidSaid = new Set();
+
+function announceRaid(raid, stage) {
+  const key = `${raid.day}:${stage}`;
+  if (raidSaid.has(key)) return;
+  raidSaid.add(key);
+  const { icon, name } = PET.raid.bosses[raid.boss];
+  const place = PET.raid.places[raid.place].name.toLowerCase();
+  const text = stage === 'soon' ? `${icon} ${name} sắp tràn vào ${place}, còn ${Math.max(1, Math.ceil(raid.start - context.minutes))} phút!` : `${icon} ${name} đang tấn công ${place}!`;
+  broadcast.show(text);
+}
+
+const WORKS_CALL = 'townWorks';
+const worksMailed = dailyMark('langsch.worksMail');
+function mailWorks() {
+  const damaged = townWorks.damaged();
+  if (!damaged.length) {
+    if (mailbox.hasTag(WORKS_CALL)) mailbox.removeTag(WORKS_CALL);
+    return;
+  }
+  if (worksMailed.done(townWorks.version)) return;
+  worksMailed.mark(townWorks.version);
+  mailbox.removeTag(WORKS_CALL);
+  const lists = damaged.map((id) => `${WORKS.names[id]}: ${townWorks.needs(id).map(({ item, left }) => `${ITEMS[item].name} × ${left}`).join(', ')}`);
+  mailbox.notify({ icon: '🔨', lines: ['Thị trưởng kêu gọi bà con tùy lòng góp đồ sửa làng.', ...lists], place: WORKS.names.hall, point: district.hallStand, keep: true, tag: WORKS_CALL });
+}
+townWorks.onMended((donors) => {
+  const mine = donors[PLAYER];
+  if (!mine) return;
+  mailbox.notify({ icon: '🏛️', lines: [`Làng đã sửa xong. Thị trưởng cảm ơn bạn đã góp ${mine} món.`], keep: true, days: 1 });
+});
+
+let raidMailDay;
+function mailRaid(now) {
+  const raid = petRaid.expected(now);
+  const day = raid?.day ?? null;
+  if (day === raidMailDay) return;
+  raidMailDay = day;
+  if (!raid) {
+    mailbox.removeTag(RAID_CALL);
+    return;
+  }
+  if (mailbox.hasTag(RAID_CALL)) return;
+  const { icon, name } = PET.raid.bosses[raid.boss];
+  mailbox.notify({ icon, lines: [`${name} sẽ tấn công ${PET.raid.places[raid.place].name.toLowerCase()} lúc ${clockText(minuteOfDay(raid.start))} tối nay.`], place: PET.raid.places[raid.place].name, point: raidStandOf(raid.place), keep: true, expires: raid.end, tag: RAID_CALL });
+}
+
+function reportRaid({ raid, won, prizes, damage }) {
+  const { icon, name } = PET.raid.bosses[raid.boss];
+  if (damage) {
+    const wrecks = damage.wrecks.map(({ id, loss }) => `${WORKS.names[id]} −${loss} máu`);
+    mailbox.notify({ icon, lines: [`${name} phá làng ${dateText(raid.day * DAY_MINUTES)}: cướp ${coins(damage.money)}${wrecks.length ? ` · ${wrecks.join(' · ')}` : ''}`], keep: true, days: 1 });
+  }
+  const mine = prizes.find((prize) => prize.id === PLAYER);
+  if (hasEntered()) broadcast.show(won ? `Cả làng đã đánh bại ${name}!` : `${name} phá làng rồi bỏ đi!`);
+  if (!mine) return;
+  const gifts = won ? [...Object.entries(mine.stones).map(([stone, count]) => [stoneId(stone), count]), ...(mine.cards ? [[PET_CARD, mine.cards]] : [])] : Object.entries(PET.raid.lostGift);
+  const stones = gifts.map(([item, count]) => `+${count} ${ITEMS[item].icon}`).join(' ');
+  mailbox.notify({ icon, lines: [`${name} ${won ? 'bại trận' : 'bỏ đi'} · Hạng ${mine.rank}/${prizes.length} · 💥 ${mine.damage} · ${stones}${mine.gain > 0 ? ` · +${mine.gain} exp` : ''}`], keep: true, expires: endOfDay() });
+}
+
+let battling = false;
+function clearScreen(on) {
+  if (battling === on) return;
+  battling = on;
+  toolbar.autoHide(on);
+  document.body.classList.toggle('pet-battling', on);
+}
+
+let bossSeenAt = -Infinity;
+function watchBoss(t) {
+  const focus = petRaid.fighting(PLAYER) && raidStage.near() ? raidStage.focus : null;
+  player.watching = focus;
+  if (!focus) {
+    bossSeenAt = -Infinity;
+    return;
+  }
+  if (player.cameraGoal || t - bossSeenAt < BOSS_VIEW.every || performance.now() - player.draggedAt < BOSS_VIEW.yield) return;
+  bossSeenAt = t;
+  const site = raidStage.site;
+  const aim = Math.atan2(-(site.x - player.position.x), -(site.z - player.position.z));
+  if (Math.abs(Math.atan2(Math.sin(aim - player.yaw), Math.cos(aim - player.yaw))) > BOSS_VIEW.wide) player.lookUpToward(site, BOSS_VIEW.pitch);
+}
+
+function updateRaid(dt, t) {
+  const now = context.minutes;
+  if (!economy.catching) {
+    petRaid.tick(now);
+    town.repairWorks(context.day);
+  }
+  worksView.update(t, camera);
+  const news = raidEvents.splice(0);
+  for (const event of news) if (event.type === 'join') raidStage.renew(event.id);
+  const events = news.filter((event) => event.type !== 'join');
+  if (events.length && events.length <= MAX_LIVE_EVENTS) raidStage.receive(events);
+  for (const event of events) if (event.type === 'over') reportRaid(event);
+  const live = petRaid.live(now);
+  if (!economy.catching) {
+    mailRaid(now);
+    mailWorks();
+  }
+  if (hasEntered()) {
+    const coming = petRaid.upcoming(now);
+    if (coming) announceRaid(coming, 'soon');
+    if (live) announceRaid(live, 'live');
+  }
+  petFx.setNight(Math.max(0, shownNight));
+  raidStage.update(dt, t, camera, { live, now, night: Math.max(0, shownNight) });
+  town.raidAlarm = live ? raidSiteOf(live.place) : null;
+  const inRaid = !!live && petRaid.fighting(PLAYER) && raidStage.near() && !petBattle.active;
+  clearScreen(inRaid || petBattle.active);
+  raidQuiz.update(dt, inRaid);
+  const fallen = !!live && raidStage.near() && petRaid.fighter(PLAYER)?.hp === 0;
+  raidHud.show(!!live && raidStage.near() && !petBattle.active && raidJoinable(), fallen ? pets.bench(PLAYER) : []);
+}
+const SPAR = { task: 'petCatch', beat: 0.85, near: 1.75, color: 0xfff0d0 };
+const petSpars = new Map();
+function endSpar(id) {
+  const spar = petSpars.get(id);
+  if (!spar) return;
+  petSpars.delete(id);
+  petCompany.station(id, null);
+  wildPets.calm(spar.wild);
+}
+town.petSpar = (id, wild, on) => {
+  endSpar(id);
+  if (!on) return;
+  const member = town.members.find((item) => item.id === id);
+  const gap = Math.hypot(member.position.x - wild.x, member.position.z - wild.z) || 1;
+  const reach = Math.min(SPAR.near + wildPets.bodyOf(wild).radius, gap);
+  const skirmish = new Skirmish({ x: wild.x + ((member.position.x - wild.x) / gap) * reach, z: wild.z + ((member.position.z - wild.z) / gap) * reach }, wild, levelWith(() => wild.y));
+  petCompany.station(id, skirmish.post('me'));
+  wildPets.engage(wild, skirmish.post('me'), skirmish.post('foe'));
+  petSpars.set(id, { wild, member, skirmish, beatAt: clock.elapsedTime + SPAR.beat, turn: 0 });
+};
+function updateSpars(dt, t) {
+  for (const [id, spar] of petSpars) {
+    const { wild, member, skirmish } = spar;
+    if (member.task !== SPAR.task) {
+      endSpar(id);
+      continue;
+    }
+    skirmish.update(dt);
+    if (t < spar.beatAt) continue;
+    spar.beatAt = t + SPAR.beat;
+    spar.turn += 1;
+    const body = petCompany.bodyOf(id);
+    if (!body) continue;
+    const gap = Math.hypot(wild.x - body.x, wild.z - body.z) || 1;
+    const ahead = { x: (wild.x - body.x) / gap, z: (wild.z - body.z) / gap };
+    const mine = { x: body.x, y: body.y + body.height / 2, z: body.z, floor: body.floor };
+    const other = wildPets.bodyOf(wild);
+    const theirs = { x: other.x, y: other.y + other.height / 2, z: other.z, floor: other.floor };
+    if (spar.turn % 2) {
+      petCompany.act(id, 'lunge', ahead, gap * 0.6);
+      petFx.play('strike', mine, theirs, SPAR.color);
+    } else {
+      wildPets.act(wild, 'lunge', { x: -ahead.x, z: -ahead.z }, gap * 0.6);
+      petFx.play('strike', theirs, mine, SPAR.color);
+    }
+  }
+}
+const wildPetSpot = { act: (id, target) => catchWildPet(target.wild) };
+let petSeenAt = 0;
+function updatePets(dt, t) {
+  petCompany.update(dt, t, camera);
+  followWildTrip();
+  petBattle.update(dt);
+  updateSpars(dt, t);
+  updateRaid(dt, t);
+  if (worldMap.isOpen) updateWildMarks(t);
+  wildPets.update(dt, { x: player.position.x, z: player.position.z, speed: Math.hypot(player.velocity.x, player.velocity.z) }, camera, petCompany.bodies());
+  petCenter.update(t, camera, Math.max(0, shownNight), context.minutes);
+  if (t < petSeenAt) return;
+  petSeenAt = t + 1;
+  petPanel.refresh();
+}
 let lampSeat = null;
 
 function playerLampLit() {
@@ -1694,6 +2111,7 @@ function beginTraining(trip) {
     sitDim.classList.remove('on');
     trainingOpen.hidden = true;
     if (player.posture === 'seated' && player.seat === session.seat) player.standUp();
+    trained(PLAYER, TRAINING.minutes - Math.max(0, session.until - context.minutes));
     const gained = trainingIntellect(session, satFull);
     if (gained > 0) {
       purse.addIntellect(gained);
@@ -1987,7 +2405,7 @@ function goTeacher(run = false) {
 }
 
 function clickTargets() {
-  return [...skyLanterns.clickables, ...scenery.clickables, ...regions.clickables, ...town.clickables, ...notice.clickables, ...atms.clickables, school.root, ...studyHalls.flatMap((hall) => [hall.group, hall.teacher.group]), ...blessing.clickables, ...lotoCourt.clickables, ...boarDesk.clickables, ...boatPier.clickables, ...(boarJoinable() ? boarField.clickables : []), inn.group, ryokan.group];
+  return [...raidStage.clickables, ...petCompany.clickables, ...wildPets.clickables, ...petCenter.clickables, ...skyLanterns.clickables, ...scenery.clickables, ...regions.clickables, ...town.clickables, ...notice.clickables, ...atms.clickables, school.root, ...studyHalls.flatMap((hall) => [hall.group, hall.teacher.group]), ...blessing.clickables, ...lotoCourt.clickables, ...boarDesk.clickables, ...boatPier.clickables, ...(boarJoinable() ? boarField.clickables : []), inn.group, ryokan.group];
 }
 
 function sceneClick(clientX, clientY, run) {
@@ -1998,8 +2416,31 @@ function sceneClick(clientX, clientY, run) {
   if (roof.visible) targets.push(roof);
   const hit = raycaster.intersectObjects(targets, true)[0];
   if (!hit) return false;
+  const petOwner = petCompany.ownerAt(hit.object);
+  if (petOwner !== null) {
+    if (petOwner === PLAYER) petPanel.open();
+    else petCompany.cheer(petOwner);
+    return true;
+  }
   player.getUp();
   stopWork();
+  const wild = wildPets.wildAt(hit.object);
+  if (wild) {
+    leaveLine();
+    goDo(wildPetSpot, { stand: wildPets.standFor(wild, player.position), x: wild.x, z: wild.z, wild }, 'catch');
+    return true;
+  }
+  if (raidStage.owns(hit.object)) {
+    leaveLine();
+    if (raidStage.closeTo(RAID_JOIN_RANGE)) joinRaid();
+    else goDo(raidDesk, { stand: raidStandOf(petRaid.live(context.minutes)?.place ?? 'middle'), x: raidStage.site.x, z: raidStage.site.z }, 'raid', true);
+    return true;
+  }
+  if (petCenter.owns(hit.object)) {
+    leaveLine();
+    goDo(petCenterDesk, { stand: petCenter.stand, x: petCenter.at.x, z: petCenter.at.z }, 'petCenter');
+    return true;
+  }
   const queueing = playerLine;
   const lanternId = skyLanterns.lanternAt(hit.object);
   if (lanternId !== null) {
@@ -2118,6 +2559,11 @@ function sceneClick(clientX, clientY, run) {
   const kind = target?.kind;
   const venue = VENUES[kind];
   const branch = kind === 'eatery' && town.queues[`eatery:${target.id}`] ? `eatery:${target.id}` : kind;
+  if (WORKS.names[branch] && target && venue && !townWorks.open(branch)) {
+    leaveLine();
+    sayPlayer(`${WORKS.names[branch]} đang hư, chờ sửa xong đã.`, 2.4);
+    return true;
+  }
   if (target && venue && town.queues[branch]) {
     if (!venue.isOpen(gameNow())) {
       leaveLine();
@@ -2176,7 +2622,7 @@ function sceneClick(clientX, clientY, run) {
 }
 
 player.onClick = (clientX, clientY, run) => {
-  if (shootFirework(clientX, clientY)) return;
+  if (petBattle.active || shootFirework(clientX, clientY)) return;
   if (sceneClick(clientX, clientY, run)) uiSounds.click();
 };
 
@@ -2193,6 +2639,11 @@ const worldMap = createWorldMap({
   bounds: MAP_BOUNDS,
   onPick: (stand) => {
     worldMap.close();
+    const wild = wildPets.list().find(({ slot }) => wildMarks[slot]?.at?.x === stand.x && wildMarks[slot].at.z === stand.z);
+    if (wild) {
+      startTrip(() => approachWild(wild));
+      return;
+    }
     const lantern = lanterns.list.find((item) => item.doneAt === null && item.x === stand.x && item.z === stand.z);
     if (lantern) {
       stopWork();
@@ -2237,6 +2688,7 @@ for (const [name, at, stand] of [
   ['Sân lô tô', lotoCourt.center, lotoCourt.stand],
   [BOAR_PLACE, BOAR_FIELD, BOAR_STAND],
   [SPIRIT_NAME, CAVE_GATE, CAVE_GATE.stand],
+  [PET_CENTER_NAME, petCenter.at, petCenter.stand],
 ]) {
   const label = worldMap.add(name, at, stand ?? at);
   if (name === HOME_NAME) homeLabel = label;
@@ -2259,6 +2711,77 @@ function updateLanternLabels(now) {
     label.el.classList.toggle('unknown', Boolean(item && !item.known));
     worldMap.move(label, item ? { x: item.lantern.x, z: item.lantern.z } : null);
   });
+}
+
+const WILD_MARK_EVERY = 0.5;
+const wildMarks = petWilds.slots.map(() => ({ species: null, label: null, at: null }));
+let wildMarkedAt = -Infinity;
+
+function markWild(mark, wild) {
+  if (!wild) {
+    if (mark.at) worldMap.move(mark.label, null);
+    mark.at = null;
+    return;
+  }
+  if (mark.species !== wild.species) {
+    if (mark.label) worldMap.move(mark.label, null);
+    mark.species = wild.species;
+    mark.label = worldMap.add(PET.species[wild.species].name, null, null, { lead: true, kind: 'face wild', image: petPortrait({ species: wild.species, coat: 'ember' }) });
+    mark.at = null;
+  }
+  const at = { x: Math.round(wild.x), z: Math.round(wild.z) };
+  if (mark.at?.x === at.x && mark.at?.z === at.z) return;
+  mark.at = at;
+  worldMap.move(mark.label, at);
+}
+
+function updateWildMarks(t) {
+  if (t < wildMarkedAt + WILD_MARK_EVERY) return;
+  wildMarkedAt = t;
+  const list = wildPets.list();
+  wildMarks.forEach((mark, slot) => markWild(mark, list.find((wild) => wild.slot === slot)));
+}
+
+const WILD_TRIP = { stop: 5.5, walkFrom: HUNTING.runNotice + 4, retries: 3 };
+let wildTrip = null;
+
+function approachWild(wild, retries = WILD_TRIP.retries) {
+  const gap = Math.hypot(player.position.x - wild.x, player.position.z - wild.z);
+  if (gap <= WILD_TRIP.stop + 1) {
+    wildTrip = null;
+    player.faceToward(wild.x, wild.z);
+    return;
+  }
+  const reach = WILD_TRIP.stop / gap;
+  const x = wild.x + (player.position.x - wild.x) * reach;
+  const z = wild.z + (player.position.z - wild.z) * reach;
+  const spot = clearSpotNear(x, z) ?? { x, z };
+  const target = new THREE.Vector3(spot.x, 0, spot.z);
+  player.requestMove(target, gap > WILD_TRIP.walkFrom);
+  wildTrip = { wild, key: wild.key, target, retries };
+}
+
+function followWildTrip() {
+  if (!wildTrip || player.posture !== 'free' || player.lying) return;
+  const { wild, key, target, retries } = wildTrip;
+  if (player.destination !== target || wild.key !== key || wild.state === 'gone') {
+    wildTrip = null;
+    return;
+  }
+  if (!player.path) {
+    if (retries > 0) approachWild(wild, retries - 1);
+    else wildTrip = null;
+    return;
+  }
+  if (player.running && Math.hypot(player.position.x - wild.x, player.position.z - wild.z) < WILD_TRIP.walkFrom) player.running = false;
+}
+
+const raidLabel = worldMap.add('🐲', null, null, { lead: true, kind: 'raid' });
+
+function markRaid() {
+  const raid = petRaid.live(context.minutes) ?? petRaid.upcoming(context.minutes);
+  if (raid) raidLabel.el.textContent = PET.raid.bosses[raid.boss].icon;
+  worldMap.move(raidLabel, raid ? raidSiteOf(raid.place) : null, raid ? raidStandOf(raid.place) : null);
 }
 
 let selfLabel = null;
@@ -2292,6 +2815,9 @@ function openMap(at, locked = false) {
   worldMap.move(selfLabel, surfacePoint(player.position));
   worldMap.move(boarLabel, BOAR_FIELD, boarJoinable() ? boarDesk.stand : BOAR_STAND);
   updateLanternLabels(context.minutes);
+  wildMarkedAt = -Infinity;
+  updateWildMarks(clock.elapsedTime);
+  markRaid();
   worldMap.open(at, { locked });
 }
 
@@ -2443,7 +2969,7 @@ function cullRooms() {
 const dialogs = [...document.querySelectorAll('dialog')];
 const bagPanel = document.getElementById('bagPanel');
 const popupOpen = () => purse.sleeping || !bagPanel.hidden || dialogs.some((dialog) => dialog.open);
-const scenePopups = [() => fishing.active && kanjiQuiz.open, () => arenaDuel.open, () => lotoUI.isOpen];
+const scenePopups = [() => fishing.active && kanjiQuiz.open, () => arenaDuel.open, () => lotoUI.isOpen, () => petPanel.isOpen];
 const scenePopupOpen = () => !purse.sleeping && bagPanel.hidden && scenePopups.some((open) => open());
 
 const blessingReminded = new Set();
@@ -2947,6 +3473,7 @@ const boarSpot = new THREE.Vector3();
 const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let boarBeatenUntil = -Infinity;
 let boarShake = 0;
+let petShake = 0;
 let playerThrowUntil = -Infinity;
 let boarRemindedFor = null;
 let boarAnnounced = null;
@@ -3049,10 +3576,11 @@ boarHunt.onEvent((event) => {
 });
 
 function shakeCamera(dt) {
-  if (boarShake <= 0) return;
+  if (boarShake <= 0 && petShake <= 0) return;
   boarShake = Math.max(0, boarShake - dt);
+  petShake = Math.max(0, petShake - dt * 2);
   if (calmMotion.matches) return;
-  const power = BOAR_VIEW.power * (boarShake / BOAR_VIEW.shake);
+  const power = Math.max(BOAR_VIEW.power * (boarShake / BOAR_VIEW.shake), petShake * 0.13);
   camera.position.x += (Math.random() - 0.5) * power;
   camera.position.y += (Math.random() - 0.5) * power;
 }
@@ -3102,7 +3630,7 @@ function playerAtEvent() {
   return inTicketEvent(ticketsOf(PLAYER, now, { arena, lanterns, loto, fireworks, boarHunt }), now);
 }
 
-const playerBusy = () => updateOffered() || regions.active?.id === 'school' || fishing.active || study.focused || !!player.seat?.study || !!effectTask || !!playerLine || kanjiQuiz.open || popupOpen();
+const playerBusy = () => petBattle.active || updateOffered() || regions.active?.id === 'school' || fishing.active || study.focused || !!player.seat?.study || !!effectTask || !!playerLine || kanjiQuiz.open || popupOpen();
 
 let livesNotedIn = TRAITS.checkSeconds;
 let viewsSeenAt = null;
@@ -3352,8 +3880,8 @@ if (!mapRestored) {
     renderer,
     scene,
     bounds: MAP_BOUNDS,
-    hide: [villagerRoot, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, boatPier.boat, arenaIsland.region.handle?.group, spiritCave.region.handle?.group].filter(Boolean),
-    reveal: () => [boarField.root, boarDesk.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
+    hide: [villagerRoot, petCompany.root, wildPets.root, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, boatPier.boat, arenaIsland.region.handle?.group, spiritCave.region.handle?.group].filter(Boolean),
+    reveal: () => [boarField.root, boarDesk.root, petCenter.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
     light: (view, at) => sky.update(minutes, view, at, SHADOW_SPAN),
     look: (day) => applyNight(day ? 0 : Math.max(0, shownNight)),
   });
@@ -3395,7 +3923,7 @@ function applyNight(k) {
   lightPool.apply();
 }
 function stepFrame(time) {
-  const busy = !!player.path || Math.hypot(player.velocity.x, player.velocity.z) > 0.2 || player.lying || !!effectTask || fishing.active || fireworksShow.visible || (!!context && playerHunting());
+  const busy = !!player.path || Math.hypot(player.velocity.x, player.velocity.z) > 0.2 || player.lying || !!effectTask || fishing.active || fireworksShow.visible || petBattle.active || (!!context && playerHunting());
   if (busy) lastInput = performance.now();
   const idle = performance.now() - lastInput > IDLE_AFTER;
   const watching = scenePopupOpen();
@@ -3403,7 +3931,7 @@ function stepFrame(time) {
   if (popup && !busy && performance.now() - lastScroll < SCROLL_PAUSE) return lastScroll + SCROLL_PAUSE - performance.now();
   const reading = study.visible;
   const resting = reading || idle;
-  const still = resting && ((idle && !document.hasFocus()) || (!town.anyMoving() && !mountain.moving()));
+  const still = resting && ((idle && !document.hasFocus()) || (!town.anyMoving() && !mountain.moving() && !petCompany.moving() && !wildPets.moving() && !raidStage.moving()));
   const frameRate = purse.sleeping
     ? SLEEP_FRAME_RATE
     : study.focused
@@ -3508,16 +4036,18 @@ function stepFrame(time) {
   river.update(dt, context.minutes);
   boatPier.update(t, camera, context.minutes);
   clouds.update(dt, night);
-  player.held = kanjiQuiz.open || certView.open || arenaTrip.fighting || arenaTrip.emerging;
+  player.held = kanjiQuiz.open || certView.open || arenaTrip.fighting || arenaTrip.emerging || petBattle.active;
+  watchBoss(t);
   player.update(dt);
   shakeCamera(dt);
   arenaDuel.frame(camera);
   placeBubble();
+  updatePets(dt, t);
   updateBubbles(camera, t);
   regen.update(dt, t, player.position, player.restAmount, player.resting, context.minutes);
   for (const effect of Object.values(effects)) effect.update(dt);
   fishing.update();
-  mountain.update(dt, { camera, night, rest: context.night, canHit: player.posture === 'free' && !player.lying && !kanjiQuiz.open && !certView.open && !purse.sleeping });
+  mountain.update(dt, { camera, night, rest: context.night, canHit: !petBattle.active && player.posture === 'free' && !player.lying && !kanjiQuiz.open && !certView.open && !purse.sleeping });
   angler.update(dt);
   regions.update(t, dt, player.position);
   updateSoundscape(player.position);

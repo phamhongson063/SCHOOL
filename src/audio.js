@@ -133,7 +133,7 @@ export function streamTrack(context, path, { loop = true, onEnded = null } = {})
   element.loop = loop;
   element.preload = 'auto';
   element.onended = onEnded;
-  element.src = `${path}.${OGG ? 'ogg' : 'm4a'}`;
+  element.src = /\.\w+$/.test(path) ? path : `${path}.${OGG ? 'ogg' : 'm4a'}`;
   return {
     node: stream.node,
     play: () => element.play().catch(() => {}),

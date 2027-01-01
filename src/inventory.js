@@ -1,5 +1,5 @@
 import { CROPS } from './cropData.js';
-import { STARTER, FISH, FISHING, RODS, ENERGY, WILDLIFE, LODGE_ROOMS, SNACKS, CERTIFY, PRODUCE_MEAL } from './config.js';
+import { STARTER, FISH, FISHING, PET, RODS, ENERGY, WILDLIFE, LODGE_ROOMS, SNACKS, CERTIFY, PRODUCE_MEAL } from './config.js';
 import { energyRate, isNight, nextShift, OFFLINE_GAP } from './stamina.js';
 import { createPairStore, without, readSaved } from './persist.js';
 import { playerId, selfKey, worldKey } from './saveKeys.js';
@@ -40,6 +40,20 @@ ITEMS.intellect = { icon: '💡', name: 'Trí lực', kind: 'gear', unit: 'đi�
 ITEMS.diamond = { icon: '💎', name: 'Kim cương xanh', kind: 'gear', unit: 'viên' };
 ITEMS.spiritSeed = { icon: '🌰', art: 'spiritSeed', name: 'Hạt giống thần kì', kind: 'gear', unit: 'hạt' };
 ITEMS.boostSeed = { icon: '💫', art: 'boostSeed', name: 'Hạt giống gia tốc', kind: 'gear', unit: 'hạt' };
+export const wildPetId = (species) => `wild:${species}`;
+for (const [id, pet] of Object.entries(PET.species)) {
+  ITEMS[wildPetId(id)] = { icon: pet.icon, name: `${pet.name} chưa giám định`, kind: 'wildPet', species: id, unit: 'con' };
+}
+export const stoneId = (stone) => `petStone:${stone}`;
+for (const [id, stone] of Object.entries(PET.stones)) {
+  ITEMS[stoneId(id)] = { icon: stone.icon, name: stone.name, kind: 'petStone', stone: id, unit: 'viên' };
+}
+export const charmId = (charm) => `charm:${charm}`;
+for (const [id, charm] of Object.entries(PET.charms)) {
+  ITEMS[charmId(id)] = { icon: charm.icon, name: charm.name, kind: 'charm', charm: id, unit: 'lá' };
+}
+export const PET_CARD = 'petCard';
+ITEMS[PET_CARD] = { icon: '🎴', name: 'Thẻ học', kind: 'petCard', unit: 'thẻ' };
 ITEMS.energy = { icon: '⚡', name: 'Năng lượng', kind: 'energy', unit: 'điểm' };
 
 const GIFTS = ['fishing', 'intellect'];

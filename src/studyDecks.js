@@ -2,6 +2,7 @@ import { N2_VOCAB } from './vocabN2.js';
 import { LESSONS } from './lessons.js';
 import { KANJI_N2 } from './kanjiN2.js';
 import { KANJI_N3 } from './kanjiN3.js';
+import { GOURMET } from './gourmet.js';
 import { vaultItem } from './vault.js';
 import { PHRASE_QUIZ, READING } from './config.js';
 
@@ -342,6 +343,16 @@ export const DECKS = {
     quiz: 'kanji',
     choices: 4,
     cards: kanjiCards(KANJI_N3, 'kn3', 'kanjiN3'),
+  },
+  gourmet: {
+    title: '日本の味と旅',
+    label: 'Ẩm thực & văn hóa',
+    teacher: 'Honoka',
+    level: '日本の味と旅',
+    unit: 'từ',
+    quiz: 'vocab',
+    choices: 4,
+    cards: vocabCards(GOURMET, null, 'gm', 'gourmet'),
   },
   ...vaultDecks(),
 };

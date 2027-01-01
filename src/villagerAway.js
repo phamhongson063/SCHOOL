@@ -11,6 +11,7 @@ import { sessionKey } from './blessingRules.js';
 import { answerSpeed, paperSeconds, simulateInternal } from './villagerSchool.js';
 import { DECK_IDS, READING_IDS, RELEARN } from './studyDecks.js';
 import { NPC } from './npcIds.js';
+import { petWilds } from './petWilds.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
 import { studyTime } from './studyTime.js';
@@ -22,7 +23,7 @@ import { applySpeech, planSpeech } from './speaking.js';
 import { lotoEnd, lotoGatherAt, lotoMinutes, lotoSignOpen } from './lotoRules.js';
 import { fireworksSignOpen, fireworksStayMinutes, fireworksWindow } from './fireworksSchedule.js';
 import { huntEnd, huntGatherAt, huntStart, huntStayMinutes } from './boarRules.js';
-import { payTraining, trainingAnswers, trainingIntellect } from './training.js';
+import { payTraining, trained, trainingAnswers, trainingIntellect } from './training.js';
 import { browseSeconds } from './drillRules.js';
 import { advancePatrol, patrolEnergyRate } from './patrol.js';
 
@@ -395,6 +396,9 @@ export function createAwaySim({ town, contextAt }) {
     signLanterns(member, ctx);
     member.tendQuests(ctx);
     member.openBoost(ctx);
+    member.carePet(ctx);
+    if (member.feelsGenerous(ctx.minutes)) member.donate(ctx.minutes);
+    if (member.wantsPetCenter(ctx)) member.visitPetCenter(ctx.minutes);
     banking(member, ctx);
     if (member.wantsBoat(ctx)) market.boatTrade(member);
     if (ctx.shopOpen && market.wantsTrade(member)) market.trade(member);
@@ -445,6 +449,26 @@ export function createAwaySim({ town, contextAt }) {
       quests.note(member.id, 'hunt', day);
       member.luckyIntellect('hunt', day);
     }
+    return AWAY.walk + HUNT;
+  }
+
+  function answerRaid(member, ctx, end) {
+    const raid = town.petRaid?.raidOf(ctx.day);
+    if (!raid || raid.end <= ctx.minutes || raid.start >= end) return false;
+    const at = Math.max(raid.start, ctx.minutes);
+    return !!member.raidPlan(at, ctx.day) && town.petRaid.join(member.id, at);
+  }
+
+  function joinRaid(member, clock, left) {
+    town.petRaid.join(member.id, clock + AWAY.walk);
+    return AWAY.walk + left;
+  }
+
+  function catchPet(member, clock) {
+    const [slot] = shuffled(petWilds.free(clock));
+    if (slot === undefined) return AWAY.walk;
+    const outcome = member.fightWildPet(slot, clock);
+    if (outcome && outcome !== 'caught') petWilds.move(slot, clock);
     return AWAY.walk + HUNT;
   }
 
@@ -599,6 +623,7 @@ export function createAwaySim({ town, contextAt }) {
 
   function train(member, clock, { seat }) {
     if (!payTraining(member.purse, member.id, clock)) return AWAY.walk;
+    trained(member.id, TRAINING.minutes);
     const gained = trainingIntellect(trainingAnswers(() => member.answerPool()), true);
     if (gained > 0) member.purse.addIntellect(gained);
     seat.push([clock, clock + AWAY.walk + TRAINING.minutes]);
@@ -695,6 +720,10 @@ export function createAwaySim({ town, contextAt }) {
     if (ctx.night && flyDensity() > 0) options.push({ kind: 'firefly', as: 'walk', minutes: swatMinutes(), rate: member.fireflyGain() / swatMinutes(), run: () => swat(member) });
     const spirit = member.spiritPlan(dayOf(clock), clock, need);
     if (spirit) options.push({ kind: 'spirit', questless: true, as: 'walk', minutes: SPIRIT_TRIP, rate: spirit.gain / SPIRIT_TRIP, run: () => visitCave(member, spirit.task, clock) });
+    const raid = member.raidPlan(clock, dayOf(clock));
+    if (raid) options.push({ kind: 'petRaid', questless: true, as: 'idle', minutes: AWAY.walk + raid.left, rate: raid.gain / (AWAY.walk + raid.left), run: () => joinRaid(member, clock, raid.left) });
+    const wild = member.petPlan(ctx, clock);
+    if (wild) options.push({ kind: 'pet', questless: true, as: 'walk', minutes: AWAY.walk + HUNT, rate: wild.gain / (AWAY.walk + HUNT), run: () => catchPet(member, clock) });
     const internal = internalDeck(member, clock);
     if (internal) options.push({ kind: 'study', quest: 'internal', as: 'study', minutes: INTERNAL_TRIP, rate: member.internalGain(internal, need) / INTERNAL_TRIP, run: () => takeInternal(member, internal, clock) });
     const training = trainingPlan(member, clock);
@@ -808,6 +837,7 @@ export function createAwaySim({ town, contextAt }) {
     finishLantern(member, end);
     member.settleBlessing();
     if (memo.busyUntil < end) {
+      if (ctx.night && answerRaid(member, ctx, end)) return member.purse.tickEnergy(end, energyRate('idle', ctx.night));
       if (ctx.night && member.needsSleep(ctx) && !member.boarSeatWanted(ctx)) return sleep(member, ctx, end);
       if (!ctx.night) {
         eatStored(member, ctx);
@@ -849,6 +879,8 @@ export function createAwaySim({ town, contextAt }) {
       town.loto?.tick(from);
       town.fireworks?.tick(from);
       town.boarHunt?.tick(from);
+      town.petRaid?.tick(from);
+      town.repairWorks?.(dayOf(from));
       farm.grow();
       river.restock(from);
       for (const bookings of allSeats()) bookings.splice(0, bookings.length, ...bookings.filter(([, stop]) => stop > from));

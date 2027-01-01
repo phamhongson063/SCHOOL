@@ -108,7 +108,7 @@ const TRAILS = [
 ];
 const TRAIL_WIDTH = 1.6;
 const TRAIL_CLEAR = 3;
-export const STUDY_LANE = { z: 3.1, x0: 33, x1: 183, width: 2.6, link: 155, road: 32.6 };
+export const STUDY_LANE = { z: 3.1, x0: 25.5, x1: 183, width: 2.6, link: 155, road: 32.6 };
 const BOAR_LANE_OUTER = Math.abs(BOAR_ENTRANCE.x - BOAR_FIELD.x) + STUDY_LANE.width / 2;
 const BOAR_LANE_END = BOAR_FIELD.z + Math.sqrt(BOAR_FIELD.radius ** 2 - BOAR_LANE_OUTER ** 2) - 0.3;
 const LANES = [

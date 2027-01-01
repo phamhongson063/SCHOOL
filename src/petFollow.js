@@ -1,0 +1,177 @@
+import { clamp } from './math.js';
+import { turnOf } from './petPose.js';
+
+const STEP = 0.3;
+const TRAIL = 80;
+const LOST = 14;
+const LOST_HEIGHT = 2.5;
+const REACHED = 0.28;
+const SLACK = 0.7;
+const SPEED = { least: 0.9, most: 4.4, stroll: 1.2, pull: 1.3 };
+const TURN = 9;
+const SETTLE_AFTER = 0.9;
+const SIT_AFTER = 2.2;
+const SLEEP_AFTER = { idle: 30, settled: 9 };
+const STATION = { near: 0.08, speed: 3.6 };
+const SPOT = { reach: 0.85, near: 0.3, step: 0.6, angles: [Math.PI / 2, -Math.PI / 2, 2.3, -2.3, Math.PI] };
+
+export class PetFollow {
+  constructor({ floorAt, clearAt }) {
+    this.floorAt = floorAt;
+    this.clearAt = clearAt;
+    this.x = 0;
+    this.y = 0;
+    this.z = 0;
+    this.facing = 0;
+    this.speed = 0;
+    this.trail = [];
+    this.chasing = false;
+    this.idle = 0;
+    this.spot = null;
+    this.placed = false;
+    this.girth = 0;
+  }
+
+  get sitting() {
+    return !this.chasing && this.speed === 0 && this.idle > SIT_AFTER;
+  }
+
+  sleeping(settled) {
+    return this.sitting && this.idle > (settled ? SLEEP_AFTER.settled : SLEEP_AFTER.idle);
+  }
+
+  stepAside(distance, dt) {
+    this.speed = Math.max(this.speed, distance / Math.max(dt, 1e-3));
+    this.idle = 0;
+    this.spot = null;
+  }
+
+  rouse() {
+    this.idle = Math.min(this.idle, SIT_AFTER);
+  }
+
+  spotBeside(owner) {
+    let best = null;
+    const reach = Math.max(SPOT.reach, this.girth + 0.45);
+    for (const angle of SPOT.angles) {
+      const x = owner.x + Math.sin(owner.facing + angle) * reach;
+      const z = owner.z + Math.cos(owner.facing + angle) * reach;
+      const floor = this.floorAt(x, z);
+      if (floor === null || Math.abs(floor - owner.y) > SPOT.step || !this.clearAt(x, z)) continue;
+      const gap = Math.hypot(x - this.x, z - this.z);
+      if (!best || gap < best.gap) best = { x, z, gap };
+    }
+    return best;
+  }
+
+  place(owner) {
+    const spot = this.spotBeside(owner) ?? owner;
+    this.x = spot.x;
+    this.z = spot.z;
+    this.y = this.floorAt(spot.x, spot.z) ?? owner.y;
+    this.facing = owner.facing;
+    this.speed = 0;
+    this.trail = [];
+    this.chasing = false;
+    this.idle = 0;
+    this.spot = null;
+    this.placed = true;
+  }
+
+  mark(owner) {
+    const last = this.trail.at(-1);
+    if (last && Math.hypot(owner.x - last.x, owner.z - last.z) < STEP) return;
+    this.trail.push({ x: owner.x, z: owner.z });
+    if (this.trail.length > TRAIL) this.trail.shift();
+  }
+
+  skipAhead() {
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      if (Math.hypot(this.trail[i].x - this.x, this.trail[i].z - this.z) >= REACHED) continue;
+      this.trail.splice(0, i + 1);
+      return;
+    }
+  }
+
+  walkTo(point, speed, dt) {
+    const dx = point.x - this.x;
+    const dz = point.z - this.z;
+    const gap = Math.hypot(dx, dz);
+    const step = Math.min(gap, speed * dt);
+    if (gap > 1e-4) {
+      this.x += (dx / gap) * step;
+      this.z += (dz / gap) * step;
+      this.turn(Math.atan2(dx, dz), dt);
+    }
+    this.speed = speed;
+  }
+
+  turn(angle, dt) {
+    this.facing += turnOf(this.facing, angle) * (1 - Math.exp(-TURN * dt));
+  }
+
+  update(dt, owner, gap) {
+    const away = Math.hypot(owner.x - this.x, owner.z - this.z);
+    if (!this.placed || away > LOST || Math.abs(owner.y - this.y) > LOST_HEIGHT) {
+      this.place(owner);
+      return true;
+    }
+    this.mark(owner);
+    if (!this.chasing && away > gap + SLACK) this.chasing = true;
+    if (this.chasing) this.chase(dt, owner, gap, away);
+    else this.linger(dt, owner);
+    const floor = this.floorAt(this.x, this.z) ?? owner.y;
+    this.y += (floor - this.y) * (1 - Math.exp(-14 * dt));
+    return false;
+  }
+
+  station(dt, post) {
+    this.placed = true;
+    this.chasing = false;
+    this.idle = 0;
+    this.spot = null;
+    this.trail = [];
+    const gap = Math.hypot(post.x - this.x, post.z - this.z);
+    if (gap > STATION.near) this.walkTo(post, Math.min(post.speed ?? STATION.speed, gap / Math.max(dt, 1e-3)), dt);
+    else {
+      this.speed = 0;
+      this.turn(Math.atan2(post.face.x - this.x, post.face.z - this.z), dt);
+    }
+    const floor = this.floorAt(this.x, this.z) ?? this.y;
+    this.y += (floor - this.y) * (1 - Math.exp(-14 * dt));
+  }
+
+  chase(dt, owner, gap, away) {
+    this.idle = 0;
+    this.spot = null;
+    if (away <= gap) {
+      this.chasing = false;
+      this.speed = 0;
+      return;
+    }
+    this.skipAhead();
+    this.walkTo(this.trail[0] ?? owner, clamp((owner.speed ?? 0) + (away - gap) * SPEED.pull, SPEED.least, SPEED.most), dt);
+  }
+
+  linger(dt, owner) {
+    this.idle += dt;
+    this.speed = 0;
+    if (owner.speed > 0.2) {
+      this.idle = Math.min(this.idle, SETTLE_AFTER / 2);
+      this.spot = null;
+      return;
+    }
+    if (this.idle < SETTLE_AFTER) return;
+    this.spot ??= this.spotBeside(owner) ?? { x: this.x, z: this.z };
+    if (this.idle < SIT_AFTER * 2 && Math.hypot(this.spot.x - this.x, this.spot.z - this.z) > SPOT.near) {
+      this.walkTo(this.spot, SPEED.stroll, dt);
+      this.idle = SETTLE_AFTER;
+      this.strolled = (this.strolled ?? 0) + dt;
+      if (this.strolled > 3) this.spot = { x: this.x, z: this.z };
+      return;
+    }
+    this.strolled = 0;
+    this.trail = [];
+    this.turn(Math.atan2(owner.x - this.x, owner.z - this.z), dt * 0.4);
+  }
+}

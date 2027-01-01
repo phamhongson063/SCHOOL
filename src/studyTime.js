@@ -17,6 +17,7 @@ function load() {
 
 const state = load();
 const store = createStore(KEY, () => state);
+const listeners = [];
 
 export const studyTime = {
   add(id, room, minutes) {
@@ -24,6 +25,10 @@ export const studyTime = {
     const people = (state.rooms[room] ??= {});
     people[id] = (people[id] ?? 0) + minutes;
     store.save();
+    for (const listener of listeners) listener(id, minutes);
+  },
+  onAdd(listener) {
+    listeners.push(listener);
   },
   minutesOf(id, room) {
     return state.rooms[room]?.[id] ?? 0;

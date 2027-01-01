@@ -99,6 +99,7 @@ function load() {
 const entries = load();
 const store = createStore(KEY, () => entries);
 const practicedAt = new Map();
+const trainListeners = [];
 
 function entryOf(id) {
   if (!entries[id]) {
@@ -191,6 +192,10 @@ export const traits = {
     if (entry.day !== day) return;
     entry.work[kind] = (entry.work[kind] ?? 0) + effort;
     store.save();
+    for (const listener of trainListeners) listener(id, kind, effort);
+  },
+  onTrain(listener) {
+    trainListeners.push(listener);
   },
   practice(id, kind, minutes) {
     if (!Number.isFinite(minutes)) return;

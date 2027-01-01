@@ -3,6 +3,7 @@ import { economy } from './economy.js';
 import { certify } from './certify.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
+import './petCards.js';
 import { createArena } from './arena.js';
 import { createStudy } from './study.js';
 import { createExams } from './exams.js';

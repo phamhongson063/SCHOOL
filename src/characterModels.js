@@ -101,7 +101,7 @@ export function cullCharacterOutlines(camera, distance) {
 
 export const hasModel = (look) => templates.has(modelOf(look));
 
-function outlineMaterial() {
+export function outlineMaterial() {
   const material = new THREE.MeshBasicMaterial({ color: 0x2b1c12, side: THREE.BackSide });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.outlineThickness = { value: OUTLINE };

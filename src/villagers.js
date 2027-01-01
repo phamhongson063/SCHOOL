@@ -18,6 +18,7 @@ import { traits } from './traits.js';
 import { inBoarField } from './boarRules.js';
 import { viewsBetween } from './certViewRules.js';
 import { dayOf } from './clock.js';
+import { townWorks } from './townWorks.js';
 import { heldTonight, leaveRoom, lodgeNightOf } from './lodging.js';
 import { centroid, homeExit, pickEatery } from './placeRules.js';
 
@@ -186,8 +187,13 @@ export class Town {
     return this.nav.findPath(from, to);
   }
 
+  openEateries() {
+    const open = this.eateries.filter(({ id }) => id !== 'main' || townWorks.open('eatery'));
+    return open.length ? open : this.eateries;
+  }
+
   eateryFor(member) {
-    const options = this.eateries.map((eatery) => ({ ...eatery, waiting: eatery.queue.members.filter((other) => other !== member).length }));
+    const options = this.openEateries().map((eatery) => ({ ...eatery, waiting: eatery.queue.members.filter((other) => other !== member).length }));
     return pickEatery(options, member.position).queue;
   }
 
@@ -657,6 +663,7 @@ export class Town {
       if (worker.state === 'away' && worker.onDuty(ctx) && worker.wakeAt === null) worker.wakeAt = worker.now + 0.5 + (worker.lag ?? between(0, 2.5));
     }
     for (const member of this.members) member.stirAtNight(ctx);
+    if (this.raidAlarm) for (const member of this.all) member.heedAlarm();
   }
 
   anyMoving() {

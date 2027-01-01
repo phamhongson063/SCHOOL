@@ -38,7 +38,7 @@ export function createHallRank({ people, onPick = () => {} }) {
   function open(room) {
     const byCertificates = rankedByCertificates(room);
     const info = DECKS[room] ?? READINGS[room] ?? RELEARN;
-    title.textContent = `🏆 ${info.label}`;
+    title.textContent = info.label;
     note.textContent = byCertificates ? `${amount(DECKS[room].cards.length)} thẻ` : '';
     note.hidden = !byCertificates;
     const rows = hallRanking(room, [...names.keys()], PLAYER);

@@ -13,8 +13,8 @@ const KEEPSAKES = ['intellect', 'diamond', 'spiritSeed', 'boostSeed'];
 const itemsOf = (...kinds) => kinds.flatMap((kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && !KEEPSAKES.includes(id)));
 const TABS = [
   { key: 'harvest', icon: '🧺', label: 'Thu hoạch', items: itemsOf('produce', 'fish', 'game'), empty: 'Chưa thu hoạch được gì.' },
-  { key: 'gear', icon: '🎒', label: 'Đồ dùng', items: itemsOf('snack', 'energy', 'seed', 'fertilizer', 'gear'), empty: 'Chưa có đồ dùng.' },
-  { key: 'own', icon: '💎', label: 'Của riêng', items: KEEPSAKES, tickets: true, empty: 'Chưa có gì cất riêng.' },
+  { key: 'gear', icon: '🎒', label: 'Đồ dùng', items: itemsOf('snack', 'energy', 'seed', 'fertilizer', 'gear', 'charm'), empty: 'Chưa có đồ dùng.' },
+  { key: 'own', icon: '💎', label: 'Của riêng', items: [...KEEPSAKES, ...itemsOf('petCard', 'wildPet', 'petStone')], tickets: true, empty: 'Chưa có gì cất riêng.' },
 ];
 
 function loadTab() {
@@ -57,7 +57,7 @@ function emptySlot() {
   return node;
 }
 
-export function createBag(purse, { tickets = null } = {}) {
+export function createBag(purse, { tickets = null, onCards = null } = {}) {
   const button = document.getElementById('bagBtn');
   const panel = document.getElementById('bagPanel');
   const veil = document.getElementById('bagVeil');
@@ -134,9 +134,22 @@ export function createBag(purse, { tickets = null } = {}) {
       const meal = mealOf(id);
       info.textContent = [`${ITEMS[id].name} × ${value}`, ...(meal?.notes ?? [])].join(' · ');
       if (meal && id === selected) info.append(eatButton(meal));
+      if (ITEMS[id].kind === 'petCard' && id === selected) info.append(openButton());
       return;
     }
     info.textContent = isEmpty(currentTab()) ? currentTab().empty : '';
+  }
+
+  function openButton() {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = 'bag-eat';
+    node.textContent = 'Mở';
+    node.addEventListener('click', () => {
+      setOpen(false);
+      onCards?.();
+    });
+    return node;
   }
 
   function ticketLine(text) {

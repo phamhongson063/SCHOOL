@@ -1,7 +1,7 @@
 import { TOWNHALL } from './config.js';
 
-export const INCOME_KINDS = ['vat', 'levy', 'market', 'boat', 'poll', 'house', 'estate', 'land', 'lodge', 'arenaFee', 'blessing', 'lantern', 'loto', 'fireworks', 'boar', 'tuition', 'capital'];
-export const EXPENSE_KINDS = ['wage', 'stipend', 'blessing', 'lantern', 'loto', 'arena', 'fireworks', 'boar', 'quest', 'buyback', 'capital'];
+export const INCOME_KINDS = ['vat', 'levy', 'market', 'boat', 'poll', 'house', 'estate', 'land', 'lodge', 'arenaFee', 'blessing', 'lantern', 'loto', 'fireworks', 'boar', 'pet', 'tuition', 'capital'];
+export const EXPENSE_KINDS = ['wage', 'stipend', 'blessing', 'lantern', 'loto', 'arena', 'fireworks', 'boar', 'quest', 'pet', 'raid', 'repair', 'buyback', 'capital'];
 
 export function planDay({ fund, wages, starts }) {
   const reserve = wages * TOWNHALL.reserveDays;

@@ -152,6 +152,7 @@ const actors = load();
 const store = createPairStore(WORLD_KEY, () => without(actors, PLAYER), SELF_KEY, () => actors[PLAYER] ?? null);
 const listeners = [];
 const passListeners = [];
+const learnListeners = [];
 const revisions = new Map();
 const memos = new Map();
 
@@ -183,6 +184,10 @@ function memo(actor, tag, compute) {
 
 function announcePass(actor, deck, kind, day) {
   for (const listener of passListeners) listener(actor, deck, kind, day);
+}
+
+function announceLearn(actor, keys) {
+  for (const key of keys) for (const listener of learnListeners) listener(actor, key);
 }
 
 function peekNext(state, order) {
@@ -470,6 +475,23 @@ export const certify = {
   onPass(listener) {
     passListeners.push(listener);
   },
+  onLearn(listener) {
+    learnListeners.push(listener);
+  },
+  favor(actor, key) {
+    const deck = deckOf(key);
+    const state = deck && deckState(actor, deck);
+    if (!state || state.certified[key] !== undefined || state.lost[key] !== undefined || state.batch.includes(key)) return false;
+    state.queue = state.queue.filter((other) => other !== key);
+    const untouched = examClosed(state) || state.qualified === state.day ? [] : learnKeys(state).filter((other) => !(state.counts[other] > 0));
+    const swapped = untouched.at(-1);
+    if (swapped) {
+      state.batch = state.batch.map((other) => (other === swapped ? key : other));
+      state.queue.unshift(swapped);
+    } else state.queue.unshift(key);
+    changed(actor);
+    return true;
+  },
   totalQuestions,
   viewSeconds(deck) {
     return deck === RELEARN.id ? CERTIFY.relearnViewSeconds : CERTIFY.viewSeconds;
@@ -507,6 +529,7 @@ export const certify = {
     state.counts[key] = (state.counts[key] ?? 0) + 1;
     if (!state.viewed.includes(key)) state.viewed.push(key);
     changed(actor);
+    if (state.counts[key] >= CERTIFY.remember) announceLearn(actor, [key]);
   },
   forget(actor, deck, key) {
     const state = deckState(actor, deck);
@@ -527,6 +550,7 @@ export const certify = {
       if (!state.viewed.includes(key)) state.viewed.push(key);
     }
     changed(actor);
+    announceLearn(actor, learnKeys(state));
   },
   certified(actor, deck) {
     return Object.keys(deckState(actor, deck).certified);

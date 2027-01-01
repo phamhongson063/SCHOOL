@@ -1,6 +1,7 @@
 import { between, hashText, makeRandom } from './random.js';
 import { BLESSING, CERTIFY, ENERGY, MIND, SELF_STUDY, TRAINING } from './config.js';
 import { certify } from './certify.js';
+import { petCards } from './petCards.js';
 import { DECK_IDS, READING_IDS, RELEARN, deckOf } from './studyDecks.js';
 import { openPassages, readingFee, simulateReading } from './reading.js';
 import { EXAM_SPAN, INTERNAL_SPAN, examOpen, examQuickCut } from './examRules.js';
@@ -15,7 +16,7 @@ import { quests } from './quests.js';
 import { studyTime } from './studyTime.js';
 import { NPC, classTeacherOf } from './npcIds.js';
 import { applySpeech, planSpeech } from './speaking.js';
-import { TRAINING_SPAN, payTraining, trainingIntellect, trainingThink, trainingTriesLeft } from './training.js';
+import { TRAINING_SPAN, payTraining, trained, trainingIntellect, trainingThink, trainingTriesLeft } from './training.js';
 import { realSeconds } from './clock.js';
 import { browseSeconds, drillDiamonds, drillIntellect } from './drillRules.js';
 
@@ -169,7 +170,7 @@ export class SchoolBehavior {
       const learning = this.learnLeftOf(deck).length > 0 && this.purse.money >= certify.studyFee(deck, 'learn');
       const internal = !ctx.night && this.canTakeInternal(deck);
       if (!learning && !internal) continue;
-      const score = (internal && !learning ? 1 : this.hallRoom(deck)) + quests.deckPull(this.id, deck, ctx.day) + Math.random() * 0.5;
+      const score = (internal && !learning ? 1 : this.hallRoom(deck)) + quests.deckPull(this.id, deck, ctx.day) + petCards.pull(this.id, deck) + Math.random() * 0.5;
       if (score > bestScore) {
         bestScore = score;
         best = deck;
@@ -660,6 +661,7 @@ export class SchoolBehavior {
   finishTraining(t = this.now) {
     const run = this.training;
     this.training = null;
+    if (run) trained(this.id, TRAINING.minutes - Math.max(0, run.until - t) / realSeconds(1));
     const gained = run ? trainingIntellect(run, t >= run.until) : 0;
     if (gained <= 0) return;
     this.purse.addIntellect(gained);

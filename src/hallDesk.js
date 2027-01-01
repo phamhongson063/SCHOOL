@@ -4,6 +4,7 @@ import { closable, el } from './dialog.js';
 import { setRich } from './goldArt.js';
 import { paintStallArt } from './stallCard.js';
 import { EXPENSE_KINDS, INCOME_KINDS, sideTotal } from './townhall.js';
+import { townWorks } from './townWorks.js';
 
 const WEEK = 7;
 const REFRESH_MS = 3000;
@@ -21,6 +22,7 @@ const INCOME_NAMES = {
   loto: ['🎴', 'Phí lô tô chữ'],
   fireworks: ['🎆', 'Phí hội pháo hoa'],
   boar: ['🐗', 'Phí Vua Heo Rừng'],
+  pet: ['🐾', 'Phí thú cưng'],
   market: ['🧺', 'Phí chợ'],
   boat: ['⛵', 'Thuế thuyền buôn'],
   tuition: ['📚', 'Học phí'],
@@ -36,6 +38,9 @@ const EXPENSE_NAMES = {
   fireworks: ['🎆', 'Giải hội pháo hoa'],
   boar: ['🐗', 'Thưởng Vua Heo Rừng'],
   quest: ['📋', 'Thưởng nhiệm vụ'],
+  pet: ['🐾', 'Mua lại thú cưng'],
+  raid: ['🐲', 'Boss cướp'],
+  repair: ['🔨', 'Sửa công trình'],
   buyback: ['🏚️', 'Mua lại nhà'],
   capital: ['🏪', 'Cấp vốn tiệm'],
 };
@@ -53,9 +58,13 @@ function sideRows(side, kinds, names, sign) {
 }
 
 export function hallMenu(economy) {
-  return [
+  const books = townWorks.open('hall') ? [
     { id: 'today', name: 'Thu chi hôm nay', icon: '📜', art: 'scroll' },
     { id: 'week', name: `Thu chi ${WEEK} ngày`, icon: '📊', art: 'scroll' },
+  ] : [];
+  return [
+    ...(townWorks.damaged().length ? [{ id: 'works', name: 'Góp sửa làng', icon: '🔨' }] : []),
+    ...books,
     { id: 'fund', name: `Ngân khố ${coins(economy.treasury)}`, icon: '🏛️', info: true },
   ];
 }

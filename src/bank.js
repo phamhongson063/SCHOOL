@@ -1,3 +1,4 @@
+import { townWorks } from './townWorks.js';
 import { ATM, BANK, VILLAGER } from './config.js';
 import { DAY_MINUTES, dayOf, isOpenAt, hoursText } from './clock.js';
 import { amount, coins, notEnough } from './format.js';
@@ -10,7 +11,7 @@ import { clamp } from './math.js';
 const WORLD_KEY = worldKey('bank');
 const SELF_KEY = selfKey('bank');
 
-export const bankOpen = (minutes) => isOpenAt(BANK, minutes);
+export const bankOpen = (minutes) => isOpenAt(BANK, minutes) && townWorks.open('bank');
 export const bankHours = () => hoursText(BANK);
 
 export const percent = (rate) => `${(rate * 100).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;

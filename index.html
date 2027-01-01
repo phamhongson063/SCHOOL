@@ -553,6 +553,106 @@
       <button type="button" class="sched-status sched-go" id="scheduleHint"></button>
     </div>
   </dialog>
+  <div id="raidFlash" class="raid-flash" aria-hidden="true"></div>
+  <button id="petRaidJoin" class="pet-raid-join" type="button" hidden>⚔️ Tham chiến</button>
+  <div id="petRaidBench" class="pet-bench notranslate" aria-label="Đổi thú" hidden></div>
+  <section id="petRaidQuiz" class="raid-quiz notranslate" translate="no" aria-label="Câu hỏi" hidden>
+    <span id="petRaidQuizWord" class="raid-ask-word"></span>
+    <div id="petRaidQuizOptions"></div>
+  </section>
+  <section id="petBattle" class="pet-battle" aria-label="Đấu thú" hidden>
+    <div class="pet-fighters">
+      <div class="pet-fighter me">
+        <img class="pet-fighter-face" alt="" draggable="false" />
+        <div class="pet-fighter-facts">
+          <span class="pet-fighter-name notranslate"></span>
+          <span class="pet-fighter-track"><span class="pet-fighter-fill"></span></span>
+          <span class="pet-fighter-row"><span class="pet-fighter-hp"></span><span class="pet-fighter-qi"></span><span class="pet-fighter-marks"></span></span>
+        </div>
+        <span class="pet-fighter-pop"></span>
+      </div>
+      <div class="pet-fighter foe">
+        <img class="pet-fighter-face" alt="" draggable="false" />
+        <div class="pet-fighter-facts">
+          <span class="pet-fighter-name notranslate"></span>
+          <span class="pet-fighter-track"><span class="pet-fighter-fill"></span></span>
+          <span class="pet-fighter-row"><span class="pet-fighter-hp"></span><span class="pet-fighter-marks"></span></span>
+        </div>
+        <span class="pet-fighter-pop"></span>
+      </div>
+    </div>
+    <div class="pet-battle-foot">
+      <p id="petBattleLine" class="pet-battle-line" role="status"></p>
+      <div id="petBattleOffer" class="pet-battle-offer" hidden>
+        <span class="pet-battle-clock"><span id="petBattleTimer"></span></span>
+        <div id="petBattleCharms" class="pet-battle-charms"></div>
+      </div>
+      <button id="petBattleLeave" class="pet-battle-leave" type="button">Rút lui</button>
+    </div>
+  </section>
+  <dialog id="worksDialog" class="paper" aria-labelledby="worksTitle">
+    <div class="paper-body">
+      <header class="sched-head">
+        <span class="sched-badge emoji" aria-hidden="true">🔨</span>
+        <h2 id="worksTitle">Góp sửa làng</h2>
+        <button class="sched-x" type="button" aria-label="Đóng">×</button>
+      </header>
+      <div id="worksList" class="works-list"></div>
+    </div>
+  </dialog>
+  <dialog id="petCardDialog" class="paper" aria-labelledby="petCardTitle">
+    <div class="paper-body">
+      <header class="sched-head">
+        <span class="sched-badge emoji" aria-hidden="true">🎴</span>
+        <h2 id="petCardTitle">Thẻ học</h2>
+        <button class="sched-x" type="button" aria-label="Đóng">×</button>
+      </header>
+      <button id="petCardOpen" class="pet-act gift-open" type="button" hidden></button>
+      <div id="petCardList" class="gift-list"></div>
+    </div>
+  </dialog>
+  <dialog id="petDialog" class="paper pet-sheet" aria-labelledby="petTitle">
+    <div class="paper-body">
+      <header class="sched-head">
+        <h2 id="petTitle" class="notranslate"></h2>
+        <button class="sched-x" type="button" aria-label="Đóng">×</button>
+      </header>
+      <div id="petHero" class="pet-hero">
+        <span class="pet-halo" aria-hidden="true"></span>
+        <div id="petTeam" class="pet-team" aria-label="Đổi thú"></div>
+        <img id="petFace" class="pet-portrait" alt="" draggable="false" hidden />
+        <div class="hero-side">
+          <span id="petStars" class="pet-stars"></span>
+          <div id="petHearts"></div>
+          <div id="petStats" class="pet-stats"></div>
+        </div>
+        <div class="hero-foot">
+          <div class="pet-bar"><b id="petLevel"></b><span class="pet-track" aria-hidden="true"><span id="petExp" class="pet-meter exp"></span></span><span id="petExpText"></span></div>
+          <div class="pet-bar"><b>🍖</b><span class="pet-track" role="meter" aria-label="Độ no" aria-valuemin="0" aria-valuemax="100"><span id="petMeter" class="pet-meter"></span></span><span id="petMealText"></span></div>
+        </div>
+        <button id="petCards" class="pet-gift" type="button" aria-label="Thẻ học" hidden></button>
+        <span id="petRest" class="pet-rest" hidden></span>
+      </div>
+      <div id="petTabs" class="pet-tabs" role="tablist"></div>
+      <div id="petBody" class="pet-page"></div>
+    </div>
+  </dialog>
+  <dialog id="petCenterDialog" class="paper pet-center" aria-labelledby="petCenterTitle">
+    <div class="paper-body">
+      <header class="sched-head">
+        <span class="sched-badge emoji" aria-hidden="true">🐾</span>
+        <h2 id="petCenterTitle">Thú cưng</h2>
+        <span class="sched-fill"></span>
+        <span id="petCount" class="pet-count"></span>
+        <button class="sched-x" type="button" aria-label="Đóng">×</button>
+      </header>
+      <div id="petStarters" class="pet-starters"></div>
+      <div id="petArrivals" class="pet-arrivals"></div>
+      <ul id="petGuest" class="pet-list guest"></ul>
+      <ul id="petList" class="pet-list"></ul>
+      <div id="petShop" class="pet-arrivals"></div>
+    </div>
+  </dialog>
   <dialog id="shopDialog" class="paper wide bank stall" aria-labelledby="shopTitle">
     <div class="paper-body">
       <header class="sched-head bank-head">

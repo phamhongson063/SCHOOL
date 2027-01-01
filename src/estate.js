@@ -1,3 +1,4 @@
+import { townWorks } from './townWorks.js';
 import { HOUSE_PRICES, CHIEF, ECONOMY } from './config.js';
 import { isOpenAt, hoursText } from './clock.js';
 import { economy } from './economy.js';
@@ -8,7 +9,7 @@ import { readSaved } from './persist.js';
 const KEY = worldKey('estate');
 const SIZE_NAMES = { small: 'Nhà nhỏ', medium: 'Nhà vừa', large: 'Nhà lớn' };
 
-export const chiefOpen = (minutes) => isOpenAt(CHIEF, minutes);
+export const chiefOpen = (minutes) => isOpenAt(CHIEF, minutes) && townWorks.open('chief');
 export const chiefHours = () => hoursText(CHIEF);
 
 export function createEstate({ houses }) {

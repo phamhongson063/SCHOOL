@@ -1,3 +1,4 @@
+import { townWorks } from './townWorks.js';
 import { CROPS } from './cropData.js';
 import { ITEMS, seedId } from './inventory.js';
 import { CROP_ECONOMY, SHOP, VILLAGER, FISHING, FISH_SHOP, MART, RODS } from './config.js';
@@ -41,10 +42,10 @@ const sowable = (crop, budget) => CROP_ECONOMY[crop].seed <= budget && profitNow
 
 const gainfulSeeds = (purse) => purse.entries('seed').reduce((sum, [item, count]) => sum + (profitNow(ITEMS[item].crop) > 0 ? count : 0), 0);
 
-export const shopOpen = (minutes) => isOpenAt(SHOP, minutes);
+export const shopOpen = (minutes) => isOpenAt(SHOP, minutes) && townWorks.open('shop');
 export const shopHours = () => hoursText(SHOP);
 
-export const fishShopOpen = (minutes) => isOpenAt(FISH_SHOP, minutes);
+export const fishShopOpen = (minutes) => isOpenAt(FISH_SHOP, minutes) && townWorks.open('fish');
 export const fishShopHours = () => hoursText(FISH_SHOP);
 
 function seedsWanted(villager) {

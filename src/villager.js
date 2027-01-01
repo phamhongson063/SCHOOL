@@ -33,6 +33,11 @@ import { LotoBehavior } from './villagerLoto.js';
 import { FireworksBehavior } from './villagerFireworks.js';
 import { BoarBehavior } from './villagerBoar.js';
 import { SpiritBehavior } from './villagerSpirit.js';
+import { PetBehavior } from './villagerPet.js';
+import { RaidBehavior } from './villagerRaid.js';
+import { DonateBehavior } from './villagerDonate.js';
+import { PanicBehavior } from './villagerPanic.js';
+import { PET_ICON } from './petRules.js';
 import { inCave } from './spiritPlaces.js';
 import { economy } from './economy.js';
 
@@ -246,9 +251,12 @@ export class Villager {
       if (taken > 0 || done > 0) this.say('📋', 1.6);
     }
     if (this.openBoost(ctx)) this.say('💫', 1.8);
+    const cared = this.carePet(ctx);
+    if (cared) this.say(PET_ICON[cared], 1.6);
     if (this.lotoSeatWanted(ctx)) return this.goLotoSeat();
     if (this.fireworksSeatWanted(ctx)) return this.goFireworksSeat();
     if (this.boarSeatWanted(ctx)) return this.goBoar();
+    if (this.wantsRaid(ctx)) return this.goRaid();
     const nightPlan = ctx.night ? this.plan(ctx) : null;
     if (ctx.night && !nightPlan && this.fireworksWaitWanted(ctx)) return this.goFireworksSeat();
     if (ctx.night && !nightPlan && this.boarWaitWanted(ctx)) return this.goBoar();
@@ -261,6 +269,8 @@ export class Villager {
     const money = this.moneyErrand(ctx);
     if (money) return this.goMoney(money);
     if (this.wantsArena()) return this.goArena();
+    if (!ctx.night && this.wantsDonate(ctx)) return this.goDonate();
+    if (this.now >= (this.petTripAt ?? 0) && this.town.petCenter && this.wantsPetCenter(ctx)) return this.goPetCenter();
     if (this.wantsLanternSignup(ctx)) return this.goLanternDesk();
     if (this.wantsBoat(ctx)) return this.goBoat();
     if (ctx.shopOpen && this.town.market.wantsTrade(this)) return this.goShop();
@@ -879,4 +889,4 @@ function mixin(target, ...sources) {
   }
 }
 
-mixin(Villager, RestBehavior, SchoolBehavior, WorkBehavior, ErrandBehavior, MindBehavior, LanternBehavior, LotoBehavior, FireworksBehavior, BoarBehavior, SpiritBehavior);
+mixin(Villager, RestBehavior, SchoolBehavior, WorkBehavior, ErrandBehavior, MindBehavior, LanternBehavior, LotoBehavior, FireworksBehavior, BoarBehavior, SpiritBehavior, PetBehavior, RaidBehavior, DonateBehavior, PanicBehavior);

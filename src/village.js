@@ -18,6 +18,7 @@ import { createLanternGlow } from './lanternGlow.js';
 import { keepCanvas } from './canvasRestore.js';
 import { GOLD_IMAGE, GOLD_MARK } from './goldArt.js';
 import { NPC } from './npcIds.js';
+import { townWorks } from './townWorks.js';
 
 export const VILLAGE_BOUNDS = { x0: 37, z0: 17, x1: 155, z1: 54 };
 
@@ -608,11 +609,11 @@ export function createVillage() {
       const eateryOn = minute >= EATERY.open && minute < EATERY.close;
       const fishOn = minute >= FISH_SHOP.open && minute < FISH_SHOP.close;
       for (const [npc, on] of [
-        [keeper, shopOn],
-        [chiefNPC, chiefOn],
-        [cook, eateryOn],
+        [keeper, shopOn && townWorks.open('shop')],
+        [chiefNPC, chiefOn && townWorks.open('chief')],
+        [cook, eateryOn && townWorks.open('eatery')],
         [eastEatery.cook, eateryOn],
-        [fishmonger, fishOn],
+        [fishmonger, fishOn && townWorks.open('fish')],
       ]) {
         const near = on && camera.position.distanceTo(npc.walker.group.position) < KEEPER_DISTANCE;
         showKeeper(npc, near);

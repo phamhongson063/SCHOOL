@@ -7,6 +7,15 @@ import { NPC } from './npcIds.js';
 
 export const TRAINING_SPAN = TRAINING.minutes + 2;
 
+const trainedListeners = [];
+
+export const onTrained = (listener) => trainedListeners.push(listener);
+
+export function trained(actor, minutes) {
+  if (!(minutes > 0)) return;
+  for (const listener of trainedListeners) listener(actor, Math.min(TRAINING.minutes, minutes));
+}
+
 const intellectForRatio = (ratio) => TRAINING.intellectTiers.find(([least]) => ratio >= least)?.[1] ?? 0;
 
 export const trainingIntellect = ({ correct, total }, satFull) => (satFull && total >= TRAINING.minAnswers ? intellectForRatio(correct / total) : 0);

@@ -76,6 +76,8 @@ export class PlayerController {
     this.overWater = null;
     this.posture = 'free';
     this.held = false;
+    this.watching = null;
+    this.draggedAt = -Infinity;
     this.seat = null;
     this.seating = null;
     this.pendingSeat = null;
@@ -166,6 +168,7 @@ export class PlayerController {
     }
     if (d.moved) {
       if (this.cameraGoal) this.completeFacing();
+      this.draggedAt = performance.now();
       this.yaw -= (e.clientX - d.x) * SENSITIVITY;
       this.pitch += (e.clientY - d.y) * SENSITIVITY;
       this.clampPitch();
@@ -587,7 +590,7 @@ export class PlayerController {
 
   animate(dt, wish) {
     const a = this.avatar;
-    if (wish.lengthSq() > 0) {
+    if (wish.lengthSq() > 0 && !this.watching) {
       const target = Math.atan2(wish.x, wish.z);
       const diff = Math.atan2(Math.sin(target - this.facing), Math.cos(target - this.facing));
       this.facing += diff * (1 - Math.exp(-12 * dt));
@@ -597,6 +600,10 @@ export class PlayerController {
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
     const g = this.gait.update(a, speed, dt, this.onGround);
     a.group.position.set(p.x, p.y + this.stepOffset + g.bob, p.z);
+    if (this.watching) {
+      const aim = Math.atan2(this.watching.x - p.x, this.watching.z - p.z);
+      this.facing += Math.atan2(Math.sin(aim - this.facing), Math.cos(aim - this.facing)) * (1 - Math.exp(-20 * dt));
+    }
     a.group.rotation.set(g.lean, this.facing + squeezeTurn(this, dt), 0);
 
     const ground = this.onGround ? p.y : this.nav?.heightAt(p.x, p.z) ?? p.y;

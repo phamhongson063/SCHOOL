@@ -62,7 +62,7 @@ export function createCertView({ actor, viewsLeft, onViewed }) {
     if (entry.hanViet) nodes.push(el('p', 'cert-view-han', entry.hanViet));
     if (entry.meaning) nodes.push(el('p', 'cert-view-meaning', entry.meaning));
     nodes.push(...entry.lines.map((line) => exampleLine(line, EXAMPLE_CLASSES)));
-    title.textContent = `🎓 ${entry.title}`;
+    title.textContent = entry.title;
     card.replaceChildren(...nodes);
     last = key;
     hold = CERT_VIEW.holdSeconds;

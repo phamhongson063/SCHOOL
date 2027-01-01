@@ -1,4 +1,4 @@
-import { ARENA, AWAY, BLESSING, BOAR, CERTIFY, ECONOMY, FIREWORKS, FISHING, HUNTING, ENERGY_PRICE, QUEST, CERT_VIEW, STIPEND, VILLAGER } from './config.js';
+import { ARENA, AWAY, BLESSING, BOAR, CERTIFY, ECONOMY, FIREWORKS, FISHING, HUNTING, ENERGY_PRICE, PET, QUEST, CERT_VIEW, STIPEND, VILLAGER } from './config.js';
 import { atGameTime, dayOf, gameMinutesOf, gameNow, DAY_MINUTES } from './clock.js';
 import { PLAYER } from './inventory.js';
 import { createStore, readSaved } from './persist.js';
@@ -718,6 +718,18 @@ export const economy = {
   },
   boarPrize() {
     return ctx ? Math.min(BOAR.purse, Math.floor(ctx.ledger.purse(FUND).money)) : 0;
+  },
+  raidLoot(severity) {
+    if (!ctx) return 0;
+    const taken = withdraw(Math.min(PET.raid.loot.most, economy.treasury * PET.raid.loot.share) * severity, 'raid');
+    store.save();
+    return taken;
+  },
+  payRepair(cost) {
+    if (!ctx || economy.treasury - economy.reserve() < cost) return false;
+    const paid = withdraw(cost, 'repair') > 0;
+    store.save();
+    return paid;
   },
   sponsorBoar(value) {
     return ctx ? takeFund(value) : 0;

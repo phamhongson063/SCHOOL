@@ -10,6 +10,9 @@ const MOOD_DROP = 0.3;
 const MOOD_GAP = 4;
 const BADGE_STEP = 34;
 const NAME_GAP = 3;
+const HEALTH_ROOM = { small: 9, large: 15 };
+const POP_SPREAD = 26;
+const HEALTH_LOW = [[0.3, 'low'], [0.6, 'mid']];
 const BOB = { period: 1.6, height: 4 };
 const BLINK = { period: 1, low: 0.55 };
 const TRIP = '<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="14.5" fill="#fffaf0" stroke="#5f9e3a" stroke-width="2.2"/><text x="16" y="21.5" text-anchor="middle" font-size="16">📍</text></svg>';
@@ -180,11 +183,13 @@ export function createBubble() {
   const anyBadge = () => badges.some((badge) => badge.on);
   const nameTag = document.createElement('div');
   nameTag.className = 'name-tag';
+  let health = null;
+  let healthKey = '';
   let name = '';
   let nameHeight = 0;
   let flagTag = null;
   let flagShown = true;
-  const needed = () => shown || anyBadge() || !!name;
+  const needed = () => shown || anyBadge() || !!name || !!health;
   let mood = null;
   let turn = null;
   let trip = false;
@@ -206,6 +211,7 @@ export function createBubble() {
         if (concealed) return false;
         setHidden(element, true);
         setHidden(nameTag, true);
+        if (health) setHidden(health.el, true);
         for (const badge of badges) setHidden(badge.el, true);
         concealed = true;
         return false;
@@ -227,6 +233,7 @@ export function createBubble() {
       const named = visible && !!name;
       setHidden(element, !visible || !shown);
       setHidden(nameTag, !named);
+      if (health) setHidden(health.el, !visible);
       for (const badge of badges) {
         const lit = visible && badge.on;
         if (lit && badge.el.hidden) badge.since = now;
@@ -249,12 +256,16 @@ export function createBubble() {
     place(now, depth) {
       const { x, lowX, named } = spot;
       let top = spot.top;
+      if (health) {
+        moveTo(health.el, lowX, top, depth);
+        top -= health.room;
+      }
       if (named) {
         moveTo(nameTag, lowX, top, depth);
         top -= nameHeight + NAME_GAP;
       }
       let y = spot.y;
-      if (named) y = Math.min(y, top - TAIL);
+      if (named || health) y = Math.min(y, top - TAIL);
       if (shown) moveTo(element, x, y, depth);
       let litCount = 0;
       for (const badge of badges) if (badge.on) litCount++;
@@ -311,6 +322,7 @@ export function createBubble() {
     nameTag.textContent = name;
     flagTag = name && flag ? Object.assign(document.createElement('span'), { className: 'name-flag', textContent: flag }) : null;
     if (flagTag && flagShown) nameTag.append(flagTag);
+    nameTag.classList.toggle('person', !!flag);
     nameTag.style.color = color ?? '';
     nameHeight = 0;
     if (!name) {
@@ -331,6 +343,56 @@ export function createBubble() {
     if (on) nameTag.append(flagTag);
     else flagTag.remove();
     nameHeight = 0;
+  }
+
+  function setHealth(next) {
+    if (!next) {
+      if (!health) return;
+      health.el.remove();
+      health = null;
+      healthKey = '';
+      if (!needed()) active.delete(record);
+      return;
+    }
+    if (!health) {
+      const el = document.createElement('div');
+      el.className = next.large ? 'health-bar large' : 'health-bar';
+      el.hidden = true;
+      const track = document.createElement('span');
+      track.className = 'health-track';
+      const fill = document.createElement('span');
+      fill.className = 'health-fill';
+      const lag = document.createElement('span');
+      lag.className = 'health-lag';
+      track.append(lag, fill);
+      el.append(track);
+      health = { el, fill, lag, room: next.large ? HEALTH_ROOM.large : HEALTH_ROOM.small };
+      speechLayer().append(el);
+      checkAt = 0;
+      active.add(record);
+    }
+    const share = Math.max(0, Math.min(1, next.hp / next.max));
+    const key = share.toFixed(3);
+    if (key === healthKey) return;
+    healthKey = key;
+    health.fill.style.transform = `scaleX(${share})`;
+    health.lag.style.transform = `scaleX(${share})`;
+    health.fill.className = `health-fill ${HEALTH_LOW.find(([most]) => share <= most)?.[1] ?? ''}`;
+  }
+
+  function popHealth(text, tone = '') {
+    if (!health) return;
+    const pop = document.createElement('span');
+    pop.className = `health-pop ${tone}`;
+    pop.textContent = text;
+    if (tone !== 'skill') pop.style.setProperty('--slide', `${Math.round((Math.random() - 0.5) * 2 * POP_SPREAD)}px`);
+    if (tone.startsWith('hit')) {
+      health.el.classList.remove('struck');
+      void health.el.offsetWidth;
+      health.el.classList.add('struck');
+    }
+    pop.addEventListener('animationend', () => pop.remove());
+    health.el.append(pop);
   }
 
   function setTrip(next) {
@@ -388,6 +450,8 @@ export function createBubble() {
     setLoto,
     setName,
     setFlag,
+    setHealth,
+    popHealth,
     update(now) {
       if (shown && now > until) hide();
     },
