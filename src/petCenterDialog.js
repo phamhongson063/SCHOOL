@@ -21,7 +21,7 @@ function button(className, text, onClick, disabled = false) {
 export function createPetCenterDialog({ purse, portrait, sounds = null, onReveal = null }) {
   const dialog = document.getElementById('petCenterDialog');
   const arrivals = document.getElementById('petArrivals');
-  const guestBox = document.getElementById('petGuest');
+  const freshBox = document.getElementById('petFresh');
   const list = document.getElementById('petList');
   const count = document.getElementById('petCount');
   const starters = document.getElementById('petStarters');
@@ -98,7 +98,7 @@ export function createPetCenterDialog({ purse, portrait, sounds = null, onReveal
   function arrivalRow(species) {
     const item = ITEMS[wildPetId(species)];
     const row = el('div', 'pet-arrival');
-    const ready = !busy && !pets.guest(purse.id) && purse.money >= PET.fee;
+    const ready = !busy && pets.hasRoom(purse.id) && purse.money >= PET.fee;
     row.append(el('span', 'pet-arrival-icon', item.icon), el('span', 'pet-arrival-name', `${item.name} × ${purse.count(wildPetId(species))}`), button('pet-act', `Giám định ${coins(PET.fee)}`, () => appraise(species), !ready));
     return row;
   }
@@ -155,15 +155,12 @@ export function createPetCenterDialog({ purse, portrait, sounds = null, onReveal
   function render() {
     if (!dialog.open || (dialog.contains(document.activeElement) && document.activeElement.matches('input'))) return;
     const mine = pets.list(purse.id);
-    const guest = pets.guest(purse.id);
     count.textContent = `${mine.length}/${PET.keep}`;
     starters.replaceChildren(...(pets.wantsStarter(purse) ? PET.starters.map(starterCard) : []));
     shop.replaceChildren(...Object.entries(PET.charms).map(charmRow));
     arrivals.replaceChildren(...Object.keys(PET.species).filter((species) => purse.count(wildPetId(species)) > 0).map(arrivalRow));
-    guestBox.replaceChildren(...(guest ? [card(guest, [button('pet-act', 'Giữ lại', () => {
-      if (pets.keepGuest(purse.id)) sounds?.pop();
-      render();
-    }, pets.full(purse.id)), sellButton(guest)], false)] : []));
+    const arrived = pets.store(purse.id).find(({ no }) => no === fresh);
+    freshBox.replaceChildren(...(arrived ? [card(arrived, [el('span', 'pet-growing', '🗄️ Đã vào tủ thú')], false)] : []));
     list.replaceChildren(
       ...mine.map((pet) =>
         card(
@@ -175,6 +172,7 @@ export function createPetCenterDialog({ purse, portrait, sounds = null, onReveal
               render();
             }),
             ...(pet.lead ? [] : [boardButton(pet)]),
+
             sellButton(pet),
           ],
           true,

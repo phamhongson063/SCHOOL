@@ -11,9 +11,10 @@ const sideOf = (stats, skills, health = 1) => ({ hp: Math.max(1, Math.round(stat
 export function petStats(pet) {
   const { stars, hearts, form, lv } = pet;
   const perks = treePerks(pet);
+  const grown = (lv - 1) * PET.growth[stars - 1];
   return {
-    hp: Math.round((RULES.hp + stars * RULES.hpPerStar + hearts * RULES.hpPerHeart + (lv - 1) * RULES.hpPerLevel + RULES.formHp[form]) * (1 + perks.hp)),
-    attack: (1 + (stars - 1) * RULES.attackPerStar + hearts * RULES.attackPerHeart + (lv - 1) * RULES.attackPerLevel + RULES.formAttack[form]) * (1 + perks.attack),
+    hp: Math.round((RULES.hp + stars * RULES.hpPerStar + hearts * RULES.hpPerHeart + grown * RULES.hpPerLevel + RULES.formHp[form]) * (1 + perks.hp)),
+    attack: (1 + (stars - 1) * RULES.attackPerStar + hearts * RULES.attackPerHeart + grown * RULES.attackPerLevel + RULES.formAttack[form]) * (1 + perks.attack),
     accuracy: Math.min(RULES.accuracy.most, RULES.accuracy.base + hearts * RULES.accuracy.perHeart + stars * RULES.accuracy.perStar + RULES.accuracy.form[form]),
     armor: perks.armor,
   };
@@ -142,7 +143,7 @@ export class PetDuel {
 
 const LONGEST = 40;
 
-export function runDuel({ pet, species, charms, rand = Math.random }) {
+export function runDuel({ pet, species, charms, answer = () => true, rand = Math.random }) {
   const duel = new PetDuel({ pet, species, rand });
   const bag = [...charms];
   const used = [];
@@ -152,6 +153,7 @@ export function runDuel({ pet, species, charms, rand = Math.random }) {
     if (duel.me.hp <= 0) return end('faint');
     if (!mine.stunned) {
       if (duel.catchable && bag.length) {
+        if (!answer()) return end('fled');
         const charm = bag.shift();
         used.push(charm);
         if (duel.tryCatch(charm)) return end('caught');

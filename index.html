@@ -609,6 +609,11 @@
         <span class="pet-fighter-pop"></span>
       </div>
     </div>
+    <div id="petCatchQuiz" class="train-quiz catch-quiz notranslate" translate="no" hidden>
+      <span class="raid-ask-word"></span>
+      <span class="train-timer" aria-hidden="true"><span></span></span>
+      <div class="train-options"></div>
+    </div>
     <div class="pet-battle-foot">
       <p id="petBattleLine" class="pet-battle-line" role="status"></p>
       <div id="petBattleOffer" class="pet-battle-offer" hidden>
@@ -650,6 +655,22 @@
       <div class="pc-stage">
         <div id="petComputerScreen" class="pc-screen" role="tabpanel"></div>
         <div id="petComputerFoot" class="pc-foot"></div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="petStoreDialog" class="paper pet-pc pet-locker" aria-labelledby="petStoreTitle">
+    <div class="paper-body">
+      <header class="sched-head">
+        <h2 id="petStoreTitle">Tủ thú</h2>
+        <span class="sched-fill"></span>
+        <span id="petStoreCount" class="pet-count"></span>
+        <button class="sched-x" type="button" aria-label="Đóng">×</button>
+      </header>
+      <div id="petStoreTeam" class="ks-team"></div>
+      <div id="petStoreKinds" class="ks-kinds"></div>
+      <div class="pc-stage ks-stage">
+        <div id="petStoreGrid" class="pc-screen ks-grid"></div>
+        <div id="petStoreFoot" class="pc-foot"></div>
       </div>
     </div>
   </dialog>
@@ -701,7 +722,7 @@
       </header>
       <div id="petStarters" class="pet-starters"></div>
       <div id="petArrivals" class="pet-arrivals"></div>
-      <ul id="petGuest" class="pet-list guest"></ul>
+      <ul id="petFresh" class="pet-list guest"></ul>
       <ul id="petList" class="pet-list"></ul>
       <div id="petShop" class="pet-arrivals"></div>
     </div>

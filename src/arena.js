@@ -588,6 +588,9 @@ export function createArena({ ledger, roster = () => [], present = () => false }
       const intellect = Math.min(wins * ARENA.intellectPerWin, economy.arenaIntellectLeft(id, dayOf(event.at))) * MIND.intellectValue * traits.diligence(id);
       return prize * share + intellect - cost > ARENA.fee && Math.random() < npc.eager;
     },
+    lostOut(id) {
+      return state.event?.phase === 'running' && state.event.rounds.flat().some((match) => match.winner && match.winner !== id && sideOf(match, id));
+    },
     holdOf(id, from, to) {
       const event = state.event;
       if (!event?.entrants.includes(id) || event.away?.includes(id) || !(event.at < to) || event.phase === 'open') return null;

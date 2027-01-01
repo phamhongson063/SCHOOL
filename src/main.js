@@ -49,7 +49,7 @@ import { createMailbox, RECORD_DAYS } from './mailbox.js';
 import { createAtms, createAtmUI } from './atm.js';
 import { LOW_POWER } from './quality.js';
 import { freeze, settleFrozen, X_AXIS } from './toon.js';
-import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, clockText, dateText, durationText, hoursText, isOpenAt } from './clock.js';
+import { gameNow, dayOf, minuteOfDay, DAY_MINUTES, clockText, dateText, durationText } from './clock.js';
 import { ROUTINE, ENERGY, WORLD, HUNTING, VENDOR, BLESSING, CERTIFY, TRAITS, LANTERN, LOTO, TRAINING, BOAR, SPIRIT, PET, WORKS } from './config.js';
 import { trained, trainingIntellect } from './training.js';
 import { createFireworks } from './fireworks.js';
@@ -197,6 +197,7 @@ import { dailyMark } from './daily.js';
 import { createPetRaidStage, raidSeats, raidSite } from './petRaidStage.js';
 import { Skirmish } from './petSkirmish.js';
 import { createPetRaidQuiz } from './petRaidQuiz.js';
+import { elementNote, findElement } from './petElements.js';
 import { pets } from './petHome.js';
 import { createPetCardDialog } from './petCardDialog.js';
 import { CARD_DECK } from './petCards.js';
@@ -205,6 +206,7 @@ import { createPetRite } from './petRite.js';
 import { createPetCallBar } from './petCallBar.js';
 import { createPetComputer } from './petComputer.js';
 import { createPetExpDialog } from './petExpDialog.js';
+import { createPetStoreDialog } from './petStoreDialog.js';
 import { createPetPanel } from './petPanel.js';
 import { STAND } from './petPose.js';
 import { PERSON_RADIUS } from './petYield.js';
@@ -367,6 +369,7 @@ const petCenter = createPetCenter(scene, {
   visitor: () => player.position,
   crowd: () => petCompany.bodies(),
   walkable: (x, z) => player.nav.heightAt(x, z) !== null,
+  stored: () => pets.store(PLAYER),
   owners: () => [PLAYER, ...(town?.members ?? []).map((member) => member.id)],
 });
 const countryside = createCountryside();
@@ -1399,6 +1402,10 @@ function playerWorked(kind, effort) {
   traits.train(PLAYER, kind, effort, context.day);
 }
 
+function caughtBy(work) {
+  playerQuest(work);
+  return elementNote(findElement(purse, work));
+}
 function playerQuest(kind, deck = null) {
   quests.note(PLAYER, kind, context.day, 1, deck);
 }
@@ -1477,7 +1484,7 @@ const fishing = createPlayerFishing({
   minutes: () => context.minutes,
   skill: () => traits.skill(PLAYER, 'fish'),
   train: playerWorked,
-  onCatch: () => playerQuest('fish'),
+  onCatch: () => caughtBy('fish'),
   sounds: uiSounds,
 });
 const mountain = createMountain({
@@ -1489,7 +1496,7 @@ const mountain = createMountain({
   say: (text, seconds) => sayPlayer(text, seconds),
   day: () => context.day,
   train: playerWorked,
-  onCatch: () => playerQuest('hunt'),
+  onCatch: () => caughtBy('hunt'),
   onBoarHit(dx, dz) {
     stopWork();
     leaveLine();
@@ -1629,6 +1636,7 @@ function drawQueuedPortrait() {
   petPanel.repaint();
   petComputer.repaint();
   petExpDialog.repaint();
+  petStoreUI.repaint();
   if (portraitQueue.length) setTimeout(drawQueuedPortrait, 60);
 }
 function petPortrait({ species, coat, form = 'cub' }) {
@@ -1685,10 +1693,6 @@ function petCenterBroken() {
 }
 function openPetCenter() {
   if (petCenterBroken()) return;
-  if (!isOpenAt(PET.center, context.minutes)) {
-    sayPlayer(`Trung tâm mở ${hoursText(PET.center)} nhé!`, 2.4);
-    return;
-  }
   mailbox.removeTag(PET_CALL);
   attendPlayer(petCenter, () => petCenterUI.isOpen);
   petCenter.greet();
@@ -1780,13 +1784,20 @@ pets.onChange((id, kind) => {
 });
 const petComputer = createPetComputer({ purse, portrait: petPortrait, sounds: uiSounds, altar: petAltarSpot, busy: petBusy });
 const petExpDialog = createPetExpDialog({ purse, portrait: petPortrait, onEmpty: () => sayPlayer('Bạn chưa có thú cưng nào.', 2.2) });
+const petStoreUI = createPetStoreDialog({ purse, portrait: petPortrait, sounds: uiSounds });
+const petStoreSpot = {
+  act() {
+    if (!petCenterBroken()) petStoreUI.open();
+    return null;
+  },
+};
 const petRecordAt = (page) => ({
   act() {
     if (!petCenterBroken() && !petComputer.open(page)) sayPlayer('Bạn chưa có thú cưng nào.', 2.2);
     return null;
   },
 });
-const petCorners = { computer: petRecordAt(), altar: petRecordAt('evolve'), kitchen: petCorner('care'), care: petCareSpot };
+const petCorners = { store: petStoreSpot, computer: petRecordAt(), altar: petRecordAt('evolve'), kitchen: petCorner('care'), care: petCareSpot };
 const levelWith = (base) => (x, z) => {
   const floor = navHeight(x, z);
   return floor !== null && Math.abs(floor - base()) < 1.6;

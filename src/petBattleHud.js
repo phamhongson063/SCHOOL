@@ -1,6 +1,7 @@
 import { PET } from './config.js';
 import { el } from './dialog.js';
 import { ITEMS, charmId } from './inventory.js';
+import { createOrbQuiz } from './orbQuiz.js';
 import { catchOdds } from './petDuel.js';
 
 const STATUS_ICON = { burn: '🔥', weak: '💢', stun: '💫', dodge: '🌀', shield: '🛡️' };
@@ -13,6 +14,7 @@ export function createPetBattleHud({ purse }) {
   const charms = document.getElementById('petBattleCharms');
   const timer = document.getElementById('petBattleTimer');
   const leave = document.getElementById('petBattleLeave');
+  const orbs = createOrbQuiz(document.getElementById('petCatchQuiz'));
   let onPick = null;
   let onLeave = null;
 
@@ -47,6 +49,7 @@ export function createPetBattleHud({ purse }) {
     },
     close() {
       root.hidden = true;
+      orbs.cancel();
       onPick = null;
       onLeave = null;
     },
@@ -91,6 +94,8 @@ export function createPetBattleHud({ purse }) {
       );
       offer.hidden = false;
     },
+    ask: orbs.ask,
+    update: orbs.update,
     tick(share) {
       timer.style.transform = `scaleX(${share})`;
     },

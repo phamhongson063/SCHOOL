@@ -334,7 +334,7 @@ export function createArenaTrip({ arena, player, town, busy = () => false, say =
     const villagers = new Map(town.members.map((member) => [member.id, member]));
     const staying = running || (event?.phase === 'done' && homeAt !== null && t < homeAt);
     const { spots, slots, busy: active } = running ? stageSpots(event, now) : { spots: new Map(), slots: new Map(), busy: [] };
-    const order = event?.entrants.filter((id) => villagers.has(id)) ?? [];
+    const order = event?.entrants.filter((id) => villagers.has(id) && !villagers.get(id).raidCalled?.(town.context)) ?? [];
     if (staying) {
       order.forEach((id, i) => {
         const member = villagers.get(id);

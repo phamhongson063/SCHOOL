@@ -375,11 +375,11 @@ function altar(b, glow) {
 }
 
 function mural(b) {
-  b.group([0, 3.9, BACK_Z + 0.1], [0, 0, 0], () => {
+  b.group([0, 4.8, BACK_Z + 0.1], [0, 0, 0], () => {
     b.add(shapes.cylinder(1.12, 1.12, 0.08, 44), OAK, { r: [Math.PI / 2, 0, 0] });
     b.add(shapes.cylinder(1, 1, 0.1, 44), 0x7c72ac, { p: [0, 0, 0.01], r: [Math.PI / 2, 0, 0] });
     b.group([0, -0.05, 0.07], [0, 0, 0], () => pawPrint(b, CREAM, { depth: 0.05, fine: false }), 1.05);
-  }, 1.35);
+  }, 1.15);
 }
 
 function planters(b) {

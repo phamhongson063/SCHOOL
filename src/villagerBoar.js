@@ -112,6 +112,10 @@ export class BoarBehavior {
   }
 
   boarSeatWanted(ctx = this.town.context) {
+    return this.boarDue(ctx) && !this.raidCalled(ctx);
+  }
+
+  boarDue(ctx) {
     return this.boarAhead(ctx) && ctx.minutes >= huntGatherAt(ctx.day);
   }
 
@@ -169,6 +173,7 @@ export class BoarBehavior {
   }
 
   staysAtBoar(ctx) {
+    if (this.raidCalled(ctx)) return false;
     if (this.boarSeatWanted(ctx)) return true;
     if (!this.boarWaitWanted(ctx) || this.lotoSeatWanted(ctx) || this.fireworksSeatWanted(ctx)) return false;
     return !this.replanWhileWaiting(ctx);

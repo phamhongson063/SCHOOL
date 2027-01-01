@@ -15,6 +15,7 @@ import { pets } from './petHome.js';
 import { petWilds } from './petWilds.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
+import { findElement } from './petElements.js';
 import { studyTime } from './studyTime.js';
 import { simulateReading } from './reading.js';
 import { nearestFlyGap, passingCatch } from './fireflyRules.js';
@@ -450,6 +451,7 @@ export function createAwaySim({ town, contextAt }) {
       member.purse.add(gameId(pickPrey()), 1);
       const day = town.context.day;
       quests.note(member.id, 'hunt', day);
+      findElement(member.purse, 'hunt');
       member.luckyIntellect('hunt', day);
     }
     return AWAY.walk + HUNT;
@@ -460,6 +462,15 @@ export function createAwaySim({ town, contextAt }) {
     if (!raid || raid.end <= ctx.minutes || raid.start >= end) return false;
     const at = Math.max(raid.start, ctx.minutes);
     return !!member.raidPlan(at, ctx.day) && town.petRaid.join(member.id, at);
+  }
+
+  function leaveForRaid(member, clock, until) {
+    const raid = town.petRaid?.raidOf(dayOf(clock));
+    if (!raid || raid.end <= clock || raid.start >= until) return false;
+    const at = Math.max(raid.start, clock);
+    if (!member.raidCalled(contextAt(at), AWAY.walk) || !town.petRaid.join(member.id, at + AWAY.walk)) return false;
+    occupy(memoOf(member), clock, Math.min(raid.end, until), 'idle');
+    return true;
   }
 
   function joinRaid(member, clock, left) {
@@ -651,6 +662,7 @@ export function createAwaySim({ town, contextAt }) {
     const loto = town.loto;
     const day = dayOf(clock);
     if (!loto || !loto.joined(member.id, clock) || loto.result(clock) || clock < lotoGatherAt(day) || clock >= lotoEnd(day)) return false;
+    if (leaveForRaid(member, clock, lotoEnd(day))) return true;
     occupy(memoOf(member), clock, lotoEnd(day), 'idle');
     return true;
   }
@@ -672,6 +684,7 @@ export function createAwaySim({ town, contextAt }) {
     const fireworks = town.fireworks;
     const window = fireworksWindow(clock);
     if (!fireworks || !window || !fireworks.joined(member.id, clock) || fireworks.result(clock) || clock < window.gather) return false;
+    if (leaveForRaid(member, clock, Math.min(window.end, end))) return true;
     const memo = memoOf(member);
     occupy(memo, clock, window.end, 'idle');
     memo.fireworks = window.end;
@@ -690,9 +703,10 @@ export function createAwaySim({ town, contextAt }) {
   }
 
   function boarAt(member, clock, end) {
-    if (!member.boarSeatWanted(contextAt(clock))) return false;
+    if (!member.boarDue(contextAt(clock))) return false;
     const memo = memoOf(member);
     const until = Math.min(huntEnd(dayOf(clock)), end);
+    if (leaveForRaid(member, clock, until)) return true;
     occupy(memo, clock, Math.min(huntStart(dayOf(clock)), until), 'walk');
     occupy(memo, clock, until, 'spared');
     memo.boar = until;
@@ -750,7 +764,7 @@ export function createAwaySim({ town, contextAt }) {
     const now = contextAt(clock);
     let best = null;
     for (const option of options) {
-      if (!(option.rate > 0) || member.eventBusy(now, option.minutes)) continue;
+      if (!(option.rate > 0) || (option.kind !== 'petRaid' && member.eventBusy(now, option.minutes))) continue;
       const pull = option.questless ? 1 : quests.pull(member.id, option.kind, ctx.day, option.quest);
       option.score = option.rate * member.tasteFor(option.kind, clock) * pull * between(...MIND.noise);
       if (option.score > floor && (!best || option.score > best.score)) best = option;
@@ -835,6 +849,7 @@ export function createAwaySim({ town, contextAt }) {
     if (memo.boar > ctx.minutes) town.boarHunt?.attend(member.id, ctx.minutes, Math.min(memo.boar, end));
     if (!ctx.night && !memo.stay) lodgeIn(member, paidRoomOf(member, ctx));
     const hold = town.arena?.holdOf(member.id, ctx.minutes, end);
+    if (hold && town.arena.lostOut(member.id) && leaveForRaid(member, Math.max(hold.from, ctx.minutes), end)) return member.purse.tickEnergy(end, energyRate('idle', ctx.night));
     if (hold) {
       if (hold.from > ctx.minutes) live(member, ctx, hold.from - ctx.minutes, slots);
       return holdArena(member, ctx, hold, end, slots);

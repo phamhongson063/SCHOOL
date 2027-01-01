@@ -9,6 +9,7 @@ import { fishLuck, payCast, rodOf, rollFish } from './fishRules.js';
 import { BAGGED, CAUGHT, ESCAPED, FIELD, GOSSIP, MISSED, REST, SNAPPED, TEND, pick } from './villagerData.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
+import { findElement } from './petElements.js';
 import { dayOf } from './clock.js';
 import { economy } from './economy.js';
 import { netFunds } from './holdings.js';
@@ -98,6 +99,7 @@ export class WorkBehavior {
       const item = wildlife.capture(prey);
       this.purse.add(item, 1);
       quests.note(this.id, 'hunt', ctx.day);
+      findElement(this.purse, 'hunt', ctx.minutes);
       this.luckyIntellect('hunt', ctx.day);
       if (Math.random() < 0.7) this.say(`${pick(BAGGED)} ${iconTag(ITEMS[item])}`, 1.8);
     } else {
@@ -247,6 +249,7 @@ export class WorkBehavior {
     this.purse.add(fishId(fish), 1);
     const day = dayOf(minutes);
     quests.note(this.id, 'fish', day);
+    findElement(this.purse, 'fish', minutes);
     this.luckyIntellect('fish', day);
     return fish;
   }

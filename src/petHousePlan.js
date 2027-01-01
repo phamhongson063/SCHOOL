@@ -43,6 +43,7 @@ export const POD_FIT = 1.3;
 export const CARE_PODS = [-2.3, -5, -7.7, -10.4].map((z) => ({ x: POD_X, z, y: 0.66 * POD_SIZE }));
 export const CARE_STAND = { x: -7.3, z: -6.35 };
 export const COMPUTERS = { x: 11.1, z: -4.95, size: 1.38, half: 3.75, deep: 3.5, stand: { x: 7.1, z: -4.95 } };
+export const CABINET = { x: 0, z: -21.8, half: 2.4, stand: { x: 0, z: -20.2 } };
 export const WALL_SCREEN = { x: -11.16, y: 3.5, z: -6.35, width: 2.5, height: 1.25 };
 export const CUSHIONS = [
   { x: -10.5, z: -16.8, r: 0.34, color: 'honey' },
@@ -80,7 +81,7 @@ export const LODGER_SPOTS = {
   eat: BOWLS.map(eatAt),
 };
 
-export const PLANTERS = [{ x: 8, z: -14.1, long: 2.2 }, { x: 0, z: -21.6, long: 3.6 }];
+export const PLANTERS = [{ x: 8, z: -14.1, long: 2.2 }];
 export const SACKS = [{ x: 10.35, z: -13, size: 0.95, hex: 0xe2cba0, turn: -0.9 }, { x: 10.7, z: -13.75, size: 0.72, hex: 0xd6b98a, turn: -1.2 }];
 export const FOUNTAIN = { x: 8.9, z: -9.6 };
 
@@ -101,6 +102,7 @@ export const HOUSE_OBSTACLES = [
     ...[-0.9, -0.45, 0, 0.45, 0.9].map((angle) => ({ x: Math.sin(angle) * 1.42, z: 2.55 - Math.cos(angle) * 1.42, hx: 0.3, hz: 0.3, top: 1.2 })),
     { x: 0, z: 1.95, hx: 0.36, hz: 0.36, top: 1.6 },
   ].map(({ x, z, hx, hz, top }) => ({ x: COMPUTERS.x - z * COMPUTERS.size, z: COMPUTERS.z + x * COMPUTERS.size, hx: hz * COMPUTERS.size, hz: hx * COMPUTERS.size, top })),
+  { x: CABINET.x, z: CABINET.z, hx: CABINET.half, hz: 0.42, top: 2.6 },
   ...SACKS.map(({ x, z, size }) => ({ x, z, hx: size * 0.38, top: 0.9 })),
   ...CUSHIONS.map(({ x, z, r }) => ({ x, z, hx: r * 0.75, top: 0.6 })),
   ...TOYS.map(({ x, z, r }) => ({ x, z, hx: r, top: 0.6 })),

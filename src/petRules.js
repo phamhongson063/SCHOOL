@@ -269,6 +269,8 @@ export const salePrice = ({ species, coat, stars, starter }) => (starter ? 0 : M
 
 export const sellOdds = ({ stars, hearts, need }) => clamp((3 - stars) * 0.25 * need - hearts * 0.2, 0, 0.8);
 
+export const catchesAt = ({ lv }) => lv >= PET.wild.levels[0] && lv <= PET.wild.levels[1];
+
 export function wildSpecies(roll, night) {
   const options = Object.entries(PET.species).filter(([, species]) => night || !species.nightOnly);
   return pickWeighted(options.map(([species, { weight }]) => ({ species, weight })), () => roll).species;

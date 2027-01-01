@@ -41,6 +41,10 @@ export class FireworksBehavior {
   }
 
   fireworksSeatWanted(ctx = this.town.context) {
+    return this.fireworksDue(ctx) && !this.raidCalled(ctx);
+  }
+
+  fireworksDue(ctx) {
     return this.fireworksAhead(ctx) && ctx.minutes >= fireworksWindow(ctx.minutes).gather;
   }
 
@@ -75,7 +79,7 @@ export class FireworksBehavior {
   }
 
   staysAtFireworks(ctx) {
-    if (this.lotoSeatWanted(ctx)) return false;
+    if (this.lotoSeatWanted(ctx) || this.raidCalled(ctx)) return false;
     if (this.fireworksSeatWanted(ctx)) return true;
     return this.fireworksWaitWanted(ctx) && !this.replanWhileWaiting(ctx);
   }

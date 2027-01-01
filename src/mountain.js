@@ -149,8 +149,7 @@ export function createMountain({ nav, stepSound = null, purse, quiz, player, say
       busy = false;
       if (correct && animal.state === 'frozen') {
         purse.add(wildlife.capture(animal), 1);
-        onCatch?.();
-        say(`🎯 Bắt được ${name}! +1`, 2);
+        say(`🎯 Bắt được ${name}! +1${onCatch?.() ?? ''}`, 2);
         return;
       }
       wildlife.scare(animal, player.position);

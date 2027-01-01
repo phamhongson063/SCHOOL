@@ -76,9 +76,9 @@ export function createPlayerFishing({ river, purse, angler, quiz, harvest, playe
     const float = current.berth.float;
     if (correct && river.take(current.spot)) {
       purse.add(fishId(fish), 1);
-      onCatch?.();
+      const extra = onCatch?.() ?? '';
       harvest.start({ count: 1, at: { x: float.x, y: 0.05, z: float.z }, height: 0.1, item: fishId(fish) });
-      say(`🎣 ${FISH[fish].name}! +1`, 2);
+      say(`🎣 ${FISH[fish].name}! +1${extra}`, 2);
     } else if (correct) {
       say('Cá vừa cắn đã bơi mất...', 2);
     }

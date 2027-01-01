@@ -9,6 +9,7 @@ import { CROP_MODELS, RIPE, SPENT, mound } from './crops.js';
 import { bedNeeds, growing, needsCure, thirsty } from './bedStatus.js';
 import { LOW_POWER } from './quality.js';
 import { gameNow, durationText, countdownText, DAY_MINUTES } from './clock.js';
+import { elementNote, findElement } from './petElements.js';
 import { ENERGY, FARMING, MIND, VILLAGER, growDays } from './config.js';
 import { holesWanted, renewWorth, studyReserve } from './holdings.js';
 import { clearProfit, cropProfitPerDay, leaseProfit, sowProfit, tendProfit } from './profitRules.js';
@@ -164,10 +165,11 @@ const ACTIONS = {
     purse.add(spot.crop, count);
     const lucky = findsSeed(spot.crop);
     if (lucky) purse.add(SPIRIT_SEED, 1);
+    const found = findElement(purse, 'farm');
     spot.stage = SPENT;
     spot.stageStart = now;
     spot.watered = false;
-    return `${iconTag({ icon: cropOf(spot).icon, art: spot.crop })} +${count}${lucky ? ` · ${iconTag(ITEMS[SPIRIT_SEED])} +1` : ''}`;
+    return `${iconTag({ icon: cropOf(spot).icon, art: spot.crop })} +${count}${lucky ? ` · ${iconTag(ITEMS[SPIRIT_SEED])} +1` : ''}${elementNote(found)}`;
   },
   clear(spot) {
     if (spot.stage !== SPENT) return 'Chưa cần dọn!';

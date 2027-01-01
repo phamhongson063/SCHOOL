@@ -6,6 +6,9 @@ import { FORM_NEEDS, LINES, expNeeded, heartLevel, isFinal, lineOf } from './pet
 import { coins } from './format.js';
 import { meter, plain } from './petMeters.js';
 import { heartRow, starText } from './petPanel.js';
+import { petStats } from './petDuel.js';
+import { starOdds, topStar } from './petStars.js';
+import { bySpare, petTile } from './petTile.js';
 import { TREE_NODES, perkShare, treeNode, treeSpent } from './petTree.js';
 
 const { exp: EXP } = PET;
@@ -13,6 +16,7 @@ const TABS = [
   { key: 'evolve', icon: '✨', name: 'Tiến hóa' },
   { key: 'miles', icon: '⬆️', name: 'Các cấp' },
   { key: 'tree', icon: '🌳', name: 'Kỹ năng' },
+  { key: 'star', icon: '⭐', name: 'Nâng sao' },
   { key: 'bond', icon: '💗', name: 'Độ thân' },
 ];
 const EVOLVE_LEVELS = new Set(Object.values(FORM_NEEDS).map(({ lv }) => lv));
@@ -33,6 +37,8 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
   let tipped = null;
   let picked = TREE_NODES[0].id;
   let sure = false;
+  let starred = null;
+  let mates = null;
 
   screen.addEventListener('click', (event) => {
     if (tipped && !event.target.closest('.pc-node')) showTip(null);
@@ -47,6 +53,8 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
       tab = key;
       tipped = null;
       sure = false;
+      starred = null;
+      mates = null;
       render();
     });
     return { key, node };
@@ -81,6 +89,8 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
       chosen = pet.no;
       tipped = null;
       sure = false;
+      starred = null;
+      mates = null;
       render();
     });
     return node;
@@ -313,8 +323,71 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
     return [head, list];
   }
 
-  const PAGES = { evolve: evolvePage, miles: (pet) => [milestones(pet)], tree: treePage, bond: bondPage };
-  const FEET = { evolve: (pet) => (isFinal(pet.form) ? [] : [pet.lead ? evolveButton() : joinButton(pet)]), tree: (pet) => [nodeCard(pet)] };
+  function material(icon, name, { have, need }) {
+    const node = el('div', have >= need ? 'ps-item done' : 'ps-item');
+    node.append(el('span', 'ps-icon', icon), el('span', 'ps-name', name), el('b', '', `${Math.min(have, need)}/${need}`));
+    return node;
+  }
+
+  function starPage(pet) {
+    const stage = el('div', 'ps-stage');
+    const verdict = starred?.no === pet.no ? starred : null;
+    const halo = el('div', `ps-halo${verdict ? (verdict.won ? ' won' : ' lost') : ''}`);
+    halo.append(picture(pet, 'ps-face'));
+    if (verdict) halo.append(el('strong', 'ps-verdict', verdict.won ? `Lên ${pet.stars} sao!` : 'Thất bại'));
+    stage.append(halo);
+    const needs = pets.starNeeds(purse, pet.no);
+    if (!needs) {
+      stage.append(el('span', 'ps-stars', starText(pet.stars)), el('p', 'pc-done', 'Bé đã đủ 5 sao.'));
+      return [stage];
+    }
+    const after = { ...pet, stars: pet.stars + 1 };
+    const [now, then] = [petStats(pet), petStats(after)];
+    const climb = el('div', 'ps-climb');
+    climb.append(el('span', 'ps-stars', starText(pet.stars)), el('span', 'ps-arrow', '›'), el('span', 'ps-stars next', starText(after.stars)));
+    const gains = el('div', 'ps-gains');
+    gains.append(el('span', '', `❤️ ${now.hp} → ${then.hp}`), el('span', '', `⚔️ ${Math.round(now.attack * 100)} → ${Math.round(then.attack * 100)}`));
+    stage.append(climb, gains);
+    const pool = pets.matesFor(purse.id, pet.no).sort(bySpare);
+    const chosen = chosenMates(pet);
+    const items = el('div', 'ps-items');
+    items.append(...Array.from({ length: needs.mates.need }, (_, i) => mateSlot(pool.find(({ no }) => no === chosen[i]), pet)), ...needs.stones.map(({ stone, ...amount }) => material(ITEMS[stoneId(stone)].icon, ITEMS[stoneId(stone)].name, amount)));
+    const title = el('p', 'ps-pool-title', `${PET.species[pet.species].name} ${pet.stars}★ trong kho · ${pool.length}`);
+    const tiles = el('div', 'pet-tiles');
+    tiles.append(...pool.map((mate) => petTile(mate, portrait, chosen.includes(mate.no), () => {
+      mates = chosen.includes(mate.no) ? chosen.filter((no) => no !== mate.no) : [...chosen, mate.no].slice(-needs.mates.need);
+      refresh();
+    })));
+    return [stage, items, title, tiles];
+  }
+
+  function chosenMates(pet) {
+    const pool = pets.matesFor(purse.id, pet.no).sort(bySpare).map(({ no }) => no);
+    return mates ? mates.filter((no) => pool.includes(no)) : pool.slice(0, PET.starUp.pets);
+  }
+
+  function mateSlot(mate, pet) {
+    const node = el('div', mate ? 'ps-item mate done' : 'ps-item mate');
+    if (mate) node.append(picture(mate, 'ps-mate'));
+    else node.append(el('span', 'ps-icon', PET.species[pet.species].icon));
+    node.append(el('b', '', `${pet.stars}★`));
+    return node;
+  }
+
+  function starButton(pet) {
+    return wideButton(`⭐ Nâng sao · ${percent(starOdds(pet))}`, !pets.starNeeds(purse, pet.no)?.ready || chosenMates(pet).length < PET.starUp.pets, () => {
+      const won = pets.raiseStar(purse, pet.no, chosenMates(pet));
+      if (won === null) return;
+      starred = { no: pet.no, won };
+      mates = null;
+      if (won) sounds?.correct();
+      else sounds?.wrong();
+      refresh();
+    });
+  }
+
+  const PAGES = { evolve: evolvePage, miles: (pet) => [milestones(pet)], tree: treePage, star: starPage, bond: bondPage };
+  const FEET = { evolve: (pet) => (isFinal(pet.form) ? [] : [pet.lead ? evolveButton() : joinButton(pet)]), tree: (pet) => [nodeCard(pet)], star: (pet) => (topStar(pet) ? [] : [starButton(pet)]) };
 
   function render() {
     const mine = pets.list(purse.id);
@@ -344,6 +417,8 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
       chosen = null;
       tipped = null;
       sure = false;
+      starred = null;
+      mates = null;
       render();
       dialog.showModal();
       return true;

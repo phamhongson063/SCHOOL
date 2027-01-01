@@ -11,8 +11,9 @@ import { petQuota } from './petQuota.js';
 import { studyTime } from './studyTime.js';
 import { traits } from './traits.js';
 import { rankOf, skillsOf } from './petSkills.js';
+import { isMate, starNeeds, starOdds } from './petStars.js';
 import { cleanTree, raiseTree, treeLeft, treeSpent } from './petTree.js';
-import { PET_FORMS, boardPet, canBoard, carePlan, cleanPath, expNeeded, expRoom, feedPet, growBoarder, healthOf, heartsOf, inCare, isBoarding, isHungry, leanPet, levelOf, newPet, nextForm, petName, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet, woundPet } from './petRules.js';
+import { PET_FORMS, boardPet, canBoard, carePlan, catchesAt, cleanPath, expNeeded, expRoom, feedPet, growBoarder, healthOf, heartsOf, inCare, isBoarding, isHungry, leanPet, levelOf, newPet, nextForm, petName, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet, woundPet } from './petRules.js';
 
 const KEY = worldKey('pets');
 const SPECIES = Object.keys(PET.species);
@@ -52,9 +53,9 @@ function cleanPet(raw) {
 function cleanHome(raw) {
   if (!Array.isArray(raw?.pets)) return null;
   const list = raw.pets.map(cleanPet).filter(Boolean).slice(0, PET.keep);
-  const guest = cleanPet(raw.guest);
-  if (!list.length && !guest) return null;
-  return { lead: list.some((pet) => pet.no === raw.lead) ? raw.lead : null, pets: list, guest };
+  const kept = [...(Array.isArray(raw.store) ? raw.store : []), raw.guest].map(cleanPet).filter(Boolean).slice(0, PET.store.most);
+  if (!list.length && !kept.length) return null;
+  return { lead: list.some((pet) => pet.no === raw.lead) ? raw.lead : null, pets: list, store: kept };
 }
 
 const homes = readEntries(KEY, cleanHome);
@@ -66,7 +67,9 @@ const givenStore = createStore(GIVEN_KEY, () => [...given]);
 
 const listOf = (id) => homes[id]?.pets ?? [];
 const petOf = (id, no) => listOf(id).find((pet) => pet.no === no) ?? null;
-const guestOf = (id) => homes[id]?.guest ?? null;
+const storeOf = (id) => homes[id]?.store ?? [];
+const storedOf = (id, no) => storeOf(id).find((pet) => pet.no === no) ?? null;
+const roomFor = (id) => listOf(id).length < PET.keep || storeOf(id).length < PET.store.most;
 function podEnds(now) {
   const ends = Array(PET.care.pods).fill(now);
   for (const { pets: list } of Object.values(homes)) for (const pet of list) if (inCare(pet, now)) ends[pet.care.pod] = Math.max(ends[pet.care.pod], pet.care.to);
@@ -135,11 +138,11 @@ function settleIn(home, pet, now) {
 }
 
 function admit(id, species, now, starter = false) {
-  const home = (homes[id] ??= { lead: null, pets: [], guest: null });
-  const pet = newPet({ no: Math.max(0, ...home.pets.map((item) => item.no), home.guest?.no ?? 0) + 1, species, now });
+  const home = (homes[id] ??= { lead: null, pets: [], store: [] });
+  const pet = newPet({ no: Math.max(0, ...[...home.pets, ...home.store].map((item) => item.no)) + 1, species, now });
   pet.starter = starter;
   if (home.pets.length < PET.keep) settleIn(home, pet, now);
-  else home.guest = pet;
+  else home.store.push(pet);
   changed(id, 'admit');
   return viewOf(pet, now);
 }
@@ -148,10 +151,10 @@ const CHARMS = Object.keys(PET.charms);
 
 function dismiss(id, no) {
   const home = homes[id];
-  if (home.guest?.no === no) home.guest = null;
-  else home.pets = home.pets.filter((pet) => pet.no !== no);
+  home.store = home.store.filter((pet) => pet.no !== no);
+  home.pets = home.pets.filter((pet) => pet.no !== no);
   if (home.lead === no) home.lead = null;
-  if (!home.pets.length && !home.guest) delete homes[id];
+  if (!home.pets.length && !home.store.length) delete homes[id];
 }
 
 function layToRest(pet, from, to) {
@@ -181,14 +184,50 @@ export const pets = {
     return listOf(id).map((pet) => ({ ...viewOf(pet, now), lead: pet.no === homes[id].lead }));
   },
   unopened,
-  guest(id, now = gameNow()) {
-    const pet = guestOf(id);
-    return pet && viewOf(pet, now);
+  store: (id, now = gameNow()) => storeOf(id).map((pet) => viewOf(pet, now)),
+  hasRoom: roomFor,
+  canStash(id, no, now = gameNow()) {
+    const pet = petOf(id, no);
+    return !!pet && homes[id].lead !== no && !isBoarding(pet) && !inCare(pet, now) && pet.restUntil <= now && storeOf(id).length < PET.store.most;
+  },
+  stash(id, no, now = gameNow()) {
+    if (!pets.canStash(id, no, now)) return false;
+    const home = homes[id];
+    home.store.push(petOf(id, no));
+    home.pets = home.pets.filter((pet) => pet.no !== no);
+    changed(id, 'stash');
+    return true;
+  },
+  deploy(id, no, now = gameNow()) {
+    const pet = storedOf(id, no);
+    const home = homes[id];
+    if (!pet || home.pets.length >= PET.keep) return false;
+    home.store = home.store.filter((other) => other !== pet);
+    pet.at = now;
+    home.pets.push(pet);
+    changed(id, 'deploy');
+    return true;
+  },
+  free(id, no) {
+    if (!storedOf(id, no)) return false;
+    dismiss(id, no);
+    changed(id, 'free');
+    return true;
+  },
+  matesFor(id, no, now = gameNow()) {
+    const pet = petOf(id, no);
+    return pet ? storeOf(id).filter((other) => isMate(pet, other)).map((other) => viewOf(other, now)) : [];
   },
   full: (id) => listOf(id).length >= PET.keep,
-  wantsStarter: (purse) => !listOf(purse.id).length && !guestOf(purse.id) && !unopened(purse),
+  wantsStarter(purse, now = gameNow()) {
+    const { id } = purse;
+    const mine = [...listOf(id), ...storeOf(id)];
+    if (unopened(purse) || mine.some(catchesAt)) return false;
+    return !mine.length || (roomFor(id) && petQuota.left(id, 'starter', dayOf(now)) > 0);
+  },
   claimStarter(purse, species, now = gameNow()) {
-    if (!PET.starters.includes(species) || !pets.wantsStarter(purse)) return null;
+    if (!PET.starters.includes(species) || !pets.wantsStarter(purse, now)) return null;
+    petQuota.take(purse.id, 'starter', 1, dayOf(now));
     if (!given.has(purse.id)) purse.add(charmId('paper'), PET.starterCharms);
     given.add(purse.id);
     givenStore.save();
@@ -252,29 +291,35 @@ export const pets = {
     return rested.map(({ no, name }) => ({ no, name, lead: homes[id].lead === no }));
   },
   appraise(purse, now = gameNow(), species = SPECIES.find((id) => purse.count(wildPetId(id)) > 0)) {
-    if (!species || !(purse.count(wildPetId(species)) > 0) || guestOf(purse.id) || !purse.spend(PET.fee)) return null;
+    if (!species || !(purse.count(wildPetId(species)) > 0) || !roomFor(purse.id) || !purse.spend(PET.fee)) return null;
     economy.collect(PET.fee, purse.id, 'pet');
     purse.take(wildPetId(species), 1);
     return admit(purse.id, species, now);
   },
-  keepGuest(id, now = gameNow()) {
-    const home = homes[id];
-    if (!home?.guest || home.pets.length >= PET.keep) return false;
-    settleIn(home, home.guest, now);
-    home.guest = null;
-    changed(id, 'keep');
-    return true;
-  },
-  catchesLeft: (id, now = gameNow()) => petQuota.left(id, 'caught', dayOf(now)),
   salesLeft: (id, now = gameNow()) => petQuota.left(id, 'sold', dayOf(now)),
-  capture(purse, species, now = gameNow()) {
-    if (!petQuota.take(purse.id, 'caught', 1, dayOf(now))) return false;
+  capture(purse, species) {
     purse.add(wildPetId(species), 1);
-    return true;
+  },
+  starNeeds(purse, no) {
+    const pet = petOf(purse.id, no);
+    return pet && starNeeds(pet, { held: storeOf(purse.id).filter((other) => isMate(pet, other)).length, stock: (stone) => purse.count(stoneId(stone)) });
+  },
+  raiseStar(purse, no, chosen, rand = Math.random) {
+    const needs = pets.starNeeds(purse, no);
+    if (!needs?.ready) return null;
+    const pet = petOf(purse.id, no);
+    const mates = [...new Set(chosen)].map((mate) => storedOf(purse.id, mate));
+    if (mates.length !== needs.mates.need || mates.some((mate) => !mate || !isMate(pet, mate))) return null;
+    homes[purse.id].store = storeOf(purse.id).filter((other) => !mates.includes(other));
+    for (const { stone, need } of needs.stones) purse.take(stoneId(stone), need);
+    const won = rand() < starOdds(pet);
+    if (won) pet.stars += 1;
+    changed(purse.id, won ? 'star' : 'starLost');
+    return won;
   },
   sell(purse, no, now = gameNow()) {
     const { id } = purse;
-    const pet = guestOf(id)?.no === no ? guestOf(id) : petOf(id, no);
+    const pet = petOf(id, no) ?? storedOf(id, no);
     if (!pet) return null;
     const price = salePrice(pet);
     if (price > 0) {

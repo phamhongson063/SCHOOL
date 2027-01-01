@@ -35,6 +35,10 @@ export class LotoBehavior {
   }
 
   lotoSeatWanted(ctx = this.town.context) {
+    return this.lotoDue(ctx) && !this.raidCalled(ctx);
+  }
+
+  lotoDue(ctx) {
     const loto = this.town.loto;
     if (!loto || !this.town.lotoCourt || this.lotoGaveUp === ctx.day || !loto.joined(this.id, ctx.minutes) || loto.result(ctx.minutes)) return false;
     return ctx.minutes >= lotoGatherAt(ctx.day) && ctx.minutes < lotoEnd(ctx.day) && !this.needsSleep(ctx);

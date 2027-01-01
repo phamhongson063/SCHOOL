@@ -1,16 +1,9 @@
-import { PET } from './config.js';
-import { buildQuestion } from './arenaQuestion.js';
 import { el } from './dialog.js';
-import { trainKey } from './raidQuiz.js';
-import { japanese } from './ruby.js';
+import { createOrbQuiz } from './orbQuiz.js';
 
-const RULES = PET.train;
 const STATUS_ICON = { burn: '🔥', weak: '💢', stun: '💫', dodge: '🌀', shield: '🛡️' };
 const INTENT = { strike: '⚔️', trick: '✨', heavy: '💥' };
 const INTENT_TEXT = { strike: 'Sắp đánh', trick: 'Sắp giở trò', heavy: 'Đang tụ lực!' };
-const POWERS = ['fire', 'water', 'bolt', 'leaf'];
-const LONG_WORD = 8;
-const LONG_OPTION = 14;
 const BURST_MS = 1250;
 const SHARDS = 9;
 
@@ -24,21 +17,21 @@ export function createTrainHud({ portrait }) {
   const line = part('.train-line');
   const foot = part('.train-foot');
   const menu = part('.train-menu');
-  const quiz = part('.train-quiz');
-  const word = part('.raid-ask-word');
-  const options = part('.train-options');
   const back = part('.train-back');
-  const timer = part('.train-timer span');
   const bursts = part('.train-bursts');
   const verdict = part('.train-result');
   const veil = document.getElementById('trainVeil');
   const foeBox = part('.train-foes');
   const mine = cardOf(part('.train-card.me'));
   let foes = [];
-  let asking = null;
-  let parked = null;
-  let last = null;
   let onAim = null;
+  const orbs = createOrbQuiz(part('.train-quiz'), {
+    onShow(on) {
+      foot.hidden = on;
+      if (!on) onAim = null;
+    },
+    onSettle: () => (back.disabled = true),
+  });
 
   function cardOf(card) {
     const piece = (name) => card.querySelector(`.train-${name}`);
@@ -91,38 +84,7 @@ export function createTrainHud({ portrait }) {
 
   const marksOf = (side) => Object.entries(STATUS_ICON).filter(([status]) => side[status] > 0).map(([, icon]) => icon).join('');
 
-  function settle(option) {
-    if (!asking || asking.picked !== null) return;
-    asking.picked = option ?? '';
-    back.disabled = true;
-    asking.left = RULES.reveal;
-    const { question, chips } = asking;
-    asking.correct = option === question.answer;
-    chips.forEach((chip, i) => {
-      const choice = question.options[i];
-      chip.disabled = true;
-      chip.classList.toggle('right', choice === question.answer);
-      chip.classList.toggle('wrong', choice === option && !asking.correct);
-      chip.classList.toggle('cast', choice === option && asking.correct);
-      chip.classList.toggle('faded', choice !== option && choice !== question.answer);
-    });
-    asking.onPick?.(asking.correct);
-  }
-
-  function finish(answer) {
-    const { resolve } = asking;
-    asking = null;
-    onAim = null;
-    quiz.hidden = true;
-    foot.hidden = false;
-    resolve(answer);
-  }
-
-  back.addEventListener('click', () => {
-    if (!asking || asking.picked !== null) return;
-    parked = asking;
-    finish(null);
-  });
+  back.addEventListener('click', () => orbs.park());
 
   return {
     open(names) {
@@ -138,14 +100,12 @@ export function createTrainHud({ portrait }) {
       bursts.replaceChildren();
       verdict.replaceChildren();
       verdict.className = 'train-result';
-      quiz.hidden = true;
-      foot.hidden = false;
       line.textContent = '';
+      foot.hidden = false;
     },
     close() {
       root.hidden = true;
-      asking = null;
-      parked = null;
+      orbs.cancel();
       onAim = null;
     },
     wipe() {
@@ -272,50 +232,14 @@ export function createTrainHud({ portrait }) {
       verdict.className = `train-result ${outcome}`;
       verdict.replaceChildren(...(outcome === 'win' ? [el('i', 'train-rays')] : []), ...pieces, title);
     },
-    fresh() {
-      parked = null;
-    },
+    fresh: orbs.fresh,
     ask(deck, { move = null, aim = null, onPick = null } = {}) {
       onAim = aim;
       back.disabled = false;
       back.replaceChildren(el('span', 'train-icon', move?.icon ?? '🛡️'), facts(move?.name ?? 'Thủ', '↩️ Đổi chiêu'));
       back.style.setProperty('--core', move ? glow(move.color) : '150, 214, 255');
-      foot.hidden = true;
-      quiz.hidden = false;
-      if (parked) {
-        asking = { ...parked, onPick };
-        parked = null;
-        return new Promise((resolve) => (asking.resolve = resolve));
-      }
-      let key = trainKey(deck);
-      for (let i = 0; i < 4 && key === last; i++) key = trainKey(deck);
-      last = key;
-      const question = buildQuestion(key, Math.random() < RULES.hardOdds ? 'hard' : 'easy');
-      const shift = Math.floor(Math.random() * POWERS.length);
-      word.lang = 'ja';
-      word.classList.toggle('long', question.word.length > LONG_WORD);
-      word.replaceChildren(japanese(question.word));
-      if (question.hint) word.append(el('small', '', question.hint));
-      const chips = question.options.map((option, i) => {
-        const chip = button(`raid-orb spot-${i} ${POWERS[(i + shift) % POWERS.length]}`, [el('span', option.length > LONG_OPTION ? 'raid-orb-text long' : 'raid-orb-text', option)], () => settle(option));
-        if (question.kind !== 'meaning') chip.lang = 'ja';
-        return chip;
-      });
-      options.replaceChildren(...chips);
-      return new Promise((resolve) => {
-        asking = { question, chips, left: RULES.seconds, picked: null, correct: false, resolve, onPick };
-      });
+      return orbs.ask(deck, onPick);
     },
-    update(dt) {
-      if (!asking) return;
-      asking.left -= dt;
-      if (asking.picked === null) timer.style.transform = `scaleX(${Math.max(0, asking.left / RULES.seconds)})`;
-      if (asking.left > 0) return;
-      if (asking.picked === null) {
-        settle();
-        return;
-      }
-      finish(asking.correct);
-    },
+    update: orbs.update,
   };
 }

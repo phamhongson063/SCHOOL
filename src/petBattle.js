@@ -2,7 +2,9 @@ import { PET } from './config.js';
 import { ITEMS, charmId, stoneId } from './inventory.js';
 import { PetDuel } from './petDuel.js';
 import { pets } from './petHome.js';
+import { catchesAt } from './petRules.js';
 import { petWilds } from './petWilds.js';
+import { trainDeck } from './raidQuiz.js';
 import { Skirmish } from './petSkirmish.js';
 
 const MOVES = { strike: 'lunge', mirage: 'lunge', claws: 'rush' };
@@ -165,7 +167,7 @@ export function createPetBattle({ self, purse, company, wilds, fx, hud, portrait
 
   async function fight() {
     const { duel } = session;
-    const charmed = () => pets.charms(purse).length > 0 && pets.catchesLeft(self) > 0;
+    const charmed = () => pets.charms(purse).length > 0;
     for (;;) {
       const stunned = await open('me');
       if (!session) return null;
@@ -174,6 +176,9 @@ export function createPetBattle({ self, purse, company, wilds, fx, hud, portrait
         const charm = duel.catchable && charmed() ? await chooseCharm() : null;
         if (!session) return null;
         if (charm) {
+          const right = await hud.ask(trainDeck(self, 'easy'), (correct) => (correct ? sounds?.correct() : sounds?.wrong()));
+          if (!session) return null;
+          if (!right) return 'fled';
           if (await throwCharm(charm)) return 'caught';
         } else {
           const sparing = charmed();
@@ -217,6 +222,13 @@ export function createPetBattle({ self, purse, company, wilds, fx, hud, portrait
       finish();
       wilds.scare(wild, player());
       say(`${names.me} cần nghỉ ${PET.battle.restMinutes} phút.`, 2.6);
+      return;
+    }
+    if (outcome === 'fled') {
+      hud.say(`Sai rồi, ${lower} chạy mất!`);
+      wilds.scare(wild, player());
+      await pause(STAGE.end);
+      if (session) finish();
       return;
     }
     const prize = pets.win(purse, wild.species);
@@ -264,6 +276,7 @@ export function createPetBattle({ self, purse, company, wilds, fx, hud, portrait
     blocker() {
       const pet = pets.view(self);
       if (!pet) return 'Phải dắt theo một thú cưng mới bắt được.';
+      if (!catchesAt(pet)) return `${pet.name} Lv ${pet.lv} rồi, chỉ bé Lv ${PET.wild.levels.join('–')} mới đi bắt được.`;
       if (pet.restLeft > 0) return `${pet.name} đang mệt, nghỉ thêm ${Math.ceil(pet.restLeft)} phút nữa.`;
       if (!company.bodyOf(self)) return 'Thú cưng chưa tới kịp.';
       return null;
@@ -278,6 +291,7 @@ export function createPetBattle({ self, purse, company, wilds, fx, hud, portrait
     update(dt) {
       clock += dt;
       fx.update(dt);
+      if (session) hud.update(dt);
       session?.skirmish.update(dt);
       if (session && clock >= dustAt) {
         dustAt = clock + DUST_EVERY;
