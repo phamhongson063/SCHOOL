@@ -352,6 +352,8 @@ const stepSound = new StepSound();
 const uiSounds = createUiSounds();
 const villageMusic = new Music('assets/music/village');
 const fieldMusic = new Music('assets/music/field');
+const riversideMusic = new Music('assets/music/riverside');
+const caveMusic = new Music('assets/music/spirit-cave');
 const lotoMusic = new Music('assets/music/loto');
 const LOTO_MUSIC_RANGE = 35;
 const blessingTracks = ['blessing-1', 'blessing-2'].map((name) => new Music(`assets/music/${name}`));
@@ -369,7 +371,8 @@ function lotoMusicWanted(focus) {
 function updateSoundscape(focus) {
   const village = soundRegion !== null && !QUIET_REGIONS.has(soundRegion);
   const shore = village ? regions.shoreAt(focus.x, focus.z) : null;
-  riverAmbience.set(soundRegion === 'river' || soundRegion === 'spiritCave' || shore?.zone === 'near');
+  const riverside = soundRegion === 'river' || shore?.zone === 'near';
+  riverAmbience.set(riverside || soundRegion === 'spiritCave');
   const blessed = blessing.member(PLAYER, context.minutes);
   if (!blessed) blessingTrack = null;
   else blessingTrack ??= blessingTracks[Math.floor(Math.random() * blessingTracks.length)];
@@ -377,6 +380,8 @@ function updateSoundscape(focus) {
   const festival = !studyMusic.playing && !blessed && lotoMusicWanted(focus);
   lotoMusic.set(festival);
   fieldMusic.set(FIELD_REGIONS.has(soundRegion) && !studyMusic.playing && !blessed && !festival);
+  riversideMusic.set(riverside && !studyMusic.playing && !blessed && !festival);
+  caveMusic.set(soundRegion === 'spiritCave' && !studyMusic.playing && !blessed && !festival);
   villageMusic.set(village && !shore && !studyMusic.playing && !blessed && !festival);
 }
 const player = new PlayerController({
