@@ -245,6 +245,7 @@ export class Villager {
       const { taken, done } = this.tendQuests(ctx);
       if (taken > 0 || done > 0) this.say('📋', 1.6);
     }
+    if (this.openBoost(ctx)) this.say('💫', 1.8);
     if (this.lotoSeatWanted(ctx)) return this.goLotoSeat();
     if (this.fireworksSeatWanted(ctx)) return this.goFireworksSeat();
     if (this.boarSeatWanted(ctx)) return this.goBoar();

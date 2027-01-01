@@ -3,6 +3,7 @@ import { DECKS, DECK_IDS, RELEARN, VAULT_DECK_IDS, deckOf, unitOf } from './stud
 import { createPairStore, without, readSaved } from './persist.js';
 import { selfKey, worldKey } from './saveKeys.js';
 import { PLAYER } from './inventory.js';
+import { BOOST_SEED, blockMinutes } from './boostRules.js';
 import { dayOf, gameNow, minuteOfDay } from './clock.js';
 import { makeRandom, shuffle } from './random.js';
 
@@ -56,7 +57,7 @@ const TRAINING_KEY = '~training';
 const STAGE = { lost: 0, learned: 1, ready: 2 };
 const STAGES = Object.values(STAGE);
 
-const blankDeck = () => ({ day: null, order: ORDER_VERSION, cursor: 0, batch: [], carry: [], queue: [], certified: {}, lost: {}, lostOn: {}, weak: {}, counts: {}, viewed: [], qualified: null, examDay: null, exams: 0, examPassed: false, tries: 0 });
+const blankDeck = () => ({ day: null, order: ORDER_VERSION, cursor: 0, batch: [], carry: [], queue: [], certified: {}, lost: {}, lostOn: {}, weak: {}, counts: {}, viewed: [], qualified: null, examDay: null, exams: 0, examPassed: false, tries: 0, extraDay: null });
 
 function cleanDeck(raw, id, actor) {
   const deck = blankDeck();
@@ -87,6 +88,7 @@ function cleanDeck(raw, id, actor) {
   const legacyExams = deck.examDay === null ? 0 : CERTIFY.examTries;
   deck.exams = Number.isInteger(raw.exams) && raw.exams >= 0 ? Math.min(raw.exams, CERTIFY.examTries) : legacyExams;
   deck.examPassed = raw.examPassed === true;
+  deck.extraDay = pastDay(raw.extraDay) ? raw.extraDay : null;
   deck.tries = Number.isInteger(raw.tries) && raw.tries >= 0 ? raw.tries : 0;
   return deck;
 }
@@ -278,6 +280,17 @@ function batchesLeft(actor, state, deck) {
   }
   return batches;
 }
+
+function nextBlock(actor, state, deck) {
+  const block = [];
+  for (const key of unlearnedKeys(actor, state, deck)) {
+    if (!batchTakes(deck, block, key)) break;
+    block.push(key);
+  }
+  return block;
+}
+
+const examsOver = () => minuteOfDay(gameNow()) >= CERTIFY.close;
 
 function lose(state, key, day) {
   delete state.certified[key];
@@ -541,7 +554,7 @@ export const certify = {
     const batches = memo(actor, `batches:${deck}`, () => batchesLeft(actor, state, deck));
     if (!batches) return null;
     const outOfTries = this.needsInternal(actor, deck) && !this.internalTriesLeft(actor, deck);
-    const doneToday = examClosed(state) || outOfTries || minuteOfDay(gameNow()) >= CERTIFY.close;
+    const doneToday = examClosed(state) || outOfTries || examsOver();
     return state.day + batches - (doneToday ? 0 : 1);
   },
   certifiedTotal(actor) {
@@ -574,6 +587,26 @@ export const certify = {
   passedToday(actor, deck) {
     const state = deckState(actor, deck);
     return examsToday(state) > 0 && state.examPassed;
+  },
+  extraCost(actor, deck) {
+    if (!this.passedToday(actor, deck)) return 0;
+    const cost = memo(actor, `block:${deck}`, () => nextBlock(actor, deckState(actor, deck), deck).length);
+    return minuteOfDay(gameNow()) + blockMinutes(cost) <= CERTIFY.close ? cost : 0;
+  },
+  underway(actor, deck) {
+    const state = deckState(actor, deck);
+    const outOfTries = this.needsInternal(actor, deck) && !this.internalTriesLeft(actor, deck);
+    if (!state.batch.length || examClosed(state) || outOfTries) return false;
+    return state.extraDay === state.day || this.batchProgress(actor, deck) > 0;
+  },
+  openExtra(actor, deck, purse) {
+    const cost = this.extraCost(actor, deck);
+    if (!cost || !purse.take(BOOST_SEED, cost)) return false;
+    const state = deckState(actor, deck);
+    Object.assign(state, { qualified: null, tries: 0, examDay: null, exams: 0, examPassed: false, extraDay: state.day });
+    fill(actor, state, deck);
+    changed(actor);
+    return true;
   },
   retaking(actor, deck) {
     return examsToday(deckState(actor, deck)) > 0;

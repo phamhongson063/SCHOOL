@@ -8,6 +8,7 @@ import { diamondDrill, diamondsFor, drillIntellect, sitStartAt } from './drillRu
 import { coins, notEnough } from './format.js';
 import { economy } from './economy.js';
 import { PLAYER } from './inventory.js';
+import { BOOST_SEED } from './boostRules.js';
 import { paintIcon } from './itemArt.js';
 import { INTERNAL_SPAN, PRACTICE_SPAN } from './examRules.js';
 import { unitLabel } from './examHall.js';
@@ -28,6 +29,7 @@ const MODES = { learn: { name: 'Học hôm nay' }, today: { name: 'Xem lại hô
 const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩';
 const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 const SPEAK_PAUSE = 900;
+const EXTRA_CONFIRM_MS = 500;
 const SPEAK_WRONG_VOLUME = 0.3;
 const SPEAK_CORRECT_VOLUME = 0.1;
 const SPEAK_SILENCE = 3000;
@@ -65,6 +67,9 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   const reviewInfo = document.getElementById('studyReviewInfo');
   const notice = document.getElementById('studyNotice');
   const learnPick = start.querySelector('[data-mode="learn"]');
+  const extraPick = start.querySelector('[data-mode="extra"]');
+  const extraName = document.getElementById('studyExtraName');
+  const extraInfo = document.getElementById('studyExtraInfo');
   const reviewPick = start.querySelector('[data-mode="review"]');
   const speakPick = start.querySelector('[data-mode="speak"]');
   const practicePick = start.querySelector('[data-mode="practice"]');
@@ -83,6 +88,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   const scoreText = document.getElementById('studyScore');
   const mic = document.getElementById('studyMic');
   for (const pick of [learnPick, reviewPick]) paintIcon(pick.querySelector('span'), { art: 'scroll' });
+  paintIcon(extraPick.querySelector('span'), { art: BOOST_SEED });
   const body = document.getElementById('studyBody');
   const modeChip = document.getElementById('studyMode');
   const word = document.getElementById('studyWord');
@@ -134,6 +140,8 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   let sitDiamonds = 0;
   let heldDiamonds = 0;
   let sitWords = 0;
+  let extraAsked = false;
+  let extraAskedAt = 0;
   let speakRun = 0;
   let speakLines = [];
   let speakLine = 0;
@@ -218,7 +226,31 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
     readPick.disabled = open === 0;
   }
 
+  function paintExtra() {
+    const cost = room || relearning() ? 0 : certify.extraCost(PLAYER, deckId);
+    const seeds = purse.count(BOOST_SEED);
+    extraPick.hidden = !cost || !seeds;
+    extraPick.disabled = seeds < cost;
+    extraAsked &&= !extraPick.hidden && !extraPick.disabled;
+    extraName.textContent = extraAsked ? `Dùng ${cost} hạt?` : 'Học thêm';
+    extraInfo.textContent = `${seeds}/${cost}`;
+  }
+
+  function openExtra() {
+    if (!extraAsked) {
+      extraAsked = true;
+      extraAskedAt = performance.now();
+      paintExtra();
+      return;
+    }
+    if (performance.now() - extraAskedAt < EXTRA_CONFIRM_MS) return;
+    extraAsked = false;
+    certify.openExtra(PLAYER, deckId, purse);
+    paintStart();
+  }
+
   function paintStart() {
+    paintExtra();
     if (room) {
       paintReadStart();
       return;
@@ -313,6 +345,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
 
   function showStart() {
     stopMode();
+    extraAsked = false;
     setStudying(false);
     start.hidden = false;
     body.hidden = true;
@@ -1269,6 +1302,7 @@ export function createStudy({ purse, music = null, sounds = null, exams, onQuali
   });
   useDeck(DECK_IDS[0]);
   learnPick.addEventListener('click', beginLearn);
+  extraPick.addEventListener('click', openExtra);
   reviewPick.addEventListener('click', beginReview);
   speakPick.addEventListener('click', beginSpeak);
   practicePick.addEventListener('click', beginPractice);

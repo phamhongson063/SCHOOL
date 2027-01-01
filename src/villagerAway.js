@@ -394,6 +394,7 @@ export function createAwaySim({ town, contextAt }) {
     signUp(member, ctx);
     signLanterns(member, ctx);
     member.tendQuests(ctx);
+    member.openBoost(ctx);
     banking(member, ctx);
     if (member.wantsBoat(ctx)) market.boatTrade(member);
     if (ctx.shopOpen && market.wantsTrade(member)) market.trade(member);

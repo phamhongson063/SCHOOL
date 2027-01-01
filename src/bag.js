@@ -9,7 +9,7 @@ const TAB_KEY = 'langsch.bagTab';
 const COLUMNS = 5;
 const MIN_SLOTS = 20;
 const TICKET_REFRESH_MS = 3000;
-const KEEPSAKES = ['intellect', 'diamond', 'spiritSeed'];
+const KEEPSAKES = ['intellect', 'diamond', 'spiritSeed', 'boostSeed'];
 const itemsOf = (...kinds) => kinds.flatMap((kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind && !KEEPSAKES.includes(id)));
 const TABS = [
   { key: 'harvest', icon: '🧺', label: 'Thu hoạch', items: itemsOf('produce', 'fish', 'game'), empty: 'Chưa thu hoạch được gì.' },

@@ -31,7 +31,7 @@ export const CROP_ECONOMY = {
 export const growDays = (crop) => (CROP_ECONOMY[crop]?.days ?? 30) * CROP_TIME_FACTOR;
 
 export const SPIRIT = {
-  seedPerHour: 0.0005,
+  seedPerHour: 0.00025,
   days: 7,
   harvests: 30,
   care: { firefly: 5, diamond: 2, intellect: 3 },
@@ -40,6 +40,8 @@ export const SPIRIT = {
   plots: 60,
   careSeconds: 4,
 };
+
+export const BOOST = { share: 0.3, most: 0.9, slack: 1.5 };
 
 export const FARMING = {
   thirstShare: 0.6,
@@ -455,6 +457,7 @@ export const BORED = {
   lodge: { full: 1, halfLife: 24 * 60, cut: 0.5 },
   tier: { full: 1, halfLife: 48 * 60, cut: 0.5 },
   spirit: { full: 3, halfLife: 48 * 60, cut: 0.4 },
+  boost: { full: 1, halfLife: 24 * 60, cut: 0.6 },
 };
 
 export const APPETITE = { least: 12, share: [0.05, 0.15] };

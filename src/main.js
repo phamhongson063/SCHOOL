@@ -138,7 +138,7 @@ import { economy, SHOPKEEPERS, CLASS_TEACHERS } from './economy.js';
 import { trade } from './trade.js';
 import { loadingStep, loadingDone, hasEntered, startGame } from './loading.js';
 import { createRegen } from './regen.js';
-import { loadItemImages } from './itemArt.js';
+import { iconTag, loadItemImages } from './itemArt.js';
 import { JOIN_RADIUS } from './queue.js';
 import { redrawCanvases } from './canvasRestore.js';
 import { createLodgeDesk } from './lodgeDesk.js';
@@ -159,6 +159,7 @@ import { spiritGarden } from './spiritGarden.js';
 import { createSpiritGate } from './spiritGate.js';
 import { ARRIVAL as CAVE_ARRIVAL, GATE as CAVE_GATE, SPIRIT_NAME, caveBlocksView, caveFloor, caveNavFloor, inCave, surfacePoint } from './spiritPlaces.js';
 import { SPIRIT_SEED, needOf } from './spiritRules.js';
+import { BOOST_SEED } from './boostRules.js';
 import { createTownGate } from './arenaGate.js';
 import { createArenaFx } from './arenaFx.js';
 import { createArenaBattle } from './arenaBattle.js';
@@ -965,7 +966,7 @@ function spiritBloomed(text) {
   sayPlayer(text, 1.8);
 }
 function spiritHarvested(prize) {
-  const gifts = [prize.diamond > 0 ? `+${prize.diamond} 💎` : '', prize.intellect > 0 ? `+${prize.intellect} 💡` : '', prize.money > 0 ? `+${coins(prize.money)}` : ''].filter(Boolean);
+  const gifts = [prize.diamond > 0 ? `+${prize.diamond} 💎` : '', prize.intellect > 0 ? `+${prize.intellect} 💡` : '', prize.money > 0 ? `+${coins(prize.money)}` : '', prize.boost > 0 ? `+${prize.boost} ${iconTag(ITEMS[BOOST_SEED])}` : ''].filter(Boolean);
   if (prize.diamond > 0) regen.diamond(prize.diamond, player.position);
   if (prize.intellect > 0) regen.intellect(prize.intellect, player.position);
   if (prize.money > 0) regen.coin(prize.money, player.position);

@@ -2,6 +2,7 @@ import { SPIRIT } from './config.js';
 import { createStore, readEntries } from './persist.js';
 import { worldKey } from './saveKeys.js';
 import { economy } from './economy.js';
+import { BOOST_SEED, findsBoost } from './boostRules.js';
 import { SPIRIT_SEED, isRipe, newTree, payCare, pick, rollPrize, tend, wantsCare } from './spiritRules.js';
 
 const KEY = worldKey('spiritGarden');
@@ -70,9 +71,10 @@ export const spiritGarden = {
     const withered = pick(tree);
     if (withered) delete trees[purse.id];
     changed();
-    const prize = { ...rollPrize(), picks: tree.picks, withered };
+    const prize = { ...rollPrize(), boost: findsBoost() ? 1 : 0, picks: tree.picks, withered };
     purse.addDiamonds(prize.diamond);
     purse.addIntellect(prize.intellect);
+    purse.add(BOOST_SEED, prize.boost);
     if (prize.money > 0) economy.reward(purse, prize.money);
     return prize;
   },

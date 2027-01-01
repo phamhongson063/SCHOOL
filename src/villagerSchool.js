@@ -1,5 +1,5 @@
-import { between } from './random.js';
-import { BLESSING, CERTIFY, MIND, SELF_STUDY, TRAINING } from './config.js';
+import { between, hashText, makeRandom } from './random.js';
+import { BLESSING, CERTIFY, ENERGY, MIND, SELF_STUDY, TRAINING } from './config.js';
 import { certify } from './certify.js';
 import { DECK_IDS, READING_IDS, RELEARN, deckOf } from './studyDecks.js';
 import { openPassages, readingFee, simulateReading } from './reading.js';
@@ -8,7 +8,9 @@ import { economy } from './economy.js';
 import { absorption } from './absorption.js';
 import { fluency } from './fluency.js';
 import { traits } from './traits.js';
-import { intellectGoal } from './lifeRules.js';
+import { intellectGoal, pickWeighted } from './lifeRules.js';
+import { BOOST_SEED, boostMinutes, boostOdds } from './boostRules.js';
+import { nextShift } from './stamina.js';
 import { quests } from './quests.js';
 import { studyTime } from './studyTime.js';
 import { NPC, classTeacherOf } from './npcIds.js';
@@ -18,6 +20,7 @@ import { realSeconds } from './clock.js';
 import { browseSeconds, drillDiamonds, drillIntellect } from './drillRules.js';
 
 const INTERNAL_SEAT_RETRY = 1;
+const BOOST_KEY = 'boost:open';
 
 function recallOf(member, key) {
   const correct = absorption.answer(member.id, key);
@@ -121,6 +124,30 @@ export class SchoolBehavior {
   examReady(deck) {
     if (deck === RELEARN.id) return certify.relearnQualified(this.id);
     return certify.qualified(this.id, deck) && !certify.examTaken(this.id, deck);
+  }
+
+  boostDecks(ctx) {
+    const seeds = this.purse.count(BOOST_SEED);
+    if (!seeds || !this.seated || ctx.night || this.purse.intellect < CERTIFY.examIntellect) return [];
+    const pending = DECK_IDS.filter((deck) => certify.underway(this.id, deck)).reduce((sum, deck) => sum + boostMinutes(certify.learnLeft(this.id, deck).length), 0);
+    const left = nextShift(ctx.minutes) - ctx.minutes - pending;
+    return DECK_IDS.filter((deck) => {
+      const cost = certify.extraCost(this.id, deck);
+      if (!cost || cost > seeds || left < boostMinutes(cost)) return false;
+      return this.purse.money >= certify.studyFee(deck, 'learn') + certify.fee(deck, CERTIFY.internalFee + CERTIFY.examFee);
+    });
+  }
+
+  openBoost(ctx) {
+    const decks = this.boostDecks(ctx);
+    if (!decks.length) return false;
+    const mood = makeRandom(hashText(`boost:${ctx.day}:${certify.certifiedTotal(this.id)}:${this.id}`))();
+    const odds = boostOdds({ diligence: this.diligence, energy: this.purse.energy / ENERGY.max, fresh: traits.fresh(this.id, BOOST_KEY, ctx.minutes) });
+    if (mood >= odds) return false;
+    const { deck } = pickWeighted(decks.map((id) => ({ deck: id, weight: 1 + quests.deckPull(this.id, id, ctx.day) })));
+    if (!certify.openExtra(this.id, deck, this.purse)) return false;
+    traits.tire(this.id, BOOST_KEY, ctx.minutes);
+    return true;
   }
 
   trainingRoom() {
