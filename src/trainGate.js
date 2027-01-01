@@ -14,6 +14,7 @@ const LOOKS = [
   { rock: [0x7a8ca4, 0x93a5ba, 0x66788f, 0x8698b4], moss: 0x8fc0c8, seed: 3318, gems: [0, 1, 0], huge: 1.9, shrooms: 0, mouth: 0x10203c, swirl: 0x9fe4ff, mote: 0xbff0ff, light: 0x8adfff, sign: 0x24405e },
   { rock: [0x6f8a84, 0x5f7c7a, 0x86a098, 0x587068], moss: 0x4f9a5a, seed: 5527, gems: [0], huge: 0.5, shrooms: 12, mouth: 0x0c2a30, swirl: 0x8affe0, mote: 0xa8ffe0, light: 0x80ffd8, sign: 0x1e4a48 },
   { rock: [0x5a4a4c, 0x6c5654, 0x483a40, 0x766058], moss: null, seed: 9043, gems: [2], huge: 1.3, shrooms: 0, lava: true, mouth: 0x2c0c0a, swirl: 0xff8a50, mote: 0xff9a50, light: 0xff7a38, sign: 0x4e1c16 },
+  { rock: [0x3a2e58, 0x4c3c72, 0x2c2246, 0x5a4886], moss: null, seed: 6161, gems: [1, 1, 0], huge: 1.6, shrooms: 0, mouth: 0x0c0420, swirl: 0xd070ff, mote: 0xf0a0ff, light: 0xb860ff, sign: 0x2c1a54, roots: true },
 ];
 const MOUTH = { half: 1.3, height: 2.7 };
 const TORCHES = [[-2.15, 1.25], [2.15, 1.25]];
@@ -35,6 +36,7 @@ function hill(look) {
   rock(0, 3.85, -0.35, 1.15, [1.5, 0.75, 1]);
   rock(0, 4.5, -2.1, 1.9, [1.3, 0.75, 1]);
   rock(0.3, 2, -4, 2.2, [1.3, 1, 0.8]);
+  if (look.roots) for (const [x, y, z, r] of [[-3.6, -1.2, -3.4, 2], [3.6, -1.2, -3.4, 2], [0, -1.4, -4.2, 2.4], [-1.9, -2.4, -5, 2], [2, -2.4, -5, 2], [-4.6, -0.8, -1.8, 1.6], [4.6, -0.8, -1.8, 1.6]]) rock(x, y, z, r, [1.1, 1.1, 1]);
   for (const s of [-1, 1]) {
     body.add(shapes.cone(0.55, 1.15, 9), look.rock[1], { p: [s * 1.35, 4.75, -0.45], r: [0, 0, -s * 0.32], s: [1, 1, 0.6] });
     body.add(shapes.cone(0.32, 0.72, 8), 0xf0a890, { p: [s * 1.33, 4.68, -0.14], r: [0, 0, -s * 0.32], s: [1, 1, 0.35] });
@@ -60,7 +62,7 @@ export function createTrainGate({ zone, onEnter }) {
   let built = null;
   return {
     id: `trainGate${no}`,
-    name: TRAIN_NAME,
+    name: zone.name,
     bounds: { x0: gate.x - 6, z0: gate.z - 6, x1: gate.x + 6, z1: gate.z + 5 },
     staticNav: true,
     obstacles: gateObstacles(gate, ground),
@@ -78,7 +80,7 @@ export function createTrainGate({ zone, onEnter }) {
       const [rocks, gems] = hill(look);
       const mouth = new THREE.Mesh(new THREE.PlaneGeometry(MOUTH.half * 2 + 0.9, MOUTH.height + 0.5), new THREE.MeshBasicMaterial({ color: look.mouth }));
       mouth.position.set(0, MOUTH.height / 2 + 0.1, -0.16);
-      const sign = plaqueBoard([TRAIN_NAME.toUpperCase(), `Lv ${low}–${high}`], { bg: look.sign, fg: '#ffe2a8', border: 0xd8b45a });
+      const sign = plaqueBoard([zone.name.toUpperCase(), `${TRAIN_NAME} · Lv ${low}–${high}`], { bg: look.sign, fg: '#ffe2a8', border: 0xd8b45a });
       sign.mesh.scale.setScalar(1.25);
       sign.mesh.position.set(0, 3.15, 1.12);
       const still = new THREE.Group();

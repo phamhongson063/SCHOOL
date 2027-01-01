@@ -6,6 +6,7 @@ import { PET_CARD } from './inventory.js';
 import { petStats } from './petDuel.js';
 import { petQuota } from './petQuota.js';
 import { skillLift } from './petSkills.js';
+import { washDrops } from './petTree.js';
 import { pickWeighted } from './lifeRules.js';
 import { pets } from './petHome.js';
 import { leadWeight } from './petRules.js';
@@ -27,6 +28,8 @@ export function raidOf(day) {
   const start = day * DAY_MINUTES + Math.round(RULES.from + rand() * (RULES.to - RULES.from));
   return { day, start, end: start + RULES.minutes, boss: BOSSES[Math.floor(rand() * BOSSES.length)], place: PLACES[Math.floor(rand() * PLACES.length)] };
 }
+
+const blow = (least, share, { max }) => Math.max(least, share * max);
 
 const fresh = (day) => ({ day, round: 0, hp: 0, max: 0, fighters: {}, mobs: [], mobNo: 0, over: null });
 
@@ -83,14 +86,15 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
       if (rand() >= RULES.mobs.bite) continue;
       const [id, fighter] = team[Math.floor(rand() * team.length)];
       if (fighter.hp <= 0) continue;
-      wound(id, fighter, Math.min(fighter.hp, Math.round(RULES.mobs.hit * between(0.8, 1.2, rand))), at, { type: 'bite', no });
+      wound(id, fighter, Math.min(fighter.hp, Math.round(blow(RULES.mobs.hit, RULES.mobs.hitShare, fighter) * between(0.8, 1.2, rand))), at, { type: 'bite', no });
     }
   }
 
   function enlist(id, now) {
     const pet = pets.view(id, now);
     if (!pet || pet.restLeft > 0) return null;
-    const { hp, attack, accuracy } = petStats(pet);
+    const { attack, accuracy, ...stats } = petStats(pet);
+    const hp = Math.round(stats.hp / (1 - stats.armor));
     return { hp: Math.max(1, Math.round(hp * pet.health)), max: hp, attack: attack * skillLift(pet), accuracy, since: now };
   }
 
@@ -143,7 +147,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     for (let i = 0; i < count; i++) {
       const [id, fighter] = team[Math.floor(rand() * team.length)];
       if (fighter.hp <= 0) continue;
-      wound(id, fighter, Math.min(fighter.hp, Math.round(RULES.hit * soften * between(0.8, 1.2, rand))), at, { type: 'strike' });
+      wound(id, fighter, Math.min(fighter.hp, Math.round(blow(RULES.hit, RULES.hitShare, fighter) * soften * between(0.8, 1.2, rand))), at, { type: 'strike' });
     }
     mobsBite(team, at);
   }
@@ -168,6 +172,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
       const stones = won ? { evolve: Math.round(least + (best - least) * clamp(dealt / most, 0, 1)) } : {};
       if (!won) for (const [item, count] of Object.entries(RULES.lostGift)) purseOf(id).add(item, count);
       if (won && (rank < RULES.branchTop || rand() < RULES.branchOdds)) stones[rand() < 0.5 ? 'fierce' : 'spirit'] = 1;
+      if (won && washDrops('boss', 1, rand)) stones.wash = 1;
       const [few, many] = RULES.cards;
       const cards = won ? petQuota.take(id, 'card', Math.round(few + (many - few) * clamp(dealt / most, 0, 1)), dayOf(at)) : 0;
       if (cards) purseOf(id).add(PET_CARD, cards);
@@ -220,8 +225,8 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
       const pet = pets.view(id, now);
       if (!pet || !this.live(now)) return 0;
       const { base, perMight, perCrew, most, farMinutes } = RULES.resolve;
-      const { hp, attack } = petStats(pet);
-      const might = (attack * skillLift(pet) * hp * pet.health) / PET.battle.hp;
+      const { hp, attack, armor } = petStats(pet);
+      const might = (attack * skillLift(pet) * (hp / (1 - armor)) * pet.health) / PET.battle.hp;
       const heart = base + perMight * (might - 1) + perCrew * this.crewOn(dayOf(now)) + (state.moods[id] ?? 0);
       return clamp(heart, 0, most) * clamp(energy * 2, 0, 1) * clamp(1 - minutes / farMinutes, 0.15, 1) * fresh;
     },

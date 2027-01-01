@@ -5,6 +5,8 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { characterGradient, toonMaterial } from './toon.js';
 import { outlineMaterial } from './characterModels.js';
 import { POSE_BONES, petPose } from './petPose.js';
+import { APEX_SIZE, apexGirth, apexReady, createApexModel } from './petApexModel.js';
+import { petRadius } from './petYield.js';
 import { FORMS, FORM_FUR, bodyFacts, formParts, formScale, hidesTail } from './petForms.js';
 
 const MODELS = {
@@ -23,7 +25,7 @@ const SPLIT = [[0, 3, 5], [3, 1, 4], [5, 4, 2], [3, 4, 5]];
 const OUTLINE_RANGE = 12;
 const CULL_PADDING = 1.6;
 const FINAL_PADDING = 2.6;
-const MOTES = { count: 7, radius: 0.028, colors: { fierce: { ember: 0xffa03a, honey: 0xffd45a, ash: 0xb07aff, snow: 0x9fe6ff }, spirit: { ember: 0x9ff5e6, honey: 0xffeb9a, ash: 0xd0b4ff, snow: 0xb4ecff } } };
+const MOTES = { count: { fierce: 7, spirit: 7, warlord: 12, celestial: 12, overlord: 18, divine: 18 }, radius: 0.028, colors: { fierce: { ember: 0xffa03a, honey: 0xffd45a, ash: 0xb07aff, snow: 0x9fe6ff }, spirit: { ember: 0x9ff5e6, honey: 0xffeb9a, ash: 0xd0b4ff, snow: 0xb4ecff }, warlord: { ember: 0xff7a1e, honey: 0xffc02a, ash: 0x9a5cff, snow: 0x6ad0ff }, celestial: { ember: 0xffd76a, honey: 0xffe08a, ash: 0xffd98a, snow: 0xffe08a }, overlord: { ember: 0xff5a1e, honey: 0xffa01e, ash: 0xb060ff, snow: 0x4ab4ff }, divine: { ember: 0xfff0b0, honey: 0xfff0b0, ash: 0xf0d8ff, snow: 0xd8f6ff } } };
 const TAU = Math.PI * 2;
 const FUR = { hue: [0.02, 0.13], saturation: 0.45, palest: 0.78, brightest: 0.86 };
 const COATS = {
@@ -263,18 +265,19 @@ const moteMaterials = new Map();
 function createMotes(form, coat) {
   const color = MOTES.colors[form]?.[coat];
   if (!color) return null;
+  const count = MOTES.count[form];
   moteShape ??= new THREE.SphereGeometry(MOTES.radius, 8, 6);
   if (!moteMaterials.has(color)) moteMaterials.set(color, new THREE.MeshBasicMaterial({ color }));
-  const mesh = new THREE.InstancedMesh(moteShape, moteMaterials.get(color), MOTES.count);
+  const mesh = new THREE.InstancedMesh(moteShape, moteMaterials.get(color), count);
   mesh.frustumCulled = false;
   mesh.raycast = () => {};
   const matrix = new THREE.Matrix4();
-  const rising = form === 'fierce';
+  const rising = form === 'fierce' || form === 'warlord' || form === 'overlord';
   return {
     mesh,
     update(t, height) {
-      for (let i = 0; i < MOTES.count; i++) {
-        const turn = (i / MOTES.count) * TAU + t * (rising ? 0.35 : 0.7);
+      for (let i = 0; i < count; i++) {
+        const turn = (i / count) * TAU + t * (rising ? 0.35 : 0.7);
         const life = (t * (rising ? 0.55 : 0.12) + i * 0.618) % 1;
         const reach = height * (rising ? 0.42 + life * 0.12 : 0.62 + Math.sin(t * 0.9 + i * 2) * 0.07);
         const size = rising ? Math.sin(Math.PI * life) * 1.2 : 0.8 + 0.5 * Math.sin(t * 2.2 + i * 1.7);
@@ -305,13 +308,32 @@ export function loadPetModels() {
   return loading;
 }
 
-export const petHeight = (species, form = 'cub') => MODELS[species].height * FORMS[form].size;
+export const petHeight = (species, form = 'cub') => MODELS[species].height * (APEX_SIZE[form] ?? FORMS[form].size);
+
+export const modelReady = (species, coat, form) => !(form in APEX_SIZE) || apexReady(species, form, coat in COATS ? coat : 'ember');
+
+export const petGirth = (species, form) => (form in APEX_SIZE ? apexGirth(species, form, petHeight(species, form)) : petRadius(petHeight(species, form)));
 
 export const petFlies = (species) => MODELS[species].pose.style === 'bird';
 
 export const hasPetModel = (species) => templates.has(species);
 
+function createFinalModel(species, coat, form) {
+  const height = petHeight(species, form);
+  const model = createApexModel(species, form, coat in COATS ? coat : 'ember', height);
+  const motes = createMotes(form, coat) ?? createMotes(form, 'ember');
+  model.group.add(motes.mesh);
+  return {
+    ...model,
+    setPose(state) {
+      model.setPose(state);
+      motes.update(state.t, height);
+    },
+  };
+}
+
 export function createPetModel(species, coat, form = 'cub') {
+  if (form in APEX_SIZE) return createFinalModel(species, coat, form);
   const template = templates.get(species);
   const rig = cloneRig(template.scene);
   rig.scale.multiplyScalar(template.scale * FORMS[form].size);

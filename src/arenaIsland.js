@@ -466,7 +466,7 @@ export const additive = (options) => new THREE.MeshBasicMaterial({ transparent: 
 
 let moteMap = null;
 
-function moteTexture() {
+export function moteTexture() {
   moteMap ??= paintedTexture(64, 64, (ctx, size) => {
     const c = size / 2;
     const glow = ctx.createRadialGradient(c, c, 0, c, c, c);

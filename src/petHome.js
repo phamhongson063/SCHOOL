@@ -11,6 +11,7 @@ import { petQuota } from './petQuota.js';
 import { studyTime } from './studyTime.js';
 import { traits } from './traits.js';
 import { rankOf, skillsOf } from './petSkills.js';
+import { cleanTree, raiseTree, treeLeft, treeSpent } from './petTree.js';
 import { PET_FORMS, boardPet, canBoard, carePlan, cleanPath, expNeeded, expRoom, feedPet, growBoarder, healthOf, heartsOf, inCare, isBoarding, isHungry, leanPet, levelOf, newPet, nextForm, petName, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet, woundPet } from './petRules.js';
 
 const KEY = worldKey('pets');
@@ -44,6 +45,7 @@ function cleanPet(raw) {
   pet.gained = { day: dayMark(raw.gained?.day), exp: within(raw.gained?.exp, PET.exp.perDay) ? raw.gained.exp : 0, by: Object.fromEntries(Object.entries(PET.exp.caps).flatMap(([source, cap]) => (within(raw.gained?.by?.[source], cap) ? [[source, raw.gained.by[source]]] : []))) };
   pet.starter = raw.starter === true;
   pet.skills = Object.fromEntries(Object.entries(raw.skills ?? {}).filter(([, rank]) => Number.isInteger(rank) && rank > 0 && rank <= PET.skill.most));
+  pet.tree = cleanTree(raw.tree, pet.lv);
   return pet;
 }
 
@@ -111,6 +113,8 @@ const viewOf = (pet, now) => ({
   expShare: pet.lv >= PET.exp.most ? 1 : pet.exp / expNeeded(pet.lv),
   starter: pet.starter,
   skills: { ...pet.skills },
+  tree: { ...pet.tree },
+  treeLeft: treeLeft(pet),
   fierce: pet.path.fierce,
   spirit: pet.path.spirit,
   restLeft: Math.max(0, pet.restUntil - now),
@@ -162,6 +166,10 @@ export const pets = {
   },
   one(id, no, now = gameNow()) {
     return pets.list(id, now).find((pet) => pet.no === no) ?? null;
+  },
+  expToday(id, no, now = gameNow()) {
+    const { gained } = petOf(id, no) ?? {};
+    return gained?.day === dayOf(now) ? { total: gained.exp, by: { ...gained.by } } : { total: 0, by: {} };
   },
   expLeft(id, source, now = gameNow()) {
     const pet = leadOf(id, now);
@@ -320,6 +328,29 @@ export const pets = {
     if (!pet || !pets.skills(id, now).some((skill) => skill.id === skillId && !skill.full)) return false;
     pet.skills[skillId] = rankOf(pet, skillId) + 1;
     changed(id, 'skill');
+    return true;
+  },
+  raiseNode(id, no, node, now = gameNow()) {
+    const pet = petOf(id, no);
+    if (!pet) return false;
+    const view = viewOf(pet, now);
+    if (!raiseTree(view, node)) return false;
+    pet.tree = view.tree;
+    changed(id, 'tree');
+    return true;
+  },
+  buyWash(purse) {
+    const { price } = PET.tree.wash;
+    if (!purse.spend(price)) return false;
+    economy.collect(price, purse.id, 'pet');
+    purse.add(stoneId('wash'), 1);
+    return true;
+  },
+  wash(purse, no) {
+    const pet = petOf(purse.id, no);
+    if (!pet || !treeSpent(pet.tree) || !purse.take(stoneId('wash'), 1)) return false;
+    pet.tree = {};
+    changed(purse.id, 'tree');
     return true;
   },
   evolveNeeds(purse, now = gameNow()) {

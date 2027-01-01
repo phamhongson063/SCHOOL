@@ -18,20 +18,26 @@ export const TRAIN_MOBS = {
   crab: { name: 'Cua đá', hp: 1.2, attack: 0.95, moves: kit(move('pinch', 'Kẹp', '🦀', 10, 'strike', 0xffb090), move('hunker', 'Rút vỏ', '🛡️', 6, 'aegis', 0xffc8a0, 'shield'), move('crush', 'Búa càng', '🔨', 35, 'quake', 0xe08a5a)) },
   drake: { name: 'Tiểu long', hp: 0.95, attack: 1.06, moves: kit(move('claw', 'Cào', '🐉', 10, 'claws', 0x8ff0d0), move('spit', 'Khạc lửa', '🔥', 7, 'bolt', 0xff8a3a, 'burn'), move('breath', 'Hơi thở rồng', '🐲', 34, 'breath', 0xff7a2a, 'burn')) },
   brute: { name: 'Tiểu hùng', hp: 1.15, attack: 0.98, moves: kit(move('paw', 'Tát', '🐾', 10, 'strike', 0xffc890), move('roar', 'Gầm gừ', '🗯️', 7, 'waves', 0xffa050, 'weak'), move('slam', 'Dộng đất', '⛰️', 35, 'quake', 0xd09a4a, 'stun')) },
+  phantom: { name: 'Ảnh hồ', hp: 0.95, attack: 1.04, moves: kit(move('rend', 'Xé bóng', '🌘', 10, 'claws', 0xff7ae0), move('lure', 'Mê hoặc', '💫', 7, 'mirage', 0xc08aff, 'stun'), move('ninedark', 'Cửu ảnh hỏa', '🔮', 35, 'nova', 0xd04aff, 'burn')) },
+  colossus: { name: 'Thạch ma', hp: 1.16, attack: 0.96, moves: kit(move('ram', 'Húc sừng', '🐏', 10, 'strike', 0xd8a0ff), move('hide', 'Da đá', '🛡️', 6, 'aegis', 0xa890ff, 'shield'), move('cave', 'Lún trời', '🌑', 36, 'quake', 0xa04aff, 'stun')) },
+  tyrant: { name: 'Hắc hổ', hp: 1.04, attack: 1.03, moves: kit(move('slash', 'Trảo ảnh', '🐾', 10, 'claws', 0xff5ab0), move('dread', 'Gầm hư không', '🗯️', 7, 'waves', 0xe070ff, 'weak'), move('devour', 'Nuốt trăng', '🌒', 35, 'claws', 0xff2a9a, 'burn')) },
   titan: { name: 'Chúa hang', hp: 1, attack: 1, moves: kit(move('fist', 'Nắm đấm đá', '👊', 10, 'strike', 0xffb070), move('magma', 'Dung nham', '🌋', 8, 'nova', 0xff6a2a, 'burn'), move('fall', 'Sập hang', '☄️', 34, 'storm', 0xff8a4a, 'stun')) },
 };
 const PLANS = { strike: 5, trick: 2, heavy: 3 };
 const COSTS = [0, 1, 2];
 const ULTIMATE = 3;
 
+const greenness = (lv) => RULES.rookie.ease + (1 - RULES.rookie.ease) * clamp((lv - 1) / (RULES.rookie.until - 1), 0, 1);
+
 export function mobStats({ kind, lv, boss = false }, zone, { crowd = 1, power = 1 } = {}) {
   const { hp, attack } = TRAIN_MOBS[kind];
   const pack = crowd > 1 ? RULES.pack : { hp: 1, attack: 1 };
   const rank = boss ? RULES.boss : { hp: 1, attack: 1 };
   const { toughness, might } = RULES.zones[zone];
+  const green = greenness(lv);
   return {
-    hp: Math.round((RULES.hp + RULES.hpPerLevel * (lv - 1)) * hp * toughness * pack.hp * rank.hp * power),
-    attack: (RULES.attack + RULES.attackPerLevel * (lv - 1)) * attack * might * pack.attack * rank.attack * power,
+    hp: Math.round((RULES.hp + RULES.hpPerLevel * (lv - 1)) * hp * toughness * green * pack.hp * rank.hp * power),
+    attack: (RULES.attack + RULES.attackPerLevel * (lv - 1)) * attack * might * green * pack.attack * rank.attack * power,
     accuracy: RULES.accuracy,
   };
 }

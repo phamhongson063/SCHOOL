@@ -290,6 +290,7 @@ export function createMailbox({ onTravel, onClaim = null }) {
     const mail = mails.get(id);
     markRead(id);
     if (mail?.attach && !mail.claimed && event.target.closest('.mail-claim')) {
+      if (mail.attach.pet !== undefined) setOpen(false);
       if (onClaim?.(mail.attach) === false) return;
       mail.claimed = true;
       if (mail.keep) save();

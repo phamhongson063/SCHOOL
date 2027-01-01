@@ -132,6 +132,7 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
   function swapTo(no) {
     pets.lead(self, no);
     const pet = pets.view(self);
+    session.habit = null;
     session.duel.enter(pet);
     enter(pet);
     hud.show(session.duel);
@@ -164,13 +165,30 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
     hud.show(session.duel);
   }
 
+  function usual(skills, qi) {
+    const { habit } = session;
+    if (!habit || habit.type === 'guard') return habit;
+    const ready = skills.filter((skill) => skill.qi <= qi);
+    const skill = ready.find(({ id }) => id === habit.id) ?? ready.find((item) => !item.qi);
+    return skill ? { type: 'skill', skill } : null;
+  }
+
   async function myTurn() {
     const { duel, pet, foes } = session;
     view = 'plan';
     foes.forEach((actor, who) => (actor.charged = duel.foes[who].hp > 0 && duel.foes[who].intent === 'heavy'));
     hud.show(duel);
     hud.intend(duel);
-    const picked = await choice((pick) => hud.choose({ skills: trainSkills(pet), qi: duel.me.qi, mates: mates(), aim: aimAt }, pick));
+    const skills = trainSkills(pet);
+    let picked = usual(skills, duel.me.qi);
+    let correct = null;
+    hud.fresh();
+    while (correct === null) {
+      picked ??= await choice((pick) => hud.choose({ skills, qi: duel.me.qi, mates: mates(), aim: aimAt }, pick));
+      if (picked.type === 'flee' || picked.type === 'swap') break;
+      correct = await hud.ask(session.deck, { move: picked.skill, aim: aimAt, onPick: (right) => (right ? sounds.correct() : sounds.wrong()) });
+      if (correct === null) picked = null;
+    }
     if (picked.type === 'flee') return 'flee';
     if (picked.type === 'swap') {
       keepHealth();
@@ -178,7 +196,7 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
       await pause(0.9);
       return null;
     }
-    const correct = await hud.ask(session.deck, (right) => (right ? sounds.correct() : sounds.wrong()));
+    session.habit = picked.type === 'guard' ? { type: 'guard' } : { type: 'skill', id: picked.skill.id };
     if (picked.type === 'guard') {
       report(duel.guard(correct));
       fx.play('aegis', () => session && middle('me'), () => session && middle('me'), correct ? 0x8fe8ff : 0x9a9aa8, 0.6);
@@ -211,8 +229,7 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
     session.duel = new TrainDuel({ pet, foes, zone, power: mode.power });
     hud.show(session.duel);
     if (mode.power > 1) {
-      foes.forEach((foe, who) => fx.struck(middle('foe', who), HURT_COLOR, mode.power));
-      fx.shake(0.3);
+      session.foes.forEach((actor) => actor.act('cast', BACK, 1));
     }
     hud.say(mode.name);
     await pause(0.7);
@@ -255,7 +272,9 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
     const gifts = Object.entries(stones).map(([stone, count]) => ` · +${count} ${ITEMS[stoneId(stone)].icon}`).join('');
     sounds.correct();
     hud.say(`Thắng rồi! ${gain > 0 ? `+${gain} exp` : 'Hết lượt exp hôm nay'}${gifts}`);
-    await pause(2.4);
+    await pause(0.6);
+    if (gain > 0) hud.burst(onScreen('me'), `+${gain} exp`, 'exp');
+    await pause(1.8);
     if (levels > 0) {
       hud.say(`${pet.name} lên Lv ${pets.view(self).lv}!`);
       fx.caught(middle('me'));
@@ -276,7 +295,7 @@ export function createTrainBattle({ scene, self, purse, field, fx, hud, sounds, 
   async function run(encounter) {
     const { foes, zone } = encounter;
     const pet = pets.view(self);
-    session = { encounter, pet, me: null, foes: [], duel: new TrainDuel({ pet, foes, zone }) };
+    session = { encounter, pet, me: null, foes: [], habit: null, duel: new TrainDuel({ pet, foes, zone }) };
     hud.wipe();
     await pause(WIPE);
     look.hold();

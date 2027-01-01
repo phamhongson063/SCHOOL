@@ -3,10 +3,10 @@ import { createBubble } from './bubble.js';
 import { createBlobShadow } from './groundfx.js';
 import { blockedBy, stepToward } from './petAvoid.js';
 import { easeAltitude, flyAmount } from './petFlight.js';
-import { CHASE, HUB, LODGER_SPOTS, SWING } from './petHousePlan.js';
+import { CHASE, HUBS, LODGER_SPOTS, POD_FIT, SWING } from './petHousePlan.js';
 import { pets } from './petHome.js';
 import { lodgersOf, settleLodgers } from './petLodgers.js';
-import { createPetModel, hasPetModel, petFlies, petHeight } from './petModel.js';
+import { createPetModel, hasPetModel, petFlies, petGirth, petHeight } from './petModel.js';
 import { petRadius } from './petYield.js';
 import { STAND, phaseStep, turnOf } from './petPose.js';
 import { Batch, shapes } from './toon.js';
@@ -24,6 +24,7 @@ const FLY_HEIGHT = 1.1;
 const BUBBLE_ABOVE = 0.38;
 const NAME_COLOR = '#ffe9c9';
 const BLINK = { every: 3.4, span: 0.13 };
+const POD_ROOM = 1.15;
 const ROPE = 0xd9bd8a;
 
 const spotOf = (id) => {
@@ -33,13 +34,16 @@ const spotOf = (id) => {
 const zoneOf = (id) => id.split(':')[0];
 const entryOf = (spot) => (spot.act === 'chase' ? { x: spot.x - CHASE.radius, z: spot.z } : spot);
 
+const sideOf = ({ x }) => (x < 0 ? 'left' : 'right');
+const crossing = (from, to) => (sideOf(from) === sideOf(to) ? [HUBS[sideOf(from)]] : [HUBS[sideOf(from)], HUBS.back, HUBS[sideOf(to)]]);
+
 function route(from, to) {
   const spot = spotOf(to);
   const legs = [];
   if (from) {
     const old = spotOf(from);
     legs.push({ ...old.gate, y: FLOOR, hop: old.act !== 'chase' && old.act !== 'eat' });
-    if (zoneOf(from) !== zoneOf(to)) legs.push({ ...HUB, y: FLOOR });
+    if (zoneOf(from) !== zoneOf(to)) legs.push(...crossing(old, spot).map((hub) => ({ ...hub, y: FLOOR })));
   }
   legs.push({ ...spot.gate, y: FLOOR }, { ...entryOf(spot), y: spot.y || FLOOR, hop: spot.act !== 'chase' && spot.act !== 'eat' });
   return legs;
@@ -81,13 +85,12 @@ export function createPetHouseLife({ owners, petsOf }) {
   function createView(pet, id) {
     const model = createPetModel(pet.species, pet.coat, pet.form);
     const bubble = createBubble();
-    bubble.sprite.position.y = model.height + BUBBLE_ABOVE;
-    model.group.add(bubble.sprite);
+    root.add(bubble.sprite);
     if (pet.owner) bubble.setName(pet.name, NAME_COLOR);
     if (pet.health < 0.995) bubble.setHealth({ hp: pet.health, max: 1 });
     const spot = spotOf(id);
     const at = entryOf(spot);
-    const view = { pet, id, model, bubble, shadow: createBlobShadow(root, 0.22), flies: petFlies(pet.species), x: at.x, y: spot.y || FLOOR, z: at.z, facing: spot.facing, tilt: 0, legs: [], hop: null, state: { ...STAND }, phase: 0, seed: Math.random() * 20, altitude: 0, speed: 0, angle: -Math.PI / 2, way: 1, radius: petRadius(petHeight(pet.species, pet.form)), cheerUntil: 0 };
+    const view = { pet, id, model, bubble, shadow: createBlobShadow(root, 0.22), flies: petFlies(pet.species), x: at.x, y: spot.y || FLOOR, z: at.z, facing: spot.facing, tilt: 0, legs: [], hop: null, state: { ...STAND }, phase: 0, seed: Math.random() * 20, altitude: 0, size: 1, fit: Math.min(1, POD_FIT / model.height, POD_ROOM / petGirth(pet.species, pet.form)), speed: 0, angle: -Math.PI / 2, way: 1, radius: petRadius(petHeight(pet.species, pet.form)), cheerUntil: 0 };
     root.add(model.group);
     views.set(pet.key, view);
     return view;
@@ -97,7 +100,7 @@ export function createPetHouseLife({ owners, petsOf }) {
     view.bubble.hide();
     view.bubble.setHealth(null);
     view.bubble.setName('');
-    root.remove(view.model.group, view.shadow.mesh);
+    root.remove(view.model.group, view.bubble.sprite, view.shadow.mesh);
     view.shadow.mesh.geometry.dispose();
     view.shadow.mesh.material.dispose();
     views.delete(view.pet.key);
@@ -249,6 +252,10 @@ export function createPetHouseLife({ owners, petsOf }) {
     model.setPose({ ...view.state, t: age, phase: view.phase, hop: Math.max(joy, view.hop ? 1 : 0), blink: age % BLINK.every < BLINK.span ? 1 : 0, fly: flyAmount(view.altitude) });
     model.group.position.set(view.x, view.y + lift, view.z);
     model.group.rotation.set(view.tilt, view.facing, 0, 'YXZ');
+    const curled = zoneOf(view.id) === 'heal' && !view.legs.length ? view.fit : 1;
+    view.size += (curled - view.size) * k;
+    model.group.scale.setScalar(view.size);
+    view.bubble.sprite.position.set(view.x, view.y + lift + model.height * view.size + BUBBLE_ABOVE, view.z);
     view.shadow.place(view.x, view.hop ? FLOOR : Math.min(view.y, spotOf(view.id).y + FLOOR), view.z, lift);
     view.bubble.update(t);
   }
@@ -271,6 +278,10 @@ export function createPetHouseLife({ owners, petsOf }) {
       return moving;
     },
     petOf: (key) => views.get(key)?.pet ?? null,
+    spotOf(key) {
+      const view = views.get(key);
+      return view ? { x: view.x, y: view.y, z: view.z, facing: view.facing } : null;
+    },
     occupied: (id) => [...views.values()].some((view) => view.id === id && !view.legs.length),
     groups: () => [...views.values()].map((view) => view.model.group),
     keyAt(object) {

@@ -70,7 +70,7 @@ const HALL_PLOTS = [
   { side: 'north', x: 104.2, edge: 0, tree: false, beds: [['hoc-3', 9, 5286]] },
   { side: 'north', x: 123, edge: 0, beds: [['hoc-4', 10, 5299]] },
   { side: 'north', x: 143.5, edge: 0, beds: [['hoc-5', 10, 5312]] },
-  { side: 'north', x: 168, edge: 0, beds: [['hoc-6', 10, 5325]] },
+  { side: 'north', x: 148.2, edge: 0, tree: false, beds: [['hoc-6', 10, 5325]] },
   { side: 'north', x: 86.5, edge: -21.4, beds: [['loto-1', 10, 5338], ['loto-2', 10, 5351]] },
 ];
 

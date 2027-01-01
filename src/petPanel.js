@@ -1,6 +1,6 @@
 import { PET } from './config.js';
 import { closable, el } from './dialog.js';
-import { ITEMS, stoneId } from './inventory.js';
+import { ITEMS } from './inventory.js';
 import { paintIcon } from './itemArt.js';
 import { petCards } from './petCards.js';
 import { pets } from './petHome.js';
@@ -29,12 +29,10 @@ export const starText = (stars) => '★'.repeat(stars) + '☆'.repeat(PET.stars.
 const TABS = [
   { key: 'care', icon: '🍖', name: 'Chăm sóc' },
   { key: 'skills', icon: '⚔️', name: 'Chiêu' },
-  { key: 'evolve', icon: '✨', name: 'Tiến hóa' },
 ];
-const FORM_NAME = { cub: 'Nhỏ', grown: 'Lớn', fierce: 'Hầm hố', spirit: 'Linh khí' };
 const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
-export function createPetPanel({ purse, portrait, onCards, busy = () => false, sounds = null, altar }) {
+export function createPetPanel({ purse, portrait, onCards, busy = () => false, sounds = null }) {
   const dialog = document.getElementById('petDialog');
   const part = (name) => document.getElementById(name);
   const title = part('petTitle');
@@ -167,77 +165,7 @@ export function createPetPanel({ purse, portrait, onCards, busy = () => false, s
     return [stroke, stock.length ? grid : el('p', 'pet-empty', 'Hết đồ ăn cho thú.')];
   }
 
-  function formFace(pet, form, state) {
-    const node = el('div', `form-step ${state}`);
-    const art = portrait({ ...pet, form });
-    if (art) {
-      const img = el('img');
-      img.src = art;
-      img.alt = '';
-      img.draggable = false;
-      const frame = el('span', 'form-face');
-      frame.append(img);
-      node.append(frame);
-    }
-    node.append(el('span', '', FORM_NAME[form]));
-    return node;
-  }
-
-  function evolvePage(pet) {
-    const final = pet.form === 'fierce' || pet.form === 'spirit';
-    const path = el('div', 'form-path');
-    const stateOf = (form) => (pet.form === form ? 'now' : (form === 'cub' && pet.form !== 'cub') || (form === 'grown' && final) ? 'past' : 'next');
-    const ends = el('div', 'form-ends');
-    ends.append(...(final ? [pet.form] : ['fierce', 'spirit']).map((form) => formFace(pet, form, stateOf(form))));
-    path.append(formFace(pet, 'cub', stateOf('cub')), el('span', 'form-arrow', '›'), formFace(pet, 'grown', stateOf('grown')), el('span', 'form-arrow', '›'), ends);
-    if (final) return [path];
-    const lean = el('div', 'lean-row');
-    const total = pet.fierce + pet.spirit || 1;
-    const fire = el('span', 'lean-fire');
-    fire.style.width = `${pet.fierce + pet.spirit > 0 ? Math.round((pet.fierce / total) * 100) : 50}%`;
-    const track = el('span', 'lean-track');
-    track.append(fire);
-    lean.append(el('span', '', `🔥 ${Math.floor(pet.fierce)}`), track, el('span', '', `${Math.floor(pet.spirit)} ✨`));
-    const aim = pet.form === 'cub' ? 'grown' : 'fierce';
-    const need = PET.levels.findIndex((least) => least >= (pet.form === 'cub' ? PET.evolve.grown : PET.evolve.final));
-    const chips = el('div', 'need-row');
-    const chip = (text, done) => el('span', done ? 'need-chip done' : 'need-chip', text);
-    chips.append(chip(`💗 ${Math.min(need, Math.floor(pet.hearts))}/${need}`, pet.hearts >= need));
-    for (const [stone, count] of Object.entries(PET.evolveCost[pet.next ?? aim])) {
-      const held = purse.count(stoneId(stone));
-      chips.append(chip(`${ITEMS[stoneId(stone)].icon} ${Math.min(held, count)}/${count}`, held >= count));
-    }
-    if (away(pet)) {
-      const join = el('button', 'evolve-button', 'Dắt theo');
-      join.type = 'button';
-      join.disabled = busy() || pet.inCare;
-      join.addEventListener('click', () => {
-        if (!pets.lead(purse.id, pet.no)) return;
-        focus = null;
-        sounds?.pop();
-        render();
-      });
-      return [path, lean, chips, join];
-    }
-    const ready = !!pets.evolveNeeds(purse)?.ready;
-    const here = altar.near();
-    const evolve = el('button', 'evolve-button', ready && !here ? '📍 Tới bệ đá' : '✨ Tiến hóa');
-    evolve.type = 'button';
-    evolve.disabled = !ready;
-    evolve.addEventListener('click', () => {
-      if (!altar.near()) {
-        dialog.close();
-        altar.go();
-        return;
-      }
-      if (!pets.evolve(purse)) return;
-      sounds?.correct();
-      dialog.close();
-    });
-    return [path, lean, chips, evolve];
-  }
-
-  const PAGES = { skills: skillPage, care: carePage, evolve: evolvePage };
+  const PAGES = { skills: skillPage, care: carePage };
 
   function render() {
     if (!dialog.open) return;
@@ -248,7 +176,7 @@ export function createPetPanel({ purse, portrait, onCards, busy = () => false, s
     }
     const gifts = petCards.sealed(purse) + petCards.list(purse.id).length;
     const mates = pets.list(purse.id);
-    const key = JSON.stringify([tab, altar.near(), chosen, gifts, busy(), mates.map(({ no, lead, form, restLeft }) => [no, lead, form, restLeft > 0]), { ...pet, restLeft: Math.ceil(pet.restLeft), health: Math.round(pet.health * 100), careWait: 0, boardGrown: 0, fullness: Math.round(pet.fullness), hearts: pet.hearts.toFixed(2), bond: 0 }, Object.keys(PET.foods).map((item) => purse.count(item)), Object.keys(PET.stones).map((stone) => purse.count(stoneId(stone)))]);
+    const key = JSON.stringify([tab, chosen, gifts, busy(), mates.map(({ no, lead, form, restLeft }) => [no, lead, form, restLeft > 0]), { ...pet, restLeft: Math.ceil(pet.restLeft), health: Math.round(pet.health * 100), careWait: 0, boardGrown: 0, fullness: Math.round(pet.fullness), hearts: pet.hearts.toFixed(2), bond: 0 }, Object.keys(PET.foods).map((item) => purse.count(item))]);
     if (key === shown) return;
     shown = key;
     const { hp, attack, accuracy } = petStats(pet);
@@ -306,5 +234,9 @@ export function createPetPanel({ purse, portrait, onCards, busy = () => false, s
       return true;
     },
     refresh: render,
+    repaint() {
+      shown = '';
+      render();
+    },
   };
 }

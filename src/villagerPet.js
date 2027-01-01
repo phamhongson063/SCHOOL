@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BORED, ENERGY, MIND, PET, VILLAGER } from './config.js';
 import { isOpenAt } from './clock.js';
-import { charmId } from './inventory.js';
+import { charmId, stoneId } from './inventory.js';
 import { pickWeighted } from './lifeRules.js';
 import { petCards } from './petCards.js';
 import { pets } from './petHome.js';
@@ -16,11 +16,13 @@ import { bossLeft, trainSpoils } from './trainSpoils.js';
 import { between, hashText, makeRandom } from './random.js';
 import { priceOf } from './trade.js';
 import { townWorks } from './townWorks.js';
+import { treeChoices, treeWeight, washOdds } from './petTree.js';
 import { traits } from './traits.js';
 
 const STROKE_KEY = 'pet:stroke';
 const BOARD_KEY = 'pet:board';
-const ALTAR_SECONDS = 2;
+const ALTAR_SECONDS = 0.6;
+const RITE_SECONDS = 8;
 const CARE_KEY = 'pet:care';
 const TRAIN_KEY = 'pet:train';
 const TRAIN_TASK = 'petTrain';
@@ -37,6 +39,7 @@ const CHARM_BUDGET = 12;
 const OUTCOME_ICON = { caught: '📜', beaten: '💪', escape: '💪', faint: '💤' };
 const CATCH_MINUTES = MIND.huntSeconds / 60;
 
+const treeKey = ({ id }) => `pet:tree:${id}`;
 const hourOf = (now) => Math.floor(now / 60);
 const luck = (kind, id, hour) => makeRandom(hashText(`pet:${kind}:${hour}:${id}`))();
 
@@ -225,7 +228,14 @@ export class PetBehavior {
   goPetAltar() {
     const { stand, at } = this.town.petCenter.spots.altar;
     this.visitPetSpot(new THREE.Vector3(stand.x + between(-0.9, 0.9), 0, stand.z + between(0, 0.7)), at, ALTAR_SECONDS, () => {
-      if (pets.evolve(this.purse, this.town.context.minutes)) this.say(PET_ICON.evolve, 1.8);
+      const evolve = () => {
+        const done = pets.evolve(this.purse, this.town.context.minutes);
+        if (done) this.say(PET_ICON.evolve, 1.8);
+        return done;
+      };
+      if (this.town.petRite?.(this.id, pets.evolveNeeds(this.purse, this.town.context.minutes)?.form, evolve)) return RITE_SECONDS;
+      evolve();
+      return 0;
     });
   }
 
@@ -260,8 +270,9 @@ export class PetBehavior {
       then: () => {
         this.lookAt = at;
         this.wait(seconds, () => {
-          use();
-          leave();
+          const linger = use();
+          if (linger > 0) this.wait(linger, leave);
+          else leave();
         });
       },
       fail: leave,
@@ -362,12 +373,27 @@ export class PetBehavior {
     return fed;
   }
 
+  growTree(pet, now, hour) {
+    const { price, reserve } = PET.tree.wash;
+    if (luck('wash', this.id, hour) < washOdds(pet)) {
+      if (!(this.purse.count(stoneId('wash')) > 0) && this.purse.money >= price * reserve) pets.buyWash(this.purse);
+      pets.wash(this.purse, pet.no);
+    }
+    for (let left = pets.one(this.id, pet.no, now).treeLeft; left > 0; left--) {
+      const current = pets.one(this.id, pet.no, now);
+      const pick = pickWeighted(treeChoices(current).map((node) => ({ node, weight: treeWeight(node, current) * traits.fresh(this.id, treeKey(node), now) })));
+      if (!pick || !pets.raiseNode(this.id, pet.no, pick.node.id, now)) return;
+      traits.tire(this.id, treeKey(pick.node), now);
+    }
+  }
+
   carePet(ctx) {
     const hour = hourOf(ctx.minutes);
     if (this.petHour === hour) return null;
     this.petHour = hour;
     const pet = pets.view(this.id, ctx.minutes);
     if (!pet) return null;
+    this.growTree(pet, ctx.minutes, hour);
     if (this.tendCards()) return 'card';
     if (this.feedsPet(pet, ctx.minutes, hour)) return 'feed';
     return this.strokesPet(pet, ctx.minutes, hour) ? 'stroke' : null;

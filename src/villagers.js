@@ -293,12 +293,12 @@ export class Town {
     const fx = Math.sin(facing);
     const fz = Math.cos(facing);
     let turn = 0;
-    const consider = (pos) => {
+    const consider = (pos, bulk = 0) => {
       const dx = pos.x - position.x;
       const dz = pos.z - position.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 1e-3 || d > range || d > remaining) return;
-      const ahead = (dx * fx + dz * fz) / d;
+      const d = Math.max(0.01, Math.hypot(dx, dz) - bulk);
+      if (Math.hypot(dx, dz) < 1e-3 || d > range || d > remaining) return;
+      const ahead = (dx * fx + dz * fz) / (d + bulk);
       if (ahead < 0.35) return;
       const side = dx * fz - dz * fx;
       const strength = (1 - d / range) * ahead;
@@ -308,6 +308,7 @@ export class Town {
       if (other !== self && other.visible) consider(other.position);
     }
     for (const point of this.beast?.spine() ?? []) consider(point);
+    for (const pet of this.bulkyPets?.() ?? []) if (Math.abs(pet.y - position.y) < 1.6) consider(pet, pet.radius);
     if (includePlayer && this.player && this.player.posture === 'free') consider(this.player.position);
     turn = clamp(turn, -1.1, 1.1);
     if (blocked && turn && blocked(facing + turn) && !blocked(facing - turn)) return -turn;

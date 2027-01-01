@@ -68,6 +68,36 @@ export class PartList {
     this.grid(bone, glow, list);
   }
 
+  tube(bone, { points, width, stops, glow = false, segments = 20, sides = 7 }) {
+    const at = (t) => {
+      const f = Math.min(points.length - 1.0001, Math.max(0, t * (points.length - 1)));
+      const i = Math.floor(f);
+      const u = f - i;
+      const [a, b, c, d] = [-1, 0, 1, 2].map((k) => points[Math.min(points.length - 1, Math.max(0, i + k))]);
+      return b.map((_, n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * u + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * u * u + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * u ** 3));
+    };
+    let side = null;
+    const list = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const tangent = unit(add(at(Math.min(1, t + 0.01)), at(Math.max(0, t - 0.01)), -1));
+      const guide = side ?? (Math.abs(tangent[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]);
+      side = unit(add(guide, tangent, -dot(guide, tangent)));
+      const up = cross(tangent, side);
+      const wide = width(t);
+      const tint = mixStops(stops, t);
+      const middle = at(t);
+      list.push(
+        Array.from({ length: sides }, (_, k) => {
+          const angle = (k / sides) * TAU;
+          const normal = add(scale(side, Math.cos(angle)), up, Math.sin(angle));
+          return { at: add(middle, normal, wide), normal, tint };
+        }),
+      );
+    }
+    this.grid(bone, glow, list);
+  }
+
   lens(bone, { at, normal, along = [0, 1, 0], size, stretch = 1, depth = 0.35, color, glow = true }) {
     const out = unit(normal);
     const side = unit(cross(along, out));

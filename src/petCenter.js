@@ -8,9 +8,10 @@ import { pooledLight } from './lightPool.js';
 import { createPetAltar } from './petAltar.js';
 import { pets } from './petHome.js';
 import { createPetHouseLife } from './petHouseLife.js';
-import { ALTAR, CARE_PODS, CARE_STAND, DOORWAY, HOUSE_OBSTACLES, KEEPER_SPOT, KITCHEN, PET_HOUSE, PORCH, boxOf, hiddenSides, inPetHouse, toWorld } from './petHousePlan.js';
+import { ALTAR, CARE_PODS, CARE_STAND, COMPUTERS, DOORWAY, HOUSE_OBSTACLES, KEEPER_SPOT, KITCHEN, PET_HOUSE, PORCH, boxOf, hiddenSides, inPetHouse, toWorld } from './petHousePlan.js';
 import { createPetHouseRooms } from './petHouseRooms.js';
 import { createPetHouseTech } from './petHouseTech.js';
+import { createPetStation } from './petStation.js';
 import { createPetHouseShell } from './petHouseShell.js';
 import { freeze } from './toon.js';
 import { townWorks } from './townWorks.js';
@@ -26,10 +27,9 @@ const QUEUE = [
 ];
 const PEEK_DISTANCE = 26;
 const SIGHT_DISTANCE = 150;
-const ALTAR_REACH = 5;
 const LIGHTS = [
-  { at: { x: 0, z: -5.2 }, y: 3.7, color: 0xffdfae, intensity: 26, distance: 15 },
-  { at: { x: 0, z: -12 }, y: 3.2, color: 0xe6d2ff, intensity: 18, distance: 13 },
+  { at: { x: 0, z: -5.2 }, y: 5.2, color: 0xffdfae, intensity: 44, distance: 21 },
+  { at: { x: 0, z: -14 }, y: 5.4, color: 0xe6d2ff, intensity: 34, distance: 20 },
 ];
 const LINES = ['Đem bé nào tới vậy?', 'Để mình xem bé này nhé.', 'Bé nào cũng dễ thương hết!'];
 const INSIDE = { x: PET_HOUSE.half - 0.7, back: 0.7 - PET_HOUSE.depth, front: -0.6 };
@@ -46,23 +46,25 @@ const within = (root, object) => {
   return false;
 };
 
-export function createPetCenter(scene, { owners = () => [], whereIs = () => null, visitor = () => null, crowd = () => [], walkable = () => true } = {}) {
+export function createPetCenter(scene, { owners = () => [], visitor = () => null, crowd = () => [], walkable = () => true } = {}) {
   const shell = createPetHouseShell(PET_CENTER_NAME);
   const rooms = createPetHouseRooms();
   const life = createPetHouseLife({ owners, petsOf: (id) => pets.list(id) });
   const altar = createPetAltar();
   const tech = createPetHouseTech();
+  const station = createPetStation();
   const root = new THREE.Group();
   root.position.set(PET_HOUSE.x, 0, PET_HOUSE.front);
   const inside = new THREE.Group();
   const lampGlow = createLanternGlow(shell.lamps.map((position) => ({ position, tint: 0xffc070 })));
-  inside.add(rooms.group, tech.group, altar.group, life.root);
+  inside.add(rooms.group, tech.group, station.group, altar.group, life.root);
   root.add(shell.group, lampGlow.object, inside);
   scene.add(root);
   root.updateMatrixWorld(true);
   freeze(shell.group);
   freeze(rooms.group);
   freeze(tech.still);
+  freeze(station.still);
 
   const at = placeOf(KEEPER_SPOT);
   const { facing } = KEEPER_SPOT;
@@ -92,13 +94,8 @@ export function createPetCenter(scene, { owners = () => [], whereIs = () => null
     shell.parts.conceal(sides);
     rooms.parts.conceal(sides);
     tech.screen.visible = !sides.has('left');
+    station.group.visible = !sides.has('right');
   }
-
-  pets.onChange((id, kind) => {
-    if (kind !== 'evolve') return;
-    const body = whereIs(id);
-    if (body && Math.hypot(body.x - altarAt.x, body.z - altarAt.z) < ALTAR_REACH) altar.flare(clock);
-  });
 
   const nearby = () =>
     crowd()
@@ -110,9 +107,10 @@ export function createPetCenter(scene, { owners = () => [], whereIs = () => null
     const lz = z - PET_HOUSE.front;
     if (Math.abs(lx) > INSIDE.x || lz < INSIDE.back || lz > INSIDE.front) return lz > 0 && y < LOW ? null : 'desk';
     if (Math.hypot(lx - ALTAR.x, lz - ALTAR.z) < ALTAR.radius + 0.25 && y > 0.05) return 'altar';
-    if (lx < CARE_PODS[0].x + 0.95 && lz > CARE_PODS.at(-1).z - 0.6 && y > 0.06 && y < 1.8) return 'care';
-    if (lx < -6.2 && lz > -8.9 && lz < -6.2 && y > LOW) return 'desk';
-    if (lx > 4.2 && lz > -7.9 && lz < -3.1 && y > 0.06 && y < 2.8) return 'kitchen';
+    if (lx < CARE_PODS[0].x + 1.15 && lz > CARE_PODS.at(-1).z - 1.2 && y > 0.06 && y < 2.4) return 'care';
+    if (lx < KEEPER_SPOT.x + 1.5 && Math.abs(lz - KEEPER_SPOT.z) < 1.4 && y > LOW) return 'desk';
+    if (lx > COMPUTERS.x - COMPUTERS.deep && Math.abs(lz - COMPUTERS.z) < COMPUTERS.half && y > 0.06) return 'computer';
+    if (lx > KITCHEN.x - 2.2 && Math.abs(lz - KITCHEN.z) < 2.6 && y > 0.06 && y < 2.8) return 'kitchen';
     return null;
   }
 
@@ -127,17 +125,19 @@ export function createPetCenter(scene, { owners = () => [], whereIs = () => null
       altar: { at: altarAt, stand: placeOf(ALTAR.stand) },
       care: { at: placeOf({ x: CARE_PODS[0].x, z: CARE_STAND.z }), stand: placeOf(CARE_STAND) },
       kitchen: { at: placeOf(KITCHEN), stand: placeOf(KITCHEN.stand) },
+      computer: { at: placeOf(COMPUTERS), stand: placeOf(COMPUTERS.stand) },
     },
     obstacles: HOUSE_OBSTACLES.map(boxOf),
     attend: attention.attend,
     release: attention.release,
     get clickables() {
-      return root.visible ? [...shell.parts.shown(), ...(inside.visible ? [...rooms.parts.shown(), tech.still, ...(present ? [keeper] : []), ...life.groups()] : [])] : [];
+      return root.visible ? [...shell.parts.shown(), ...(inside.visible ? [...rooms.parts.shown(), tech.still, ...(station.group.visible ? [station.still] : []), ...(present ? [keeper] : []), ...life.groups()] : [])] : [];
     },
     targetOf({ object, point }) {
       const key = inside.visible ? life.keyAt(object) : null;
       if (key !== null) return { kind: 'lodger', key };
       if (within(keeper, object)) return { kind: 'desk' };
+      if (within(station.group, object)) return { kind: 'computer' };
       if (!within(shell.group, object) && !within(rooms.group, object) && !within(tech.still, object)) return null;
       const kind = spotAt(point);
       return kind && { kind };
@@ -147,8 +147,10 @@ export function createPetCenter(scene, { owners = () => [], whereIs = () => null
     },
     showWhole: () => conceal(NOTHING),
     lodgerOf: (key) => life.petOf(key),
+    lodgerSpot: (key) => life.spotOf(key),
     lodgerGroups: () => life.groups(),
     cheer: (key) => life.cheer(key, clock),
+    flare: (color) => altar.flare(clock, color),
     moving: () => indoors && (life.moving || altar.flaring),
     spotFor(id, from, speed) {
       const slot = claims.claim(id, clock, claimHold(from, at, speed));
@@ -183,6 +185,7 @@ export function createPetCenter(scene, { owners = () => [], whereIs = () => null
       rooms.setNight(night);
       for (const { light, intensity } of lights) light.intensity = night * intensity;
       altar.update(dt, t);
+      station.update(t, { lodgers: life.groups().length, tended: CARE_PODS.filter((_, i) => life.occupied(`heal:${i}`)).length });
       tech.update(t, { tended: CARE_PODS.map((_, i) => life.occupied(`heal:${i}`)) });
       life.update(dt, t, { minutes, night: night > 0.5, people: nearby(), walkable: (x, z) => walkable(PET_HOUSE.x + x, PET_HOUSE.front + z) });
       attention.update(t);

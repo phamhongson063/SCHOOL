@@ -5,7 +5,24 @@ import { pickWeighted } from './lifeRules.js';
 
 export const PET_ICON = { feed: '🍖', stroke: '💗', evolve: '✨', card: '🎴' };
 
-export const PET_FORMS = ['cub', 'grown', 'fierce', 'spirit'];
+export const LINES = { fierce: ['fierce', 'warlord', 'overlord'], spirit: ['spirit', 'celestial', 'divine'] };
+export const PET_FORMS = ['cub', 'grown', ...LINES.fierce, ...LINES.spirit];
+export const lineOf = (form) => Object.values(LINES).find((line) => line.includes(form)) ?? null;
+const afterForm = (form) => {
+  const line = lineOf(form);
+  return line?.[line.indexOf(form) + 1] ?? null;
+};
+export const FORM_NEEDS = {
+  grown: { bond: PET.evolve.grown, lv: PET.evolve.levels[0] },
+  fierce: { bond: PET.evolve.final, lv: PET.evolve.levels[1] },
+  spirit: { bond: PET.evolve.final, lv: PET.evolve.levels[1] },
+  warlord: { bond: PET.evolve.apex, lv: PET.evolve.levels[2] },
+  celestial: { bond: PET.evolve.apex, lv: PET.evolve.levels[2] },
+  overlord: { bond: PET.evolve.apex, lv: PET.evolve.levels[3] },
+  divine: { bond: PET.evolve.apex, lv: PET.evolve.levels[3] },
+};
+export const heartLevel = (bond) => PET.levels.findIndex((least) => least >= bond);
+export const isFinal = (form) => lineOf(form)?.at(-1) === form;
 const PATHS = ['fierce', 'spirit'];
 
 const MAX_BOND = PET.levels.at(-1);
@@ -51,6 +68,7 @@ export const newPet = ({ no, species, now, rand = Math.random }) => ({
   gained: { day: null, exp: 0, by: {} },
   starter: false,
   skills: {},
+  tree: {},
   path: freshPath(),
 });
 
@@ -151,10 +169,9 @@ export function rollStones(species, rand = Math.random) {
   return found;
 }
 
-export function nextForm({ form, bond, path }) {
-  if (form === 'cub') return bond >= PET.evolve.grown ? 'grown' : null;
-  if (form !== 'grown' || bond < PET.evolve.final) return null;
-  return path.fierce > path.spirit ? 'fierce' : 'spirit';
+export function nextForm({ form, bond, path, lv }) {
+  const next = form === 'cub' ? 'grown' : form === 'grown' ? (path.fierce > path.spirit ? 'fierce' : 'spirit') : afterForm(form);
+  return !!next && bond >= FORM_NEEDS[next].bond && lv >= FORM_NEEDS[next].lv ? next : null;
 }
 
 export const levelOf = (bond) => PET.levels.findLastIndex((least) => bond >= least);

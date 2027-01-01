@@ -266,7 +266,11 @@ function titan() {
   return list.parts;
 }
 
+const VOID = { fur: [0x140c28, 0x3a2468, 0x7048b0], dark: [0x06040e, 0x1a1030], pale: [0xb090d8, 0xe8d0ff], flame: [0x3a0a5a, 0xa81ec0, 0xff5ad8, 0xffd0f4], glow: 0xff6ae0, horn: [0x0c0818, 0x4a2a80, 0xe08aff] };
+const beast = (species, scale) => ({ species, form: 'warlord', look: { name: 'void', tone: VOID, grain: 1.22, scale } });
+export const BEASTS = { phantom: beast('fox', 0.82), colossus: beast('corgi', 0.86), tyrant: beast('tiger', 0.84) };
+
 const MAKERS = { shroom, bat, geode, beetle, wisp, jelly, crab, drake: () => mobParts('dragon'), brute: () => mobParts('bear'), titan };
-export const mobHeight = { shroom: 1.1, bat: 0.95, geode: 1.05, beetle: 0.9, wisp: 1, jelly: 1.3, crab: 0.85, drake: 0.95, brute: 0.95, titan: 1.9 };
+export const mobHeight = { phantom: 1.25, colossus: 1.2, tyrant: 1.3, shroom: 1.1, bat: 0.95, geode: 1.05, beetle: 0.9, wisp: 1, jelly: 1.3, crab: 0.85, drake: 0.95, brute: 0.95, titan: 1.9 };
 
 export const trainMobParts = (kind) => MAKERS[kind]();

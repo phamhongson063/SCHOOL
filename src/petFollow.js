@@ -64,6 +64,10 @@ export class PetFollow {
     return best;
   }
 
+  enter({ x, y, z, facing }) {
+    Object.assign(this, { x, y, z, facing, speed: 0, trail: [], chasing: false, placed: true });
+  }
+
   place(owner) {
     const spot = this.spotBeside(owner) ?? owner;
     this.x = spot.x;
@@ -137,7 +141,8 @@ export class PetFollow {
       this.speed = 0;
       this.turn(Math.atan2(post.face.x - this.x, post.face.z - this.z), dt);
     }
-    const floor = this.floorAt(this.x, this.z) ?? this.y;
+    const raised = post.rise?.find(([reach]) => gap < reach)?.[1];
+    const floor = raised ?? this.floorAt(this.x, this.z) ?? this.y;
     this.y += (floor - this.y) * (1 - Math.exp(-14 * dt));
   }
 

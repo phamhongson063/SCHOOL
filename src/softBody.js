@@ -111,7 +111,7 @@ export function bonePull(shapes, [x, y, z]) {
 }
 
 export function bodyPart(list, shapes, { limits, cell, paint }) {
-  const { vertices, faces } = wrapField(softField(shapes), limits, cell);
+  const { vertices, faces } = wrapField(softField(shapes), limits, cell * (list.grain ?? 1));
   const tagged = vertices.map((vertex) => ({ ...vertex, bone: bonePull(shapes, vertex.at), tint: paint(vertex) }));
   const part = { bone: null, glow: false, position: [], normal: [], color: [], bones: [] };
   for (const face of faces) for (const i of face) {

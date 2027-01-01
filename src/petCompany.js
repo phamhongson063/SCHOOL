@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { moteTexture } from './arenaIsland.js';
 import { createBubble } from './bubble.js';
 import { createBlobShadow } from './groundfx.js';
 import { pets } from './petHome.js';
 import { PetFollow } from './petFollow.js';
 import { STAND, phaseStep } from './petPose.js';
-import { createPetModel, hasPetModel, petFlies, petHeight } from './petModel.js';
-import { petRadius, yieldAside } from './petYield.js';
+import { createPetModel, hasPetModel, petFlies, petGirth, petHeight } from './petModel.js';
+import { yieldAside } from './petYield.js';
 import { FLIGHT, easeAltitude, flyAmount, landed } from './petFlight.js';
 import { PET_ICON } from './petRules.js';
 import { actAt, startAct } from './petActs.js';
@@ -18,9 +19,11 @@ const GAP = { shy: 1.9, close: 1.15 };
 const TOP_LEVEL = 5;
 const EASE = 7;
 const REACTION = { feed: 2.6, stroke: 2, cheer: 1.6, evolve: 2.6 };
-const MORPH = { gather: 1.5, fade: 0.9, color: { grown: 0xfff3c4, fierce: 0xffb25a, spirit: 0xbdf6ff } };
+const MORPH = { gather: 1.5, fade: 0.9, color: { grown: 0xfff3c4, fierce: 0xffb25a, spirit: 0xbdf6ff, warlord: 0xff7a3a, celestial: 0xffe6a0, overlord: 0xff5a2a, divine: 0xfff6d8 } };
 const HOP = { height: 0.16, beat: 7.5 };
 const POP = 0.3;
+const YIELD_PACE = 2.4;
+const BULKY = 0.5;
 const RECALL = { after: 2.4, shrink: 0.45 };
 const FRAIL = 0.3;
 const BLINK = { every: 3.4, span: 0.13 };
@@ -35,10 +38,11 @@ function villagerBody(member) {
   return { x, y, z, facing: member.facing, speed: seated ? 0 : member.velocity, settled: seated || member.state === 'resting' };
 }
 
-export function createPetCompany({ scene, self, selfBody, members, floorAt, clearAt, crowd = () => [] }) {
+export function createPetCompany({ scene, self, selfBody, members, floorAt, clearAt, crowd = () => [], barred = () => false }) {
   const root = new THREE.Group();
   scene.add(root);
   const views = new Map();
+  const entrances = new Map();
   const lightShape = new THREE.SphereGeometry(1, 24, 16);
   let moving = false;
   let bodies = [];
@@ -52,7 +56,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     bubble.sprite.position.set(0, model.height + BUBBLE_ABOVE, 0);
     model.group.add(bubble.sprite);
     root.add(model.group);
-    const view = { id, pet, model, shadow, bubble, follow: new PetFollow({ floorAt, clearAt: roomAt }), state: { ...STAND }, phase: Math.random() * 6, seed: Math.random() * 20, pop: 0, altitude: 0, flies: petFlies(pet.species), radius: petRadius(petHeight(pet.species, pet.form)), form: pet.form, morph: null, post: null, act: null, reaction: null, refreshAt: 0, shown: true, downAt: null };
+    const view = { id, pet, model, shadow, bubble, follow: new PetFollow({ floorAt, clearAt: roomAt }), state: { ...STAND }, phase: Math.random() * 6, seed: Math.random() * 20, pop: 0, altitude: 0, flies: petFlies(pet.species), radius: petGirth(pet.species, pet.form), form: pet.form, morph: null, post: null, act: null, reaction: null, refreshAt: 0, shown: true, downAt: null };
     view.follow.girth = view.radius;
     views.set(id, view);
     return view;
@@ -68,14 +72,15 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     root.remove(group);
     root.add(view.model.group);
     view.form = pet.form;
-    view.radius = petRadius(petHeight(pet.species, pet.form));
+    view.radius = petGirth(pet.species, pet.form);
     view.follow.girth = view.radius;
   }
 
   function endMorph(view) {
     if (!view.morph) return;
-    root.remove(view.morph.light);
+    root.remove(view.morph.light, view.morph.halo);
     view.morph.light.material.dispose();
+    view.morph.halo.material.dispose();
     view.morph = null;
   }
 
@@ -83,34 +88,42 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     const light = new THREE.Mesh(lightShape, new THREE.MeshBasicMaterial({ color: MORPH.color[pet.form], transparent: true, opacity: 0, depthWrite: false }));
     light.raycast = () => {};
     light.renderOrder = 4;
-    root.add(light);
-    view.morph = { light, from: t, pet, size: petHeight(pet.species, pet.form) };
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: moteTexture(), color: MORPH.color[pet.form], transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.raycast = () => {};
+    halo.renderOrder = 5;
+    root.add(light, halo);
+    view.morph = { halo, light, from: t, pet, size: petHeight(pet.species, pet.form) };
     view.follow.rouse();
   }
 
   function morph(view, t) {
     if (!view.morph) return;
-    const { light, from, pet, size } = view.morph;
+    const { light, halo, from, pet, size } = view.morph;
     const age = t - from;
     const { follow } = view;
     if (age < MORPH.gather) {
       const k = (age / MORPH.gather) ** 2;
-      light.scale.setScalar(size * (0.15 + 0.6 * k) * (1 + Math.sin(age * 22) * 0.06));
-      light.material.opacity = Math.min(1, k * 1.25);
+      light.scale.setScalar(size * (0.2 + 0.5 * k));
+      light.material.opacity = Math.max(0, (k - 0.55) / 0.45) ** 1.5;
+      halo.scale.setScalar(size * (1.2 + 2.6 * k));
+      halo.material.opacity = Math.min(1, k * 1.2);
     } else {
       if (view.form !== pet.form) {
         wearForm(view, pet);
         react(view.id, 'evolve', t);
       }
       const k = Math.min(1, (age - MORPH.gather) / MORPH.fade);
-      light.scale.setScalar(size * (0.75 + k * 0.9));
-      light.material.opacity = (1 - k) ** 1.5;
+      light.scale.setScalar(size * (0.7 + k * 0.5));
+      light.material.opacity = (1 - k) ** 3;
+      halo.scale.setScalar(size * (3.8 + k * 2.4));
+      halo.material.opacity = (1 - k) ** 1.4;
       if (k >= 1) {
         endMorph(view);
         return;
       }
     }
     light.position.set(follow.x, follow.y + view.altitude + size * 0.45, follow.z);
+    halo.position.copy(light.position);
   }
 
   function drop(view) {
@@ -161,7 +174,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
 
   function flightGoal({ follow, flies, post }, body) {
     if (!flies) return 0;
-    if (post) return FLIGHT.hop;
+    if (post) return post.ground ? 0 : FLIGHT.hop;
     if (follow.chasing || body.speed > 0.2) return FLIGHT.cruise;
     return follow.speed > 0 ? FLIGHT.hop : 0;
   }
@@ -208,8 +221,12 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
 
   function makeWay(view, dt) {
     const { follow, radius, altitude } = view;
-    const moved = yieldAside(follow, bodies, { radius, floorAt, dt, altitude });
-    if (moved > 0) follow.stepAside(moved, dt);
+    const { x, z } = follow;
+    const moved = yieldAside(follow, bodies, { radius, floorAt, dt, altitude, push: YIELD_PACE, heed: true });
+    if (moved > 0) {
+      follow.stepAside(moved, dt);
+      if (Math.hypot(follow.x - x, follow.z - z) > 1e-4) follow.turn(Math.atan2(follow.x - x, follow.z - z), dt);
+    }
     bodies.push({ owner: follow, x: follow.x, y: follow.y + altitude, z: follow.z, radius });
   }
 
@@ -242,6 +259,10 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     }
     const view = views.get(id) ?? createView(id, pet);
     show(view, true);
+    if (entrances.has(id)) {
+      view.follow.enter(entrances.get(id));
+      entrances.delete(id);
+    }
     refresh(view, t);
     if (view.pet.form !== view.form && !view.morph) startMorph(view, view.pet, t);
     const gap = GAP.shy + (GAP.close - GAP.shy) * (view.pet.level / TOP_LEVEL) + Math.max(0, view.radius - 0.28);
@@ -276,6 +297,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
   return {
     root,
     bodies: () => bodies,
+    bulky: () => bodies.filter((body) => body.owner && body.radius > BULKY),
     moving: () => moving,
     get clickables() {
       return [...views.values()].filter((view) => view.shown).map((view) => view.model.group);
@@ -285,6 +307,9 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
       return null;
     },
     cheer: (id) => react(id, 'cheer', now),
+    enterFrom(id, spot) {
+      if (spot) entrances.set(id, spot);
+    },
     station(id, post) {
       const view = views.get(id);
       if (view) view.post = post;
@@ -308,8 +333,9 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
       now = t;
       moving = false;
       bodies = crowd();
-      step(self, selfBody(), dt, t, camera);
-      for (const member of members()) step(member.id, villagerBody(member), dt, t, camera);
+      const allowed = (body) => (body && !barred(body) ? body : null);
+      step(self, allowed(selfBody()), dt, t, camera);
+      for (const member of members()) step(member.id, allowed(villagerBody(member)), dt, t, camera);
     },
   };
 }

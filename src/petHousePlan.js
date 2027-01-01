@@ -1,4 +1,4 @@
-export const PET_HOUSE = { x: 171, front: -28, half: 10, depth: 17, height: 5, doorCells: 2, doorHalf: 1.8, doorHeight: 3.6 };
+export const PET_HOUSE = { x: 169, front: -28, half: 12, depth: 23, height: 7, doorCells: 2, doorHalf: 1.8, doorHeight: 3.6 };
 
 const WALL_CELL = 1;
 const DOOR_ROWS = 4;
@@ -13,89 +13,95 @@ export const boxOf = ({ x, z, hx, hz = hx, top }) => {
   return { minX: at.x - hx, maxX: at.x + hx, minZ: at.z - hz, maxZ: at.z + hz, minY: 0, maxY: top };
 };
 
-export const KEEPER_SPOT = { x: -7.7, z: -7.4, facing: 90 * DEG, reach: 2 };
-export const ALTAR = { x: 0, z: -13.6, radius: 1.75, stand: { x: 0, z: -11.1 } };
-export const KITCHEN = { x: 6.4, z: -5.7, stand: { x: 3.7, z: -5.7 } };
+export const KEEPER_SPOT = { x: -9.7, z: -13, facing: 90 * DEG, reach: 2 };
+export const ALTAR = { x: 0, z: -11.5, radius: 2.75, tiers: [[2.75, 0.17], [2.25, 0.34], [1.75, 0.51]], stand: { x: 0, z: -7.7 } };
+export const KITCHEN = { x: 8.4, z: -10.6, stand: { x: 5.5, z: -10.6 } };
+export const SINK = { x: 10.55, z: -11.1 };
 export const PORCH = { x: 0, z: 1.6 };
 export const DOORWAY = { x: 0, z: 0 };
-export const SWING = { x: 4.3, z: -14.7, top: 2.5, seat: 0.55 };
-export const CHASE = { x: 5.2, z: -11.2, radius: 1.15 };
+export const SWING = { x: 5, z: -20.5, top: 2.5, seat: 0.55 };
+export const CHASE = { x: 5.6, z: -17, radius: 1.35 };
 
 export const BEDS = {
-  donut: { x: -7.6, z: -10.3 },
-  basket: { x: -5.1, z: -11.5 },
-  hammock: { x: -7.3, z: -12.7 },
-  tent: { x: -4.5, z: -14.7 },
+  donut: { x: -9.5, z: -15.6 },
+  basket: { x: -6.3, z: -16.4 },
+  hammock: { x: -9, z: -18.2 },
+  tent: { x: -5.4, z: -20.4 },
 };
-export const PERCH = { x: -7.9, z: -15, y: 2.1 };
-export const TOWER = { x: 7.9, z: -14.7, y: 1.72 };
-export const POOL = { x: 7.5, z: -11.8, radius: 1.05 };
+export const PERCH = { x: -9.7, z: -20.9, y: 2.1 };
+export const TOWER = { x: 9.7, z: -20.6, y: 1.72 };
+export const POOL = { x: 9.5, z: -16.8, radius: 1.15 };
 export const BOWLS = [
-  { x: 5, z: -4.8, turn: 200 },
-  { x: 5.5, z: -6.8, turn: 20 },
-  { x: 7.3, z: -7.1, turn: -25 },
+  { x: 6.7, z: -9.3, turn: 200 },
+  { x: 7, z: -11.9, turn: 20 },
+  { x: 9.1, z: -12.3, turn: -25 },
 ];
 
-const POD_X = -8.1;
-export const CARE_PODS = [-1.75, -3.05, -4.35, -5.65].map((z) => ({ x: POD_X, z, y: 0.74 }));
-export const CARE_STAND = { x: -6.5, z: -3.7 };
-export const COMPUTERS = { x: 5.6, z: -1.25, seats: [-0.62, 0.62] };
-export const WALL_SCREEN = { x: -9.16, y: 2.18, z: -7.4, width: 2.5, height: 1.25 };
+const POD_X = -9.75;
+export const POD_SIZE = 1.22;
+export const POD_FIT = 1.3;
+export const CARE_PODS = [-2.3, -5, -7.7, -10.4].map((z) => ({ x: POD_X, z, y: 0.66 * POD_SIZE }));
+export const CARE_STAND = { x: -7.3, z: -6.35 };
+export const COMPUTERS = { x: 11.1, z: -4.95, size: 1.38, half: 3.75, deep: 3.5, stand: { x: 7.1, z: -4.95 } };
+export const WALL_SCREEN = { x: -11.16, y: 3.5, z: -6.35, width: 2.5, height: 1.25 };
 export const CUSHIONS = [
-  { x: -8.5, z: -11.4, r: 0.34, color: 'honey' },
-  { x: -8.7, z: -11.9, r: 0.26, color: 'blush' },
-  { x: -3.5, z: -11.9, r: 0.27, color: 'sage' },
-  { x: -6.3, z: -15.5, r: 0.36, color: 'sky' },
-  { x: -6.85, z: -15.7, r: 0.28, color: 'blush' },
+  { x: -10.5, z: -16.8, r: 0.34, color: 'honey' },
+  { x: -10.7, z: -17.3, r: 0.26, color: 'blush' },
+  { x: -4.2, z: -17.2, r: 0.27, color: 'sage' },
+  { x: -7.4, z: -21.3, r: 0.36, color: 'sky' },
+  { x: -8, z: -21.5, r: 0.28, color: 'blush' },
 ];
 export const TOYS = [
-  { x: 3.5, z: -15.6, r: 0.2, color: 0 },
-  { x: 6.4, z: -15.6, r: 0.16, color: 2 },
-  { x: 8.75, z: -10.1, r: 0.24, color: 1 },
+  { x: 3.4, z: -21.6, r: 0.2, color: 0 },
+  { x: 7.3, z: -21.7, r: 0.16, color: 2 },
+  { x: 10.7, z: -14.9, r: 0.24, color: 1 },
 ];
 
 const at = (spot, act, extra = {}) => ({ x: spot.x, z: spot.z, y: 0, facing: 0, act, ...extra });
 const eatAt = ({ x, z, turn }) => {
   const facing = turn * DEG;
-  return { x: x - Math.sin(facing) * 0.5, z: z - Math.cos(facing) * 0.5, y: 0.03, facing, act: 'eat', gate: { x: 3.6, z: -6.1 } };
+  return { x: x - Math.sin(facing) * 0.5, z: z - Math.cos(facing) * 0.5, y: 0.03, facing, act: 'eat', gate: { x: 5, z: -10.6 } };
 };
 
 export const LODGER_SPOTS = {
   nap: [
-    at(BEDS.donut, 'sleep', { y: 0.12, facing: 60 * DEG, gate: { x: -5.9, z: -9.3 } }),
-    at(BEDS.basket, 'sleep', { y: 0.14, facing: 15 * DEG, gate: { x: -3.4, z: -10.4 } }),
-    at(BEDS.hammock, 'sleep', { y: 0.5, facing: 90 * DEG, gate: { x: -5.9, z: -12.6 } }),
-    at(BEDS.tent, 'sleep', { y: 0.14, facing: 25 * DEG, gate: { x: -3.2, z: -12.7 } }),
+    at(BEDS.donut, 'sleep', { y: 0.12, facing: 60 * DEG, gate: { x: -7.9, z: -14.9 } }),
+    at(BEDS.basket, 'sleep', { y: 0.14, facing: 15 * DEG, gate: { x: -4.5, z: -15.3 } }),
+    at(BEDS.hammock, 'sleep', { y: 0.5, facing: 90 * DEG, gate: { x: -7.5, z: -18 } }),
+    at(BEDS.tent, 'sleep', { y: 0.14, facing: 25 * DEG, gate: { x: -4, z: -18.4 } }),
   ],
-  heal: CARE_PODS.map((pod) => at(pod, 'sleep', { y: pod.y, facing: 90 * DEG, gate: { x: -6.5, z: pod.z } })),
+  heal: CARE_PODS.map((pod) => at({ x: pod.x - 0.18, z: pod.z }, 'sleep', { y: pod.y, facing: 90 * DEG, gate: { x: -7.7, z: pod.z } })),
   play: [
-    at(CHASE, 'chase', { gate: { x: 3.3, z: -10.2 } }),
-    at(POOL, 'bounce', { y: 0.16, facing: -60 * DEG, gate: { x: 6.2, z: -10.2 } }),
-    at(SWING, 'swing', { y: SWING.seat, gate: { x: 3.6, z: -12.9 } }),
-    at(TOWER, 'sit', { y: TOWER.y, facing: -35 * DEG, gate: { x: 6.3, z: -13.5 } }),
+    at(CHASE, 'chase', { gate: { x: 3.6, z: -15.6 } }),
+    at(POOL, 'bounce', { y: 0.16, facing: -60 * DEG, gate: { x: 7.9, z: -15.2 } }),
+    at(SWING, 'swing', { y: SWING.seat, gate: { x: 4, z: -18.9 } }),
+    at(TOWER, 'sit', { y: TOWER.y, facing: -35 * DEG, gate: { x: 7.9, z: -19 } }),
   ],
   eat: BOWLS.map(eatAt),
 };
 
-export const HUB = { x: 0, z: -9.2 };
+export const PLANTERS = [{ x: 8, z: -14.1, long: 2.2 }, { x: 0, z: -21.6, long: 3.6 }];
+export const SACKS = [{ x: 10.35, z: -13, size: 0.95, hex: 0xe2cba0, turn: -0.9 }, { x: 10.7, z: -13.75, size: 0.72, hex: 0xd6b98a, turn: -1.2 }];
+export const FOUNTAIN = { x: 8.9, z: -9.6 };
+
+export const HUBS = { left: { x: -4.2, z: -13.4 }, back: { x: 0, z: -16.5 }, right: { x: 4.2, z: -13.4 } };
 
 export const HOUSE_OBSTACLES = [
   { x: -1.9, z: -0.5, hx: 0.12, hz: 0.5, top: 4 },
   { x: 1.9, z: -0.5, hx: 0.12, hz: 0.5, top: 4 },
   { x: KEEPER_SPOT.x, z: KEEPER_SPOT.z, hx: 0.3, top: 1.7 },
-  { x: ALTAR.x, z: ALTAR.z, hx: 1.6, top: 3 },
-  { x: ALTAR.x, z: ALTAR.z - 1.55, hx: 1.75, hz: 0.25, top: 3.4 },
-  { x: -2.3, z: -15.35, hx: 0.5, hz: 0.6, top: 1 },
-  { x: 2.3, z: -15.35, hx: 0.5, hz: 0.6, top: 1 },
-  { x: -5.9, z: -8.55, hx: 1.35, hz: 0.18, top: 0.9 },
-  { x: 5.9, z: -8.6, hx: 0.95, hz: 0.18, top: 0.9 },
+  ...[[2.7, 1.1], [2.3, 1.7], [1.7, 2.3], [1.1, 2.7]].map(([hx, hz]) => ({ x: ALTAR.x, z: ALTAR.z, hx, hz, top: 2 })),
+  ...PLANTERS.map(({ x, z, long }) => ({ x, z, hx: long / 2, hz: 0.18, top: 0.9 })),
   { x: TOWER.x - 1.2, z: TOWER.z + 0.27, hx: 0.3, hz: 0.38, top: 1.6 },
   { x: TOWER.x - 1.75, z: TOWER.z + 0.48, hx: 0.3, hz: 0.38, top: 0.9 },
-  ...CARE_PODS.map(({ x, z }) => ({ x, z, hx: 0.95, hz: 0.55, top: 1.9 })),
-  { x: COMPUTERS.x, z: COMPUTERS.z, hx: 1.3, hz: 0.38, top: 1.5 },
-  ...COMPUTERS.seats.map((dx) => ({ x: COMPUTERS.x + dx, z: COMPUTERS.z - 0.7, hx: 0.2, top: 0.6 })),
-  { x: 8.15, z: -3.83, hx: 0.36, top: 0.9 },
-  { x: 7.35, z: -3.75, hx: 0.28, top: 0.7 },
+  ...CARE_PODS.map(({ x, z }) => ({ x, z, hx: 1.05, hz: 1, top: 2.2 })),
+  ...[
+    { x: 0, z: 0.05, hx: 2.05, hz: 0.2, top: 4 },
+    ...[-1, 1].map((side) => ({ x: side * 2.3, z: 0.42, hx: 0.46, hz: 0.46, top: 3.2 })),
+    ...[-0.9, -0.45, 0, 0.45, 0.9].map((angle) => ({ x: Math.sin(angle) * 1.42, z: 2.55 - Math.cos(angle) * 1.42, hx: 0.3, hz: 0.3, top: 1.2 })),
+    { x: 0, z: 1.95, hx: 0.36, hz: 0.36, top: 1.6 },
+  ].map(({ x, z, hx, hz, top }) => ({ x: COMPUTERS.x - z * COMPUTERS.size, z: COMPUTERS.z + x * COMPUTERS.size, hx: hz * COMPUTERS.size, hz: hx * COMPUTERS.size, top })),
+  ...SACKS.map(({ x, z, size }) => ({ x, z, hx: size * 0.38, top: 0.9 })),
   ...CUSHIONS.map(({ x, z, r }) => ({ x, z, hx: r * 0.75, top: 0.6 })),
   ...TOYS.map(({ x, z, r }) => ({ x, z, hx: r, top: 0.6 })),
   { x: BEDS.donut.x, z: BEDS.donut.z, hx: 0.55, top: 0.7 },
@@ -106,8 +112,8 @@ export const HOUSE_OBSTACLES = [
   { x: TOWER.x, z: TOWER.z, hx: 0.95, top: 3 },
   { x: POOL.x, z: POOL.z, hx: 1.1, top: 0.6 },
   { x: SWING.x, z: SWING.z, hx: 0.95, hz: 0.85, top: 2.6 },
-  { x: 8.55, z: -5.6, hx: 0.5, hz: 1.7, top: 2.4 },
-  { x: KITCHEN.x + 0.5, z: -5, hx: 0.5, top: 1 },
+  { x: SINK.x, z: SINK.z, hx: 0.5, hz: 1.7, top: 2.4 },
+  { x: FOUNTAIN.x, z: FOUNTAIN.z, hx: 0.5, top: 1 },
   ...BOWLS.map(({ x, z }) => ({ x, z, hx: 0.2, top: 0.6 })),
   { x: -6.2, z: 1.3, hx: 1.3, hz: 0.5, top: 1.1 },
   { x: 6.4, z: 1.3, hx: 1.5, hz: 0.5, top: 1.1 },

@@ -146,6 +146,12 @@
       <span class="vitals-face"><img id="vitalsPortrait" alt="" draggable="false" /></span>
       <span class="vitals-bar" aria-hidden="true"><span id="energyBar" class="vitals-fill"></span></span>
     </button>
+    <button id="settingsBtn" class="icon-btn" type="button" title="Cài đặt" aria-label="Cài đặt" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </svg>
+    </button>
     <p id="practiceStats" class="practice-stats"></p>
   </div>
   <div id="regenPops" class="regen-pops" aria-hidden="true"></div>
@@ -183,10 +189,13 @@
         <path d="M9 4v14M15 6v14" />
       </svg>
     </button>
-    <button id="settingsBtn" class="icon-btn" type="button" title="Cài đặt" aria-label="Cài đặt" aria-haspopup="dialog">
+    <button id="petExpBtn" class="icon-btn" type="button" title="Kiếm exp" aria-label="Kiếm exp" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="3" />
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        <path d="M12 20.5c-3 0-5-1.3-5-3.3 0-2.3 2.6-5 5-5s5 2.7 5 5c0 2-2 3.3-5 3.3z" />
+        <ellipse cx="5" cy="11.5" rx="1.7" ry="2.2" />
+        <ellipse cx="9.3" cy="6.2" rx="1.8" ry="2.5" />
+        <ellipse cx="14.7" cy="6.2" rx="1.8" ry="2.5" />
+        <ellipse cx="19" cy="11.5" rx="1.7" ry="2.2" />
       </svg>
     </button>
     <button id="rankBtn" class="icon-btn" type="button" title="Bảng phong thần" aria-label="Bảng phong thần" aria-haspopup="dialog">
@@ -564,6 +573,7 @@
       <span class="raid-ask-word"></span>
       <span class="train-timer" aria-hidden="true"><span></span></span>
       <div class="train-options"></div>
+      <button class="train-act small train-back" type="button" aria-label="Đổi chiêu"></button>
     </div>
     <div class="train-foot">
       <div class="train-menu"></div>
@@ -627,6 +637,31 @@
       </header>
       <button id="petCardOpen" class="pet-act gift-open" type="button" hidden></button>
       <div id="petCardList" class="gift-list"></div>
+    </div>
+  </dialog>
+  <dialog id="petComputerDialog" class="paper pet-pc" aria-labelledby="petComputerTitle">
+    <div class="paper-body">
+      <header class="sched-head">
+        <h2 id="petComputerTitle">Hồ sơ thú cưng</h2>
+        <button class="sched-x" type="button" aria-label="Đóng">×</button>
+      </header>
+      <div id="petComputerTeam" class="pc-team notranslate"></div>
+      <div id="petComputerTabs" class="pc-tabs" role="tablist"></div>
+      <div class="pc-stage">
+        <div id="petComputerScreen" class="pc-screen" role="tabpanel"></div>
+        <div id="petComputerFoot" class="pc-foot"></div>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="petExpDialog" class="paper pet-pc" aria-labelledby="petExpTitle">
+    <div class="paper-body">
+      <header class="sched-head">
+        <h2 id="petExpTitle">Kiếm exp</h2>
+        <button class="sched-x" type="button" aria-label="Đóng">×</button>
+      </header>
+      <div class="pc-stage px-stage">
+        <div id="petExpScreen" class="pc-screen"></div>
+      </div>
     </div>
   </dialog>
   <dialog id="petDialog" class="paper pet-sheet" aria-labelledby="petTitle">

@@ -90,7 +90,7 @@ export class MobActor extends Actor {
   pose(move, dt, t) {
     const gone = Number.isFinite(this.goneAt) ? Math.min(1, (this.clock - this.goneAt) / GONE) : 0;
     const shiver = this.charged ? Math.sin(t * 46) * 0.035 : 0;
-    this.mob.pose({ t, pace: this.charged ? 0.35 : 0, squash: 1 - (this.charged ? 0.1 + Math.sin(t * 9) * 0.04 : 0), size: this.big * this.size });
+    this.mob.pose({ t, alert: 1, hop: Math.max(move.hop, this.charged ? 0.35 : 0), squash: 1 - (this.charged ? 0.1 + Math.sin(t * 9) * 0.04 : 0), size: this.big * this.size });
     this.group.position.x += shiver;
     this.group.rotation.set(move.lean, this.facing + move.spin + gone * 8, move.roll, 'YXZ');
   }

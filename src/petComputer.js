@@ -1,0 +1,352 @@
+import { PET } from './config.js';
+import { closable, el } from './dialog.js';
+import { ITEMS, stoneId } from './inventory.js';
+import { pets } from './petHome.js';
+import { FORM_NEEDS, LINES, expNeeded, heartLevel, isFinal, lineOf } from './petRules.js';
+import { coins } from './format.js';
+import { meter, plain } from './petMeters.js';
+import { heartRow, starText } from './petPanel.js';
+import { TREE_NODES, perkShare, treeNode, treeSpent } from './petTree.js';
+
+const { exp: EXP } = PET;
+const TABS = [
+  { key: 'evolve', icon: '✨', name: 'Tiến hóa' },
+  { key: 'miles', icon: '⬆️', name: 'Các cấp' },
+  { key: 'tree', icon: '🌳', name: 'Kỹ năng' },
+  { key: 'bond', icon: '💗', name: 'Độ thân' },
+];
+const EVOLVE_LEVELS = new Set(Object.values(FORM_NEEDS).map(({ lv }) => lv));
+const FORM_NAME = { cub: 'Nhỏ', grown: 'Lớn', fierce: 'Hầm hố', spirit: 'Linh thú', warlord: 'Chiến thần', celestial: 'Thần thú', overlord: 'Ma vương', divine: 'Thánh thú' };
+const KIN = { fierce: '🔥 Hầm hố', spirit: '✨ Linh thú' };
+const PERK_TEXT = { hp: 'Máu', attack: 'Sức đánh', armor: 'Giảm đòn' };
+const percent = (share) => `${plain(share * 100)}%`;
+
+export function createPetComputer({ purse, portrait, sounds = null, altar, busy = () => false }) {
+  const dialog = document.getElementById('petComputerDialog');
+  const team = document.getElementById('petComputerTeam');
+  const tabs = document.getElementById('petComputerTabs');
+  const screen = document.getElementById('petComputerScreen');
+  const foot = document.getElementById('petComputerFoot');
+  closable(dialog);
+  let tab = TABS[0].key;
+  let chosen = null;
+  let tipped = null;
+  let picked = TREE_NODES[0].id;
+  let sure = false;
+
+  screen.addEventListener('click', (event) => {
+    if (tipped && !event.target.closest('.pc-node')) showTip(null);
+  });
+
+  const tabNodes = TABS.map(({ key, icon, name }) => {
+    const node = el('button', 'pc-tab');
+    node.type = 'button';
+    node.setAttribute('role', 'tab');
+    node.append(el('span', '', icon), el('span', '', name));
+    node.addEventListener('click', () => {
+      tab = key;
+      tipped = null;
+      sure = false;
+      render();
+    });
+    return { key, node };
+  });
+  tabs.append(...tabNodes.map(({ node }) => node));
+
+  function picture(pet, className) {
+    const frame = el('span', className);
+    const art = portrait(pet);
+    if (art) {
+      const img = el('img');
+      img.src = art;
+      img.alt = '';
+      img.draggable = false;
+      frame.append(img);
+    }
+    return frame;
+  }
+
+  function teamCard(pet, current) {
+    const node = el('button', 'pc-pet');
+    node.type = 'button';
+    node.setAttribute('aria-pressed', String(pet.no === current.no));
+    const facts = el('span', 'pc-pet-facts');
+    const need = expNeeded(pet.lv);
+    const line = lineOf(pet.form);
+    facts.append(el('b', '', pet.name), el('span', '', pet.lv < EXP.most ? `Lv ${pet.lv} · ${plain(pet.expShare * need)}/${need} exp` : `Lv ${pet.lv}`));
+    if (pet.lv < EXP.most) facts.append(meter(pet.expShare, 'thin'));
+    facts.append(el('span', 'pc-stars', starText(pet.stars)), el('span', 'pc-kin', line ? KIN[line[0]] : '🌱 Chưa có hệ'));
+    node.append(picture(pet, 'pc-pet-face'), facts);
+    node.addEventListener('click', () => {
+      chosen = pet.no;
+      tipped = null;
+      sure = false;
+      render();
+    });
+    return node;
+  }
+
+  function needs(pet, form, passed) {
+    const list = el('span', 'pc-needs');
+    const chip = (text, done) => list.append(el('span', passed || done ? 'pc-need done' : 'pc-need', text));
+    const { bond, lv } = FORM_NEEDS[form];
+    const hearts = heartLevel(bond);
+    chip(`💗 ${Math.min(hearts, Math.floor(pet.hearts))}/${hearts}`, pet.hearts >= hearts);
+    chip(`Lv ${Math.min(lv, pet.lv)}/${lv}`, pet.lv >= lv);
+    for (const [stone, count] of Object.entries(PET.evolveCost[form])) {
+      const { icon } = ITEMS[stoneId(stone)];
+      const held = purse.count(stoneId(stone));
+      chip(passed ? `${icon} ${count}` : `${icon} ${Math.min(held, count)}/${count}`, held >= count);
+    }
+    return list;
+  }
+
+  function formNode(pet, form, passed) {
+    const reached = passed.includes(form);
+    const node = el('button', `pc-node${form === pet.form ? ' now' : reached ? ' past' : ''}`);
+    node.type = 'button';
+    node.append(picture({ ...pet, form }, 'pc-node-face'), el('b', '', FORM_NAME[form]));
+    if (!FORM_NEEDS[form]) return node;
+    const tip = el('span', 'pc-tip');
+    tip.setAttribute('role', 'tooltip');
+    tip.append(needs(pet, form, reached));
+    node.append(tip);
+    node.setAttribute('aria-expanded', 'false');
+    node.addEventListener('click', () => showTip(tipped === form ? null : form));
+    node.dataset.form = form;
+    return node;
+  }
+
+  function showTip(form) {
+    tipped = form;
+    for (const node of screen.querySelectorAll('.pc-node[data-form]')) {
+      const open = node.dataset.form === form;
+      node.setAttribute('aria-expanded', String(open));
+      const tip = node.querySelector('.pc-tip');
+      tip.classList.toggle('show', open);
+      if (!open) continue;
+      tip.style.setProperty('--shift', '0px');
+      const box = tip.getBoundingClientRect();
+      const frame = screen.getBoundingClientRect();
+      const over = Math.max(0, frame.left + 8 - box.left) - Math.max(0, box.right - frame.right + 8);
+      tip.style.setProperty('--shift', `${Math.round(over)}px`);
+      screen.scrollTop += Math.max(0, tip.getBoundingClientRect().bottom + 12 - frame.bottom);
+    }
+  }
+
+  const link = (lit) => el('span', lit ? 'pc-link lit' : 'pc-link');
+
+  function evolvePage(pet) {
+    const line = lineOf(pet.form);
+    const order = ['cub', 'grown', ...(line ?? [])];
+    const passed = order.slice(0, order.indexOf(pet.form) + 1);
+    const tree = el('div', 'pc-tree');
+    const root = el('div', 'pc-root');
+    root.append(formNode(pet, 'cub', passed), link(passed.includes('grown')), formNode(pet, 'grown', passed));
+    const fork = el('div', 'pc-fork');
+    const limbs = el('div', 'pc-limbs');
+    for (const [branch, forms] of Object.entries(LINES)) {
+      const taken = line === forms;
+      fork.append(el('span', `pc-arm ${branch}${taken ? ' lit' : ''}`));
+      const limb = el('div', `pc-limb ${branch}`);
+      const row = el('div', 'pc-limb-row');
+      forms.forEach((form, i) => row.append(...(i ? [link(passed.includes(form))] : []), formNode(pet, form, passed)));
+      limb.append(row);
+      limbs.append(limb);
+    }
+    fork.classList.toggle('lit', !!line);
+    tree.append(root, fork, limbs);
+    return [tree];
+  }
+
+  function wideButton(text, disabled, press) {
+    const node = el('button', 'evolve-button', text);
+    node.type = 'button';
+    node.disabled = disabled;
+    node.addEventListener('click', press);
+    return node;
+  }
+
+  const joinButton = (pet) =>
+    wideButton('Dắt theo', busy() || pet.inCare, () => {
+      if (busy() || !pets.lead(purse.id, pet.no)) return;
+      sounds?.pop();
+      refresh();
+    });
+
+  function evolveButton() {
+    const ready = !!pets.evolveNeeds(purse)?.ready;
+    return wideButton(ready && !altar.near() ? '📍 Tới đài tiến hóa' : '✨ Tiến hóa', !ready || busy(), () => {
+      dialog.close();
+      if (altar.near()) altar.evolve();
+      else altar.go();
+    });
+  }
+
+  function milestones(pet) {
+    const grid = el('div', 'pc-miles');
+    if (pet.lv >= EXP.most) return el('p', 'pc-done', 'Bé đã lên hết các cấp.');
+    for (let lv = pet.lv + 1; lv <= EXP.most; lv++) {
+      const state = lv === pet.lv + 1 ? ' next' : '';
+      const node = el('span', `pc-mile${state}`);
+      node.append(el('b', '', `Lv ${lv}`), el('span', '', `${expNeeded(lv - 1)} exp`));
+      if (EVOLVE_LEVELS.has(lv)) node.append(el('span', 'pc-mile-note', '✨ Tiến hóa'));
+      grid.append(node);
+    }
+    return grid;
+  }
+
+  function treeButton(pet, { id, kind, icon, points, full, shut, need, ready }) {
+    const node = el('button', `pt-node ${kind}${points ? ' lit' : ''}${full ? ' full' : ''}${shut || need ? ' shut' : ''}${ready ? ' ready' : ''}`);
+    node.type = 'button';
+    node.setAttribute('aria-pressed', String(picked === id));
+    node.append(el('span', 'pt-icon', icon), el('span', 'pt-count', `${points}/${PET.tree.most}`));
+    node.addEventListener('click', () => {
+      picked = id;
+      refresh();
+    });
+    return node;
+  }
+
+  function treeColumn(pet, id) {
+    const column = el('div', 'pt-column');
+    column.append(treeButton(pet, treeNode(pet, id)));
+    const perk = TREE_NODES.find(({ from, kind }) => from === id && kind === 'perk');
+    if (!perk) return column;
+    const node = treeNode(pet, perk.id);
+    column.append(el('span', node.need || node.shut ? 'pt-hang' : 'pt-hang lit'), treeButton(pet, node));
+    return column;
+  }
+
+  const gateText = ({ otherLine, shut, unlock, line, need }, pet) => {
+    if (otherLine) return `🔒 Chỉ hệ ${KIN[line]}`;
+    if (shut) return `🔒 ${unlock || KIN[line]}`;
+    return need ? `🔒 ${treeNode(pet, need).name} ${PET.tree.open} điểm` : '';
+  };
+
+  function nodeCard(pet) {
+    const node = treeNode(pet, picked);
+    const card = el('div', 'pt-card');
+    const facts = el('div', 'pt-facts');
+    const gain = (points) => `+${percent(node.kind === 'skill' ? PET.tree.perPoint * points : perkShare(node.stat, points))}`;
+    const now = `${node.kind === 'skill' ? `⚔️ ${node.power}` : PERK_TEXT[node.stat]} ${gain(node.points)}`;
+    const then = node.full ? '' : ` → ${gain(node.points + 1)}`;
+    facts.append(el('b', '', node.name), el('span', 'pc-dim', gateText(node, pet) || now + then));
+    const raise = el('button', 'pt-raise', node.full ? 'Tối đa' : '+1');
+    raise.type = 'button';
+    raise.disabled = !node.ready;
+    raise.addEventListener('click', () => {
+      if (pets.raiseNode(purse.id, pet.no, picked)) sounds?.pop();
+      refresh();
+    });
+    card.append(el('span', 'pt-card-icon', node.icon), facts, raise);
+    return card;
+  }
+
+  function washButton(pet) {
+    const { price } = PET.tree.wash;
+    const held = purse.count(stoneId('wash'));
+    const { icon } = ITEMS[stoneId('wash')];
+    const node = el('button', sure ? 'pt-wash sure' : 'pt-wash', held ? (sure ? 'Tẩy thật?' : `${icon} ×${held} Tẩy điểm`) : `${icon} Mua ${coins(price)}`);
+    node.type = 'button';
+    node.disabled = held ? !treeSpent(pet.tree) : purse.money < price;
+    node.addEventListener('click', () => {
+      if (!held) {
+        if (pets.buyWash(purse)) sounds?.pop();
+      } else if (sure) {
+        if (pets.wash(purse, pet.no)) sounds?.pop();
+        sure = false;
+      } else sure = true;
+      refresh();
+    });
+    return node;
+  }
+
+  function treePage(pet) {
+    const line = lineOf(pet.form);
+    const has = (id) => (pet.tree[id] ?? 0) >= PET.tree.open;
+    const head = el('div', 'pt-head');
+    const left = el('span', 'pt-left');
+    left.append('Điểm kỹ năng ', el('b', '', String(pet.treeLeft)));
+    head.append(left, washButton(pet));
+    const tree = el('div', 'pc-tree pt-tree');
+    const root = el('div', 'pc-root');
+    root.append(treeColumn(pet, 'basic'), link(has('basic')), treeColumn(pet, 'second'), link(has('second')), treeColumn(pet, 'third'));
+    const fork = el('div', 'pc-fork');
+    const limbs = el('div', 'pc-limbs');
+    for (const [branch, forms] of Object.entries(LINES)) {
+      const taken = line === forms;
+      fork.append(el('span', `pc-arm ${branch}${taken && has('third') ? ' lit' : ''}`));
+      const row = el('div', 'pc-limb-row');
+      forms.forEach((form, i) => row.append(...(i ? [link(has(forms[i - 1]))] : []), treeColumn(pet, form)));
+      const limb = el('div', `pc-limb ${branch}${line && !taken ? ' barred' : ''}`);
+      limb.append(row);
+      limbs.append(limb);
+    }
+    fork.classList.toggle('lit', !!line && has('third'));
+    tree.append(root, fork, limbs);
+    return [head, tree];
+  }
+
+  function bondPage(pet) {
+    const head = el('div', 'pc-level');
+    const text = el('div', 'pc-level-row');
+    const hearts = heartRow();
+    hearts.show(pet.hearts);
+    const next = PET.levels[pet.level + 1];
+    text.append(hearts.row, el('span', '', next ? `${plain(pet.bond)}/${next}` : 'Thân nhất rồi'));
+    head.append(text, meter(next ? (pet.bond - PET.levels[pet.level]) / (next - PET.levels[pet.level]) : 1, 'rose'));
+    const list = el('div', 'pc-sources');
+    const ways = [
+      ['🍖', 'Cho ăn', `+${plain(PET.feedBond * 10)} cho mỗi 10% no`],
+      ['🤚', 'Vuốt ve', `+${PET.strokeBond} mỗi lần · ${PET.strokes} lần một ngày`],
+      ['📖', 'Học cùng bé', `+${plain(PET.studyBond * 10)} mỗi 10 phút · tối đa ${PET.studyBondCap} một ngày`],
+      ['😿', 'Để bé đói lả', 'Độ thân giảm dần'],
+    ];
+    for (const [icon, name, gain] of ways) {
+      const row = el('div', 'pc-source');
+      const facts = el('span', 'pc-source-facts');
+      facts.append(el('b', '', name), el('span', 'pc-dim', gain));
+      row.append(el('span', 'pc-source-icon', icon), facts);
+      list.append(row);
+    }
+    return [head, list];
+  }
+
+  const PAGES = { evolve: evolvePage, miles: (pet) => [milestones(pet)], tree: treePage, bond: bondPage };
+  const FEET = { evolve: (pet) => (isFinal(pet.form) ? [] : [pet.lead ? evolveButton() : joinButton(pet)]), tree: (pet) => [nodeCard(pet)] };
+
+  function render() {
+    const mine = pets.list(purse.id);
+    const pet = mine.find(({ no }) => no === chosen) ?? mine.find(({ lead }) => lead) ?? mine[0];
+    for (const { key, node } of tabNodes) node.setAttribute('aria-selected', String(key === tab));
+    team.replaceChildren(...mine.map((item) => teamCard(item, pet)));
+    screen.replaceChildren(...PAGES[tab](pet));
+    const extras = FEET[tab]?.(pet) ?? [];
+    foot.hidden = !extras.length;
+    foot.replaceChildren(...extras);
+    screen.scrollTop = 0;
+  }
+
+  function refresh() {
+    if (!dialog.open) return;
+    const { scrollTop } = screen;
+    render();
+    screen.scrollTop = scrollTop;
+    if (tipped) showTip(tipped);
+  }
+
+  return {
+    repaint: refresh,
+    open(page = TABS[0].key) {
+      if (dialog.open || !pets.list(purse.id).length) return false;
+      tab = page;
+      chosen = null;
+      tipped = null;
+      sure = false;
+      render();
+      dialog.showModal();
+      return true;
+    },
+  };
+}

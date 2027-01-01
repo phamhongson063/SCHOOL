@@ -2,16 +2,22 @@ import { PET } from './config.js';
 import { clamp } from './math.js';
 import { pickWeighted } from './lifeRules.js';
 import { skillsOf, wildSkills } from './petSkills.js';
+import { treePerks } from './petTree.js';
 
 const RULES = PET.battle;
 
-const sideOf = (stats, skills, health = 1) => ({ hp: Math.max(1, Math.round(stats.hp * health)), max: stats.hp, attack: stats.attack, accuracy: stats.accuracy, skills, qi: 0, shield: 0, weak: 0, dodge: 0, burn: 0, stun: 0 });
+const sideOf = (stats, skills, health = 1) => ({ hp: Math.max(1, Math.round(stats.hp * health)), max: stats.hp, attack: stats.attack, accuracy: stats.accuracy, armor: stats.armor ?? 0, skills, qi: 0, shield: 0, weak: 0, dodge: 0, burn: 0, stun: 0 });
 
-export const petStats = ({ stars, hearts, form, lv }) => ({
-  hp: Math.round(RULES.hp + stars * RULES.hpPerStar + hearts * RULES.hpPerHeart + (lv - 1) * RULES.hpPerLevel + RULES.formHp[form]),
-  attack: 1 + (stars - 1) * RULES.attackPerStar + hearts * RULES.attackPerHeart + (lv - 1) * RULES.attackPerLevel + RULES.formAttack[form],
-  accuracy: Math.min(RULES.accuracy.most, RULES.accuracy.base + hearts * RULES.accuracy.perHeart + stars * RULES.accuracy.perStar + RULES.accuracy.form[form]),
-});
+export function petStats(pet) {
+  const { stars, hearts, form, lv } = pet;
+  const perks = treePerks(pet);
+  return {
+    hp: Math.round((RULES.hp + stars * RULES.hpPerStar + hearts * RULES.hpPerHeart + (lv - 1) * RULES.hpPerLevel + RULES.formHp[form]) * (1 + perks.hp)),
+    attack: (1 + (stars - 1) * RULES.attackPerStar + hearts * RULES.attackPerHeart + (lv - 1) * RULES.attackPerLevel + RULES.formAttack[form]) * (1 + perks.attack),
+    accuracy: Math.min(RULES.accuracy.most, RULES.accuracy.base + hearts * RULES.accuracy.perHeart + stars * RULES.accuracy.perStar + RULES.accuracy.form[form]),
+    armor: perks.armor,
+  };
+}
 
 export const wildStats = (species) => ({ hp: PET.species[species].wildHp, attack: PET.species[species].wildAttack, accuracy: RULES.accuracy.wild });
 
@@ -75,7 +81,7 @@ export class PetDuel {
       events.push({ type: 'dodge', side: foe });
     } else {
       const [low, high] = RULES.spread;
-      const guard = (target.shield > 0 ? RULES.shieldCut : 1) * (1 - (target.guard ?? 0)) * lift;
+      const guard = (target.shield > 0 ? RULES.shieldCut : 1) * (1 - (target.guard ?? 0)) * (1 - target.armor) * lift;
       if (target.shield > 0) target.shield -= 1;
       events.push({ type: 'damage', side: foe, amount: this.hurt(foe, skill.power * user.attack * (weakened ? RULES.weakCut : 1) * guard * (low + this.rand() * (high - low)), spare) });
       this.afflict(foe, skill, events);

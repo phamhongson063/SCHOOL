@@ -10,11 +10,17 @@ import { TRAIN_Y, trainNavFloor, trainObstacles } from './trainPlaces.js';
 import { createTrainScenery } from './trainScenery.js';
 
 const RULES = PET.train;
-const ROAM = 2.2;
-const WALK = 0.85;
-const TOUCH = 1.25;
+const ROAM = 2.8;
+const STROLL = [0.7, 1.15];
+const TROT = { odds: 0.25, speed: 1.9 };
+const REACHED = 0.3;
+const TURN_RATE = 2.6;
+const REST = { odds: 0.35, seconds: [4, 8] };
+const PERSON = 0.3;
+const TOUCH = PERSON + 0.4;
+const ELBOW = 0.35;
 const NOTICE = 3.6;
-const STAND_OFF = 1.1;
+const STAND_OFF = PERSON + 0.3;
 const BOSS_SIZE = 1.5;
 const NAME = { calm: '#fff0cf', risky: '#ff9a86', boss: '#ffb45a' };
 
@@ -46,8 +52,9 @@ export function createTrainCave({ zone, here, shown, visitor, eye, pet, bossRead
     bubble.sprite.position.y = model.height + 0.3 / size;
     model.group.add(bubble.sprite);
     model.touch.userData.trainMob = mob;
-    const shadow = createBlobShadow(root, 0.42 * size);
-    mob.body = { foes, model, bubble, shadow, reach: mob.boss ? 0.9 : 0, x: mob.home.x, z: mob.home.z, facing: mob.boss ? 0 : between(0, 6), goal: null, wait: between(0, 2), pace: 0, named: '' };
+    const reach = model.girth * size;
+    const shadow = createBlobShadow(root, Math.max(0.42 * size, reach * 0.72));
+    mob.body = { foes, model, bubble, shadow, reach, x: mob.home.x, z: mob.home.z, facing: mob.boss ? 0 : between(0, 6), goal: null, wait: between(0, 2), stride: 0, speed: 0, alert: false, rest: false, named: '' };
     root.add(model.group);
   }
 
@@ -71,36 +78,58 @@ export function createTrainCave({ zone, here, shown, visitor, eye, pet, bossRead
     body.bubble.setName(text, color);
   }
 
-  const settle = (body, goal, dt) => (body.pace += (goal - body.pace) * Math.min(1, dt * 5));
+  const settle = (body, goal, dt) => (body.speed += (goal - body.speed) * Math.min(1, dt * 5));
+
+  function turnTo(body, spot, dt) {
+    const gap = turnOf(body.facing, Math.atan2(spot.x - body.x, spot.z - body.z));
+    body.facing += Math.sign(gap) * Math.min(Math.abs(gap), TURN_RATE * dt);
+    return gap;
+  }
+
+  function pause(body) {
+    body.goal = null;
+    body.rest = Math.random() < REST.odds;
+    body.wait = body.rest ? between(...REST.seconds) : between(0.8, 3);
+  }
+
+  function pickGoal(body, home) {
+    const angle = between(0, Math.PI * 2);
+    const reach = Math.sqrt(Math.random()) * ROAM;
+    const goal = { x: home.x + Math.cos(angle) * reach, z: home.z + Math.sin(angle) * reach };
+    if (Number.isNaN(trainNavFloor(goal.x, goal.z))) body.wait = 0.4;
+    else Object.assign(body, { goal, rest: false, stride: Math.random() < TROT.odds ? TROT.speed : between(...STROLL) });
+  }
+
+  const crowded = (body, next) => mobs.some(({ body: other }) => {
+    if (!other || other === body) return false;
+    const gap = Math.hypot(other.x - next.x, other.z - next.z);
+    return gap < other.reach + body.reach + ELBOW && gap < Math.hypot(other.x - body.x, other.z - body.z);
+  });
 
   function roam({ boss, body, home }, dt, near) {
+    body.alert = !!near;
     if (near || boss) {
-      settle(body, near ? 0.5 : 0, dt);
-      return near;
+      body.rest = false;
+      settle(body, 0, dt);
+      if (near) turnTo(body, near, dt * 2);
+      return;
     }
     if (!body.goal) {
       settle(body, 0, dt);
       body.wait -= dt;
-      if (body.wait > 0) return null;
-      const angle = between(0, Math.PI * 2);
-      const reach = Math.sqrt(Math.random()) * ROAM;
-      const goal = { x: home.x + Math.cos(angle) * reach, z: home.z + Math.sin(angle) * reach };
-      if (Number.isNaN(trainNavFloor(goal.x, goal.z))) body.wait = 0.4;
-      else body.goal = goal;
-      return null;
+      if (body.wait <= 0) pickGoal(body, home);
+      return;
     }
-    const gap = Math.hypot(body.goal.x - body.x, body.goal.z - body.z);
-    const step = WALK * dt;
-    const next = { x: body.x + ((body.goal.x - body.x) / (gap || 1)) * step, z: body.z + ((body.goal.z - body.z) / (gap || 1)) * step };
-    if (gap <= step || Number.isNaN(trainNavFloor(next.x, next.z))) {
-      body.goal = null;
-      body.wait = between(1, 3.5);
-      return null;
+    const off = Math.abs(turnTo(body, body.goal, dt));
+    settle(body, body.stride * Math.max(0, Math.cos(Math.min(off, Math.PI / 2))), dt);
+    const next = { x: body.x + Math.sin(body.facing) * body.speed * dt, z: body.z + Math.cos(body.facing) * body.speed * dt };
+    if (Number.isNaN(trainNavFloor(next.x, next.z)) || crowded(body, next)) {
+      body.speed = 0;
+      pause(body);
+      return;
     }
-    const looking = body.goal;
     Object.assign(body, next);
-    settle(body, 1, dt);
-    return looking;
+    if (Math.hypot(body.goal.x - body.x, body.goal.z - body.z) < REACHED) pause(body);
   }
 
   function live(dt, t) {
@@ -117,11 +146,10 @@ export function createTrainCave({ zone, here, shown, visitor, eye, pet, bossRead
       const { body } = mob;
       const gap = Math.hypot(from.x - body.x, from.z - body.z) - body.reach;
       const calm = t < mob.calmUntil;
-      const look = roam(mob, dt, !calm && gap < NOTICE ? from : null);
-      if (look) body.facing += turnOf(body.facing, Math.atan2(look.x - body.x, look.z - body.z)) * Math.min(1, dt * 6);
+      roam(mob, dt, !calm && gap < NOTICE ? from : null);
       body.model.group.position.set(body.x, TRAIN_Y, body.z);
       body.model.group.rotation.y = body.facing;
-      body.model.pose({ t, pace: body.pace });
+      body.model.pose({ t, speed: body.speed, alert: body.alert ? 1 : 0, rest: body.rest ? 1 : 0 });
       body.model.showOutline(gap < 12);
       body.shadow.place(body.x, TRAIN_Y + 0.03, body.z, body.model.hover * 0.5);
       label(mob);
@@ -157,6 +185,7 @@ export function createTrainCave({ zone, here, shown, visitor, eye, pet, bossRead
 
   const api = {
     moving: () => moving,
+    bodies: () => (moving ? mobs.flatMap(({ body }) => (body ? [{ x: body.x, y: TRAIN_Y, z: body.z, vx: 0, vz: 0, radius: body.reach }] : [])) : []),
     calm(mob, seconds = RULES.calm) {
       mob.calmUntil = clock + seconds;
     },

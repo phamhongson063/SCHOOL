@@ -6,6 +6,14 @@ const STEP_HEIGHT = 0.6;
 
 export const PERSON_RADIUS = 0.3;
 export const petRadius = (height) => 0.06 + height * 0.36;
+const HEED = { ahead: 0.5, seconds: 0.45, most: 1.1 };
+
+function leadOf(pet, body, gap) {
+  const speed = Math.hypot(body.vx ?? 0, body.vz ?? 0);
+  if (speed < MOVING || gap < 1e-3) return 0;
+  const toward = ((pet.x - body.x) * body.vx + (pet.z - body.z) * body.vz) / (gap * speed);
+  return toward > HEED.ahead ? Math.min(HEED.most, speed * HEED.seconds) : 0;
+}
 
 function wayOut(pet, body, gap) {
   const away = gap > 1e-3 ? { x: (pet.x - body.x) / gap, z: (pet.z - body.z) / gap } : { x: 1, z: 0 };
@@ -22,14 +30,14 @@ function wayOut(pet, body, gap) {
   ];
 }
 
-export function yieldAside(pet, bodies, { radius, floorAt, dt, altitude = 0 }) {
+export function yieldAside(pet, bodies, { radius, floorAt, dt, altitude = 0, push = PUSH_SPEED, heed = false }) {
   let moved = 0;
   for (const body of bodies) {
     if (body.owner === pet || Math.abs(body.y - pet.y - altitude) > SAME_FLOOR) continue;
     const gap = Math.hypot(pet.x - body.x, pet.z - body.z);
-    const overlap = radius + body.radius - gap;
+    const overlap = radius + body.radius + (heed ? leadOf(pet, body, gap) : 0) - gap;
     if (overlap <= 0) continue;
-    const step = Math.min(overlap, PUSH_SPEED * dt);
+    const step = Math.min(overlap, push * dt);
     for (const way of wayOut(pet, body, gap)) {
       const x = pet.x + way.x * step;
       const z = pet.z + way.z * step;

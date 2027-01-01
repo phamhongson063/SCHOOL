@@ -27,6 +27,7 @@ export function createTrainHud({ portrait }) {
   const quiz = part('.train-quiz');
   const word = part('.raid-ask-word');
   const options = part('.train-options');
+  const back = part('.train-back');
   const timer = part('.train-timer span');
   const bursts = part('.train-bursts');
   const verdict = part('.train-result');
@@ -35,6 +36,7 @@ export function createTrainHud({ portrait }) {
   const mine = cardOf(part('.train-card.me'));
   let foes = [];
   let asking = null;
+  let parked = null;
   let last = null;
   let onAim = null;
 
@@ -92,6 +94,7 @@ export function createTrainHud({ portrait }) {
   function settle(option) {
     if (!asking || asking.picked !== null) return;
     asking.picked = option ?? '';
+    back.disabled = true;
     asking.left = RULES.reveal;
     const { question, chips } = asking;
     asking.correct = option === question.answer;
@@ -105,6 +108,21 @@ export function createTrainHud({ portrait }) {
     });
     asking.onPick?.(asking.correct);
   }
+
+  function finish(answer) {
+    const { resolve } = asking;
+    asking = null;
+    onAim = null;
+    quiz.hidden = true;
+    foot.hidden = false;
+    resolve(answer);
+  }
+
+  back.addEventListener('click', () => {
+    if (!asking || asking.picked !== null) return;
+    parked = asking;
+    finish(null);
+  });
 
   return {
     open(names) {
@@ -127,6 +145,7 @@ export function createTrainHud({ portrait }) {
     close() {
       root.hidden = true;
       asking = null;
+      parked = null;
       onAim = null;
     },
     wipe() {
@@ -181,7 +200,7 @@ export function createTrainHud({ portrait }) {
       });
       node.append(figure);
       bursts.append(node);
-      setTimeout(() => node.remove(), BURST_MS);
+      setTimeout(() => node.remove(), tone === 'exp' ? BURST_MS * 1.6 : BURST_MS);
     },
     jolt(side, who) {
       replay(side === 'me' ? mine.card : foes[who].card, 'shaken');
@@ -253,7 +272,21 @@ export function createTrainHud({ portrait }) {
       verdict.className = `train-result ${outcome}`;
       verdict.replaceChildren(...(outcome === 'win' ? [el('i', 'train-rays')] : []), ...pieces, title);
     },
-    ask(deck, onPick) {
+    fresh() {
+      parked = null;
+    },
+    ask(deck, { move = null, aim = null, onPick = null } = {}) {
+      onAim = aim;
+      back.disabled = false;
+      back.replaceChildren(el('span', 'train-icon', move?.icon ?? '🛡️'), facts(move?.name ?? 'Thủ', '↩️ Đổi chiêu'));
+      back.style.setProperty('--core', move ? glow(move.color) : '150, 214, 255');
+      foot.hidden = true;
+      quiz.hidden = false;
+      if (parked) {
+        asking = { ...parked, onPick };
+        parked = null;
+        return new Promise((resolve) => (asking.resolve = resolve));
+      }
       let key = trainKey(deck);
       for (let i = 0; i < 4 && key === last; i++) key = trainKey(deck);
       last = key;
@@ -269,8 +302,6 @@ export function createTrainHud({ portrait }) {
         return chip;
       });
       options.replaceChildren(...chips);
-      foot.hidden = true;
-      quiz.hidden = false;
       return new Promise((resolve) => {
         asking = { question, chips, left: RULES.seconds, picked: null, correct: false, resolve, onPick };
       });
@@ -284,11 +315,7 @@ export function createTrainHud({ portrait }) {
         settle();
         return;
       }
-      const { resolve, correct } = asking;
-      asking = null;
-      quiz.hidden = true;
-      foot.hidden = false;
-      resolve(correct);
+      finish(asking.correct);
     },
   };
 }

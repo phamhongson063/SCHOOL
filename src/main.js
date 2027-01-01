@@ -171,7 +171,8 @@ import { NPC } from './npcIds.js';
 import { stashPopups } from './popupStash.js';
 import { quests } from './quests.js';
 import { createPetCompany } from './petCompany.js';
-import { createPetModel, hasPetModel, loadPetModels } from './petModel.js';
+import { createPetVenues } from './petVenues.js';
+import { createPetModel, hasPetModel, loadPetModels, modelReady as petModelReady } from './petModel.js';
 import { PET_CENTER_NAME, createPetCenter } from './petCenter.js';
 import { HOUSE_LAYER, aboveCeiling, buildPetHouse, inPetHouse } from './petHousePlan.js';
 import { createPetCenterDialog } from './petCenterDialog.js';
@@ -183,7 +184,7 @@ import { createTrainCave } from './trainCave.js';
 import { createTrainFields } from './trainField.js';
 import { createTrainGate } from './trainGate.js';
 import { createTrainHud } from './trainHud.js';
-import { TRAIN_EDGE, TRAIN_NAME, TRAIN_Y, ZONES, trainBlocksView, trainFloor, trainNavFloor, zoneAt } from './trainPlaces.js';
+import { TRAIN_EDGE, TRAIN_Y, ZONES, trainBlocksView, trainFloor, trainNavFloor, zoneAt } from './trainPlaces.js';
 import { bossLeft } from './trainSpoils.js';
 import { spaceOf, stranded, surfacePoint } from './spaces.js';
 import { createPetBattleHud } from './petBattleHud.js';
@@ -200,7 +201,10 @@ import { pets } from './petHome.js';
 import { createPetCardDialog } from './petCardDialog.js';
 import { CARD_DECK } from './petCards.js';
 import { createPetRaidHud } from './petRaidHud.js';
+import { createPetRite } from './petRite.js';
 import { createPetCallBar } from './petCallBar.js';
+import { createPetComputer } from './petComputer.js';
+import { createPetExpDialog } from './petExpDialog.js';
 import { createPetPanel } from './petPanel.js';
 import { STAND } from './petPose.js';
 import { PERSON_RADIUS } from './petYield.js';
@@ -364,7 +368,6 @@ const petCenter = createPetCenter(scene, {
   crowd: () => petCompany.bodies(),
   walkable: (x, z) => player.nav.heightAt(x, z) !== null,
   owners: () => [PLAYER, ...(town?.members ?? []).map((member) => member.id)],
-  whereIs: (id) => (id === PLAYER ? player.position : town?.members.find((member) => member.id === id)?.position ?? null),
 });
 const countryside = createCountryside();
 const district = createDistrict();
@@ -1581,6 +1584,7 @@ function playerPetBody() {
   const { x, z } = seated ? player.seat.spot : player.position;
   return { x, y: player.position.y, z, facing: player.facing, speed: seated ? 0 : Math.hypot(player.velocity.x, player.velocity.z), settled: seated || player.resting };
 }
+const caveMobs = () => trainCaves.flatMap((cave) => cave.bodies());
 function peopleAround() {
   const people = town.all
     .filter((member) => member.visible && member.near && member.state !== 'seated')
@@ -1589,8 +1593,10 @@ function peopleAround() {
     const { x, y, z } = player.position;
     people.push({ x, y, z, vx: player.velocity.x, vz: player.velocity.z, radius: PERSON_RADIUS });
   }
+  people.push(...caveMobs());
   return people;
 }
+const petVenues = createPetVenues({ onIsland, atFireworks: (position) => riverIsle.field.inside(position), fireworksDone: (now) => !!fireworks.result(now), boarDone: (now) => boarHunt.over(now) });
 const petCompany = createPetCompany({
   scene,
   self: PLAYER,
@@ -1599,37 +1605,73 @@ const petCompany = createPetCompany({
   floorAt: (x, z) => boatPier.floorAt(x, z) ?? player.nav.heightAt(x, z),
   clearAt: (x, z) => player.nav.bodyClear(x, z),
   crowd: peopleAround,
+  barred: (position) => petVenues(position, context.minutes),
 });
 const wildPets = createWildPets({ scene, ground: openGround, heightAt: (x, z) => player.nav.heightAt(x, z) });
 town.wildPets = wildPets;
 town.petCenter = petCenter;
 const worksUI = createWorksDialog({ purse, sounds: uiSounds });
 const petPortraits = new Map();
+const portraitQueue = [];
+function drawPetPortrait(key, species, coat, form) {
+  const model = createPetModel(species, coat, form);
+  model.setPose({ ...STAND, t: 0, phase: 0, sit: 1 });
+  model.group.rotation.y = PET_PORTRAIT_TURN;
+  const img = new Image();
+  paintPortrait(renderer, model, img);
+  petPortraits.set(key, img.getAttribute('src'));
+}
+function drawQueuedPortrait() {
+  const next = portraitQueue[0];
+  if (!next) return;
+  drawPetPortrait(next.key, next.species, next.coat, next.form);
+  portraitQueue.shift();
+  petPanel.repaint();
+  petComputer.repaint();
+  petExpDialog.repaint();
+  if (portraitQueue.length) setTimeout(drawQueuedPortrait, 60);
+}
 function petPortrait({ species, coat, form = 'cub' }) {
   if (!hasPetModel(species)) return null;
   const key = `${species}:${coat}:${form}`;
-  if (!petPortraits.has(key)) {
-    const model = createPetModel(species, coat, form);
-    model.setPose({ ...STAND, t: 0, phase: 0, sit: 1 });
-    model.group.rotation.y = PET_PORTRAIT_TURN;
-    const img = new Image();
-    paintPortrait(renderer, model, img);
-    petPortraits.set(key, img.getAttribute('src'));
+  if (petPortraits.has(key)) return petPortraits.get(key);
+  if (petModelReady(species, coat, form)) {
+    drawPetPortrait(key, species, coat, form);
+    return petPortraits.get(key);
   }
-  return petPortraits.get(key);
+  if (!portraitQueue.some((item) => item.key === key)) {
+    portraitQueue.push({ key, species, coat, form });
+    if (portraitQueue.length === 1) setTimeout(drawQueuedPortrait, 60);
+  }
+  return null;
 }
 const petCardUI = createPetCardDialog({ purse, sounds: uiSounds, onStudy: () => travelTo(HALL_PLACES.get(CARD_DECK).point) });
 const ALTAR_NEAR = 4;
 const petAltarSpot = {
   near: () => inPetHouse(player.position) && Math.hypot(player.position.x - petCenter.spots.altar.at.x, player.position.z - petCenter.spots.altar.at.z) < ALTAR_NEAR && townWorks.open('petCenter'),
+  evolve() {
+    const form = pets.evolveNeeds(purse)?.form;
+    if (!form) return;
+    const evolve = () => {
+      const done = pets.evolve(purse);
+      if (done) uiSounds.correct();
+      return done;
+    };
+    if (petRite.owner !== null) sayPlayer('Chờ bé kia tiến hóa xong đã nhé!', 2.2);
+    else if (!petRite.start(PLAYER, { color: RITE_COLOR[form], evolve })) evolve();
+  },
   go: () => startTrip(() => {
     const { stand, at } = petCenter.spots.altar;
     leaveLine();
     goDo(petCorners.altar, { stand, x: at.x, z: at.z }, 'petCenter', true);
   }),
 };
-const petBusy = () => petBattle.active || trainBattle.active || petRaid.fighting(PLAYER);
-const petPanel = createPetPanel({ busy: petBusy, purse, portrait: petPortrait, sounds: uiSounds, onCards: () => petCardUI.open(), altar: petAltarSpot });
+const petRite = createPetRite({ company: petCompany, altar: { spot: petCenter.spots.altar, flare: (color) => petCenter.flare(color) } });
+const RITE_COLOR = { grown: 0xfff0c0, fierce: 0xffb070, warlord: 0xff8a50, overlord: 0xff7a5a, spirit: 0xa8f4ea, celestial: 0xffe9ae, divine: 0xd8ecff };
+town.petRite = (id, form, evolve) => petRite.start(id, { color: RITE_COLOR[form], evolve });
+town.bulkyPets = () => [...petCompany.bulky(), ...caveMobs()];
+const petBusy = () => petBattle.active || trainBattle.active || petRaid.fighting(PLAYER) || petRite.owner === PLAYER;
+const petPanel = createPetPanel({ busy: petBusy, purse, portrait: petPortrait, sounds: uiSounds, onCards: () => petCardUI.open() });
 const petCenterUI = createPetCenterDialog({ purse, portrait: petPortrait, sounds: uiSounds, onReveal: (pet) => petCenter.say('⭐'.repeat(pet.stars), 2.4) });
 purse.onChange(({ item, amount }) => {
   if (ITEMS[item]?.kind !== 'wildPet' || !(amount > 0)) return;
@@ -1696,17 +1738,30 @@ const petCareSpot = {
   },
 };
 const petReadyTag = (no) => `petReady:${no}`;
+const petPickup = {
+  act(id, { no }) {
+    const pet = pets.one(PLAYER, no);
+    if (!pet || pet.restLeft > 0 || petBusy()) return null;
+    petCompany.enterFrom(PLAYER, petCenter.lodgerSpot(`${PLAYER}:${no}`));
+    pets.lead(PLAYER, no);
+    uiSounds.correct();
+    sayPlayer(`${pet.name}, về nhà thôi!`, 2.2);
+    return null;
+  },
+};
 function fetchPet(no) {
+  const pet = pets.one(PLAYER, no);
+  if (!pet || pet.lead || pet.restLeft > 0) return true;
   if (petBusy()) {
     sayPlayer('Thú cưng đang đánh mà!', 2);
     return false;
   }
-  const pet = pets.one(PLAYER, no);
-  if (!pet || pet.restLeft > 0) return true;
-  pets.lead(PLAYER, no);
-  uiSounds.correct();
-  sayPlayer(`${pet.name}, về đây nào!`, 2.2);
-  return true;
+  const { stand } = petCenter;
+  startTrip(() => {
+    leaveLine();
+    goDo(petPickup, { no, stand, x: stand.x, z: stand.z }, 'petCenter', true);
+  });
+  return false;
 }
 function watchRestingPets() {
   const lead = pets.view(PLAYER);
@@ -1723,7 +1778,15 @@ pets.onChange((id, kind) => {
   const current = mine.find((pet) => pet.lead);
   mailbox.removeWhere(({ tag, claimed, attach }) => !claimed && attach?.pet !== undefined && tag === petReadyTag(attach.pet) && (attach.pet === current?.no || !mine.some((pet) => pet.no === attach.pet)));
 });
-const petCorners = { altar: petCorner('evolve'), kitchen: petCorner('care'), care: petCareSpot };
+const petComputer = createPetComputer({ purse, portrait: petPortrait, sounds: uiSounds, altar: petAltarSpot, busy: petBusy });
+const petExpDialog = createPetExpDialog({ purse, portrait: petPortrait, onEmpty: () => sayPlayer('Bạn chưa có thú cưng nào.', 2.2) });
+const petRecordAt = (page) => ({
+  act() {
+    if (!petCenterBroken() && !petComputer.open(page)) sayPlayer('Bạn chưa có thú cưng nào.', 2.2);
+    return null;
+  },
+});
+const petCorners = { computer: petRecordAt(), altar: petRecordAt('evolve'), kitchen: petCorner('care'), care: petCareSpot };
 const levelWith = (base) => (x, z) => {
   const floor = navHeight(x, z);
   return floor !== null && Math.abs(floor - base()) < 1.6;
@@ -2045,8 +2108,26 @@ function updateCallBar() {
   const alone = resting.length > 0 && !(lead && !(lead.restLeft > 0));
   petCallBar.show(resting, alone ? pets.bench(PLAYER) : []);
 }
+function keepOffPets() {
+  const pets = town.bulkyPets();
+  if (!pets.length) return;
+  const walkers = town.all.filter((member) => member.visible && member.near && member.state !== 'seated');
+  if (player.posture === 'free' && !player.cloaked) walkers.push(player);
+  for (const walker of walkers) {
+    for (const pet of pets) {
+      const { x, y, z } = walker.position;
+      const gap = Math.hypot(x - pet.x, z - pet.z);
+      const overlap = pet.radius * 0.8 + 0.28 - gap;
+      if (overlap <= 0 || gap < 1e-3 || Math.abs(y - pet.y) > 1.4) continue;
+      const push = Math.min(0.12, overlap);
+      town.nudge(walker, ((x - pet.x) / gap) * push, ((z - pet.z) / gap) * push);
+    }
+  }
+}
 function updatePets(dt, t) {
   petCompany.update(dt, t, camera);
+  petRite.update(t);
+  keepOffPets();
   followWildTrip();
   petBattle.update(dt);
   trainBattle.update(dt, t);
@@ -2875,7 +2956,7 @@ for (const [name, at, stand] of [
   [BOAR_PLACE, BOAR_FIELD, BOAR_STAND],
   [SPIRIT_NAME, CAVE_GATE, CAVE_GATE.stand],
   [PET_CENTER_NAME, petCenter.label, petCenter.porch],
-  ...ZONES.map(({ gate, levels: [low, high] }) => [`${TRAIN_NAME} Lv ${low}–${high}`, gate, gate.stand]),
+  ...ZONES.map(({ name, gate }) => [name, gate, gate.stand]),
 ]) {
   const label = worldMap.add(name, at, stand ?? at);
   if (name === HOME_NAME) homeLabel = label;

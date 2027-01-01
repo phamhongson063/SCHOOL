@@ -21,15 +21,16 @@ const ROUND = 1.6;
 const OUTER = 0.2;
 const INNER = 0.75;
 const THICK = INNER - OUTER;
-const ROOF = { cx: 0, cz: -PET_HOUSE.depth / 2, hx: PET_HOUSE.half + 1, hz: PET_HOUSE.depth / 2 + 1.1, ridge: 3, eaveY: 4.95, height: 4.7, lift: 0.25, thickness: 0.26, rings: 16, curve: 0.68, falloff: 3, tile: 1.5 };
+const ROOF = { cx: 0, cz: -PET_HOUSE.depth / 2, hx: PET_HOUSE.half + 1, hz: PET_HOUSE.depth / 2 + 1.1, ridge: 3, eaveY: PET_HOUSE.height - 0.05, height: 4.7, lift: 0.25, thickness: 0.26, rings: 16, curve: 0.68, falloff: 3, tile: 1.5 };
 const EARS = [
   { x: -4.5, z: -7, tilt: 0.2, turn: 0.12, size: 1 },
   { x: 4.5, z: -7, tilt: -0.2, turn: -0.12, size: 1 },
 ];
-const PORTHOLE = { x: 5.5, y: 2.35, radius: 1 };
-const SIDE_PORTHOLES = [{ z: -3.1, radius: 0.78 }, { z: -10.5, radius: 0.78 }, { z: -14, radius: 0.78 }];
-const DORMER = { y: 7.3, z: -0.1, radius: 1.05, depth: 5.8 };
-const TAIL = { from: [7.2, 6.2, -14.4], bend: [[9.3, 6.9, -14.9], [10.8, 8.4, -15.1], [10.7, 10.3, -15.1], [9.6, 11.7, -15], [9.7, 13.2, -14.9]], steps: 56, tip: 0.7, thin: 0.4, plump: 1, widest: 0.62 };
+const PORTHOLE = { x: 6.6, y: 2.75, radius: 1.15 };
+const SIDE_PORTHOLES = [{ z: -3.1, radius: 0.78, left: true }, { z: -15.2, radius: 0.78 }, { z: -19.5, radius: 0.78 }];
+const portholesOn = (side) => SIDE_PORTHOLES.filter((hole) => side < 0 || !hole.left);
+const DORMER = { y: PET_HOUSE.height + 2.3, z: -0.1, radius: 1.05, depth: 5.8 };
+const TAIL = { from: [8.6, 8.2, -19.8], bend: [[10.9, 8.9, -20.3], [12.4, 10.4, -20.5], [12.3, 12.3, -20.5], [11.2, 13.7, -20.4], [11.3, 15.2, -20.3]], steps: 56, tip: 0.7, thin: 0.4, plump: 1, widest: 0.62 };
 const LAMPS = [{ x: -2.5, z: 4.4 }, { x: 2.5, z: 4.1 }];
 const TRAIL = { from: 2.2, to: 29.2, stride: 1.25, side: 0.42, x: 0.25 };
 const TAU = Math.PI * 2;
@@ -117,7 +118,7 @@ function walls(plasterOf) {
   plasterOf('front').add(panel(across, { door: true, holes: fronts }), CREAM, { p: [0, 0, -INNER] });
   plasterOf('back').add(panel(across), CREAM, { p: [0, 0, -depth + OUTER] });
   for (const side of [-1, 1]) {
-    const holes = SIDE_PORTHOLES.map(({ z, radius }) => ({ x: -side * (z + depth / 2), y: PORTHOLE.y, radius }));
+    const holes = portholesOn(side).map(({ z, radius }) => ({ x: -side * (z + depth / 2), y: PORTHOLE.y, radius }));
     plasterOf(sideOf(side)).add(panel(along, { holes }), CREAM, { p: [side * (half - INNER), 0, -depth / 2], r: [0, (side * Math.PI) / 2, 0] });
   }
   for (const spot of corners()) plasterOf(spot.name).add(cornerWall(ROUND, ROUND - THICK, height), CREAM, spot);
@@ -256,7 +257,7 @@ function vine(b, rand, points, { leaves, bloom }) {
 
 function vines(b, rand) {
   const face = -OUTER + 0.08;
-  vine(b, rand, [[8.3, 0.1, face], [8.5, 1.6, face], [8, 3, face], [7.9, 4.2, face], [6.6, 4.55, face], [5, 4.35, face]], { leaves: 78, bloom: 0.5 });
+  vine(b, rand, [[10.1, 0.1, face], [10.3, 1.6, face], [9.8, 3, face], [9.6, 4.6, face], [9.2, 5.9, face], [7.6, 6.3, face], [5.6, 6.1, face]], { leaves: 78, bloom: 0.5 });
   vine(b, rand, [[-2.5, 0.1, 0.1], [-2.35, 1.4, 0.14], [-2.1, 2.7, 0.14], [-1.3, 3.65, 0.14], [-0.5, 3.98, 0.14]], { leaves: 46, bloom: 0.45 });
 }
 
@@ -289,7 +290,7 @@ function windows(bodyOf, glassOf, rand) {
       blossoms(b, rand, { x: 0, z: 0.3, w: 0.92, d: 0.14, y: -PORTHOLE.radius - 0.16, count: 15, plump: 0.8 });
     });
     const pair = [bodyOf(sideOf(side)), glassOf(sideOf(side))];
-    for (const { z, radius } of SIDE_PORTHOLES) inBoth(pair, [side * (PET_HOUSE.half - OUTER), PORTHOLE.y, z], [0, (side * Math.PI) / 2, 0], () => porthole(...pair, { radius }));
+    for (const { z, radius } of portholesOn(side)) inBoth(pair, [side * (PET_HOUSE.half - OUTER), PORTHOLE.y, z], [0, (side * Math.PI) / 2, 0], () => porthole(...pair, { radius }));
   }
 }
 
@@ -342,7 +343,7 @@ function topiary(b, { x, z, height }) {
 }
 
 function garden(b, rand) {
-  for (const [x, z, w, d, count] of [[-6.2, 1.25, 1.25, 0.42, 30], [6.4, 1.2, 1.4, 0.42, 32], [-9.2, 0.7, 0.7, 0.5, 12], [9.3, 0.5, 0.6, 0.5, 11], [-3.3, 3.1, 0.55, 0.35, 8], [3.5, 3.4, 0.6, 0.35, 9]]) {
+  for (const [x, z, w, d, count] of [[-6.2, 1.25, 1.25, 0.42, 30], [6.4, 1.2, 1.4, 0.42, 32], [-11.2, 0.7, 0.7, 0.5, 12], [11.3, 0.5, 0.6, 0.5, 11], [-3.3, 3.1, 0.55, 0.35, 8], [3.5, 3.4, 0.6, 0.35, 9]]) {
     b.add(shapes.cylinder(1, 1, 0.08, 24), 0x7a5a3e, { p: [x, 0.03, z], s: [w + 0.16, 1, d + 0.16] });
     blossoms(b, rand, { x, z, w, d, count, plump: 1.1 });
   }
@@ -393,8 +394,8 @@ export function createPetHouseShell(name) {
   lid.position.set(0, PET_HOUSE.height - 0.03, -PET_HOUSE.depth);
 
   const sign = plaqueBoard([name.toUpperCase()], { bg: 0x6a4429, fg: '#fff3d6', border: 0xf8ecd2 });
-  sign.mesh.scale.setScalar(1.2);
-  sign.mesh.position.set(0, 4.35, 0.02);
+  sign.mesh.scale.setScalar(1.6);
+  sign.mesh.position.set(0, 4.95, 0.02);
 
   parts.attach('top', tiles, under, lid);
   parts.attach('front', sign.mesh);
