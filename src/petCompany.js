@@ -21,6 +21,8 @@ const REACTION = { feed: 2.6, stroke: 2, cheer: 1.6, evolve: 2.6 };
 const MORPH = { gather: 1.5, fade: 0.9, color: { grown: 0xfff3c4, fierce: 0xffb25a, spirit: 0xbdf6ff } };
 const HOP = { height: 0.16, beat: 7.5 };
 const POP = 0.3;
+const RECALL = { after: 2.4, shrink: 0.45 };
+const FRAIL = 0.3;
 const BLINK = { every: 3.4, span: 0.13 };
 const NAME_COLOR = '#ffe9c9';
 
@@ -50,7 +52,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     bubble.sprite.position.set(0, model.height + BUBBLE_ABOVE, 0);
     model.group.add(bubble.sprite);
     root.add(model.group);
-    const view = { id, pet, model, shadow, bubble, follow: new PetFollow({ floorAt, clearAt: roomAt }), state: { ...STAND }, phase: Math.random() * 6, seed: Math.random() * 20, pop: 0, altitude: 0, flies: petFlies(pet.species), radius: petRadius(petHeight(pet.species, pet.form)), form: pet.form, morph: null, post: null, act: null, reaction: null, refreshAt: 0, shown: true };
+    const view = { id, pet, model, shadow, bubble, follow: new PetFollow({ floorAt, clearAt: roomAt }), state: { ...STAND }, phase: Math.random() * 6, seed: Math.random() * 20, pop: 0, altitude: 0, flies: petFlies(pet.species), radius: petRadius(petHeight(pet.species, pet.form)), form: pet.form, morph: null, post: null, act: null, reaction: null, refreshAt: 0, shown: true, downAt: null };
     view.follow.girth = view.radius;
     views.set(id, view);
     return view;
@@ -145,6 +147,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     view.refreshAt = t + REFRESH;
     view.pet = pets.view(view.id) ?? view.pet;
     if (view.id !== self) return;
+    if (!view.post) view.bubble.setHealth(view.pet.health < 0.995 ? { hp: view.pet.health, max: 1 } : null);
     view.bubble.setMood(view.pet.hungry ? 'hungry' : null);
     if (view.named === view.pet.name) return;
     view.named = view.pet.name;
@@ -169,7 +172,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     const closeness = pet.level / TOP_LEVEL;
     const grounded = landed(view.altitude);
     const asleep = grounded && !reacting && follow.sleeping(body.settled);
-    const weary = pet.restLeft > 0;
+    const weary = pet.restLeft > 0 || pet.health < FRAIL;
     const glad = reacting ? 1 : pet.hungry || weary || view.post ? 0 : follow.sitting ? 0.15 + closeness * 0.45 : closeness * 0.3;
     return {
       move: Math.min(1, follow.speed / 1.2),
@@ -195,7 +198,8 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     const blink = age % BLINK.every < BLINK.span ? 1 : 0;
     model.setPose({ ...state, sleep: Math.max(state.sleep, sleep), t: age, phase: view.phase, hop: Math.max(joy, hop), blink, fly: flyAmount(view.altitude) });
     view.pop = Math.max(0, view.pop - dt);
-    model.group.scale.setScalar(view.pop > 0 ? 1 - 0.6 * (view.pop / POP) ** 2 : 1);
+    const leaving = view.downAt === null ? 0 : Math.min(1, Math.max(0, (t - view.downAt - RECALL.after + RECALL.shrink) / RECALL.shrink));
+    model.group.scale.setScalar((view.pop > 0 ? 1 - 0.6 * (view.pop / POP) ** 2 : 1) * Math.max(0.02, 1 - leaving ** 2));
     model.group.position.set(follow.x + dx, follow.y + lift, follow.z + dz);
     model.group.rotation.set(lean, follow.facing + spin, roll, 'YXZ');
     view.shadow.place(follow.x + dx, follow.y, follow.z + dz, lift);
@@ -209,14 +213,31 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     bodies.push({ owner: follow, x: follow.x, y: follow.y + altitude, z: follow.z, radius });
   }
 
+  function recalled(view, pet, t) {
+    if (!(pet.restLeft > 0)) {
+      if (view) view.downAt = null;
+      return false;
+    }
+    if (!view?.shown) return true;
+    if (view.post) view.downAt = null;
+    else view.downAt ??= t;
+    return view.downAt !== null && t - view.downAt >= RECALL.after;
+  }
+
   function step(id, body, dt, t, camera) {
     const old = views.get(id);
     const pet = body && (old && t < old.refreshAt ? old.pet : pets.view(id));
     if (old && pet && pet.no !== old.pet.no) drop(old);
     const distance = pet ? Math.hypot(body.x - camera.position.x, body.y - camera.position.y, body.z - camera.position.z) : Infinity;
-    if (!pet || !hasPetModel(pet.species) || (id !== self && distance > RANGE)) {
+    if (!pet || pet.inCare || !hasPetModel(pet.species) || (id !== self && distance > RANGE) || recalled(views.get(id), pet, t)) {
       const view = views.get(id);
-      if (view) show(view, false);
+      if (view) {
+        show(view, false);
+        if (pet && t >= view.refreshAt) {
+          view.pet = pet;
+          view.refreshAt = t + REFRESH;
+        }
+      }
       return;
     }
     const view = views.get(id) ?? createView(id, pet);
@@ -232,7 +253,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     view.model.showOutline(distance);
     animate(view, body, dt, t);
     morph(view, t);
-    if (view.morph || view.post || view.follow.speed > 0 || view.altitude > 0 || (view.reaction && t < view.reaction.until)) moving = true;
+    if (view.morph || view.post || view.downAt !== null || view.follow.speed > 0 || view.altitude > 0 || (view.reaction && t < view.reaction.until)) moving = true;
   }
 
   function react(id, kind, t) {

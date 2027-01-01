@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { STUDY_HALLS, HALL_SIZE, hallBounds } from './studyHall.js';
 import { HOUSE } from './school.js';
+import { petHouseRoom } from './petHousePlan.js';
 
 const WALL = 0.25;
 const DOOR_MARGIN = 0.3;
@@ -35,7 +36,7 @@ export function inStudyRoom(point) {
 }
 
 export function createRooms() {
-  const rooms = allRooms().map((room) => ({
+  const rooms = [...allRooms(), petHouseRoom()].map((room) => ({
     ...room,
     box: new THREE.Box3(new THREE.Vector3(room.x0, -1, room.z0), new THREE.Vector3(room.x1, room.top, room.z1)),
   }));

@@ -17,7 +17,7 @@ import { readingFee } from './reading.js';
 import { castGain, rodOf } from './fishRules.js';
 import { pickWeighted } from './lifeRules.js';
 import { spiritGarden } from './spiritGarden.js';
-import { surfacePoint } from './spiritPlaces.js';
+import { surfacePoint } from './spaces.js';
 
 const weighted = (entries) => {
   const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
@@ -246,7 +246,7 @@ export class MindBehavior {
 
   plan(ctx) {
     const need = this.moneyNeed();
-    const options = [this.farmOption(need), this.fishOption(need), this.huntOption(need), this.fireflyOption(ctx), this.lanternOption(ctx, need), this.studyOption(ctx, need), this.reviewOption(ctx, need), this.speakOption(ctx, need), this.readingOption(ctx, need), this.prepOption(ctx, need), this.trainingOption(ctx, need), this.blessingOption(ctx, need), this.lotoOption(ctx, need), this.fireworksOption(ctx, need), this.boarOption(ctx, need), this.spiritOption(ctx, need), this.petOption(ctx), this.raidOption(ctx)];
+    const options = [this.farmOption(need), this.fishOption(need), this.huntOption(need), this.fireflyOption(ctx), this.lanternOption(ctx, need), this.studyOption(ctx, need), this.reviewOption(ctx, need), this.speakOption(ctx, need), this.readingOption(ctx, need), this.prepOption(ctx, need), this.trainingOption(ctx, need), this.blessingOption(ctx, need), this.lotoOption(ctx, need), this.fireworksOption(ctx, need), this.boarOption(ctx, need), this.spiritOption(ctx, need), this.petOption(ctx), this.trainOption(ctx), this.raidOption(ctx)];
     const floor = ctx.night ? 0 : MIND.leisureValue;
     let best = null;
     for (const option of options) {

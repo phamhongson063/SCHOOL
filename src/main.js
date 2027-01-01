@@ -104,7 +104,6 @@ import { createAngler } from './angler.js';
 import { createKanjiQuiz } from './kanjiQuiz.js';
 import { createPlayerFishing } from './fishing.js';
 import { createVitals } from './vitals.js';
-import { createBatteryBadge } from './batteryBadge.js';
 import { paintPortrait } from './portrait.js';
 import { buildStudyHall, createStudyHall, hallBounds, hallLabelSpots, STUDY_HALLS } from './studyHall.js';
 import { createWorldMap } from './worldMap.js';
@@ -157,7 +156,7 @@ import { SPIRIT_VISIT, createSpiritCave, spiritChores } from './spiritCave.js';
 import { createSpiritButton } from './spiritButton.js';
 import { spiritGarden } from './spiritGarden.js';
 import { createSpiritGate } from './spiritGate.js';
-import { ARRIVAL as CAVE_ARRIVAL, GATE as CAVE_GATE, SPIRIT_NAME, caveBlocksView, caveFloor, caveNavFloor, inCave, surfacePoint } from './spiritPlaces.js';
+import { ARRIVAL as CAVE_ARRIVAL, GATE as CAVE_GATE, SPIRIT_NAME, caveBlocksView, caveFloor, caveNavFloor, inCave } from './spiritPlaces.js';
 import { SPIRIT_SEED, needOf } from './spiritRules.js';
 import { BOOST_SEED } from './boostRules.js';
 import { createTownGate } from './arenaGate.js';
@@ -174,10 +173,19 @@ import { quests } from './quests.js';
 import { createPetCompany } from './petCompany.js';
 import { createPetModel, hasPetModel, loadPetModels } from './petModel.js';
 import { PET_CENTER_NAME, createPetCenter } from './petCenter.js';
+import { HOUSE_LAYER, aboveCeiling, buildPetHouse, inPetHouse } from './petHousePlan.js';
 import { createPetCenterDialog } from './petCenterDialog.js';
 import { createWildPets } from './wildPets.js';
 import { petWilds } from './petWilds.js';
 import { createPetBattle } from './petBattle.js';
+import { createTrainBattle } from './trainBattle.js';
+import { createTrainCave } from './trainCave.js';
+import { createTrainFields } from './trainField.js';
+import { createTrainGate } from './trainGate.js';
+import { createTrainHud } from './trainHud.js';
+import { TRAIN_EDGE, TRAIN_NAME, TRAIN_Y, ZONES, trainBlocksView, trainFloor, trainNavFloor, zoneAt } from './trainPlaces.js';
+import { bossLeft } from './trainSpoils.js';
+import { spaceOf, stranded, surfacePoint } from './spaces.js';
 import { createPetBattleHud } from './petBattleHud.js';
 import { createPetFx } from './petFx.js';
 import { createPetRaid } from './petRaid.js';
@@ -192,6 +200,7 @@ import { pets } from './petHome.js';
 import { createPetCardDialog } from './petCardDialog.js';
 import { CARD_DECK } from './petCards.js';
 import { createPetRaidHud } from './petRaidHud.js';
+import { createPetCallBar } from './petCallBar.js';
 import { createPetPanel } from './petPanel.js';
 import { STAND } from './petPose.js';
 import { PERSON_RADIUS } from './petYield.js';
@@ -209,9 +218,10 @@ const STUDY_FRAME_RATE = 10;
 const MAX_STEP = 0.12;
 const SIM_SPAN = 0.6;
 const IDLE_AFTER = 8000;
+const CAVE_IDLE_AFTER = 120000;
 const SHADOW_SPAN = LOW_POWER ? 30 : 45;
 const POINT_LIGHT_SLOTS = LOW_POWER ? 4 : 6;
-const NAV_BOUNDS = { x0: WORLD.x0, x1: Math.max(WORLD.x1, ISLAND_BOUNDS.x1), z0: MOUNTAIN.z0, z1: Math.max(84, ISLE_BOUNDS.z1) };
+const NAV_BOUNDS = { x0: WORLD.x0, x1: Math.max(WORLD.x1, ISLAND_BOUNDS.x1, TRAIN_EDGE), z0: MOUNTAIN.z0, z1: Math.max(84, ISLE_BOUNDS.z1) };
 const MAP_BOUNDS = { x0: WORLD.x0, x1: WORLD.x1, z0: NAV_BOUNDS.z0, z1: NAV_BOUNDS.z1 };
 const MAP_HOUR = 14;
 const MAP_TILES_PER_FRAME = 1;
@@ -303,16 +313,11 @@ sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 const tuning = createRenderTuning({ renderer, scene, camera, sun, frameRate: FRAME_RATE });
-const batteryBadge = createBatteryBadge();
 navigator.getBattery?.()
   .then((battery) => {
-    const follow = () => {
-      tuning.limitForBattery(!battery.charging);
-      batteryBadge.show(battery.level);
-    };
+    const follow = () => tuning.limitForBattery(!battery.charging);
     follow();
     battery.addEventListener('chargingchange', follow);
-    battery.addEventListener('levelchange', follow);
   })
   .catch(() => {});
 
@@ -323,6 +328,7 @@ await loadingStep(0.4, 'Dựng trường khảo thí');
 const world = new VoxelWorld();
 const layout = buildWorld(world);
 for (const hall of STUDY_HALLS) buildStudyHall(world, hall);
+buildPetHouse(world);
 const scenery = createScenery(scene, layout);
 const roof = scenery.roof;
 
@@ -353,7 +359,13 @@ const inn = createInn(scene);
 const ryokan = createRyokan(scene);
 const quarter = createQuarter();
 const blessing = createBlessing(scene);
-const petCenter = createPetCenter(scene);
+const petCenter = createPetCenter(scene, {
+  visitor: () => player.position,
+  crowd: () => petCompany.bodies(),
+  walkable: (x, z) => player.nav.heightAt(x, z) !== null,
+  owners: () => [PLAYER, ...(town?.members ?? []).map((member) => member.id)],
+  whereIs: (id) => (id === PLAYER ? player.position : town?.members.find((member) => member.id === id)?.position ?? null),
+});
 const countryside = createCountryside();
 const district = createDistrict();
 school.obstacles.push(
@@ -394,7 +406,7 @@ const blessingTracks = ['blessing-1', 'blessing-2'].map((name) => new Music(`ass
 let blessingTrack = null;
 const riverAmbience = new Ambience({ bed: 'assets/music/river', volume: 0.3 });
 const FIELD_REGIONS = new Set(FIELDS.map((field) => field.region));
-const QUIET_REGIONS = new Set([...FIELD_REGIONS, 'river', 'mountain', 'spiritGate', 'spiritCave']);
+const QUIET_REGIONS = new Set([...FIELD_REGIONS, 'river', 'mountain', 'spiritGate', 'spiritCave', ...ZONES.map(({ no }) => `trainCave${no}`)]);
 let soundRegion = null;
 function lotoMusicWanted(focus) {
   const now = context.minutes;
@@ -408,7 +420,8 @@ function updateSoundscape(focus) {
   const riverside = soundRegion === 'river' || shore?.zone === 'near';
   riverAmbience.set(riverside || soundRegion === 'spiritCave');
   const bossing = !!petRaid.live(context.minutes) && raidStage.near();
-  bossMusic.set(bossing);
+  const dueling = trainBattle.active;
+  bossMusic.set(bossing || dueling);
   const blessed = !bossing && blessing.member(PLAYER, context.minutes);
   if (!blessed) blessingTrack = null;
   else blessingTrack ??= blessingTracks[Math.floor(Math.random() * blessingTracks.length)];
@@ -417,7 +430,7 @@ function updateSoundscape(focus) {
   lotoMusic.set(festival);
   fieldMusic.set(FIELD_REGIONS.has(soundRegion) && !studyMusic.playing && !bossing && !blessed && !festival);
   riversideMusic.set(riverside && !studyMusic.playing && !bossing && !blessed && !festival);
-  caveMusic.set(soundRegion === 'spiritCave' && !studyMusic.playing && !bossing && !blessed && !festival);
+  caveMusic.set((soundRegion === 'spiritCave' || soundRegion?.startsWith('trainCave')) && !dueling && !studyMusic.playing && !bossing && !blessed && !festival);
   villageMusic.set(village && !shore && !studyMusic.playing && !bossing && !blessed && !festival);
 }
 const player = new PlayerController({
@@ -430,10 +443,10 @@ const player = new PlayerController({
   stepSound,
   shadow: createBlobShadow(scene, 0.34),
 });
-player.surfaceAt = (x, z) => islandFloor(x, z) ?? caveFloor(x, z) ?? crossingDeck(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? terrainFloor(x, z);
+player.surfaceAt = (x, z) => islandFloor(x, z) ?? caveFloor(x, z) ?? trainFloor(x, z) ?? crossingDeck(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? terrainFloor(x, z);
 player.terrainAt = terrainHeight;
 player.overWater = (x, z) => boatPier.floorAt(x, z) !== null;
-player.viewBlocked = (x, y, z) => islandBlocksView(x, y, z) || caveBlocksView(x, y, z) || boatPier.blocksView(x, y, z);
+player.viewBlocked = (x, y, z) => islandBlocksView(x, y, z) || caveBlocksView(x, y, z) || trainBlocksView(x, y, z) || boatPier.blocksView(x, y, z) || (petCenter.visited && aboveCeiling(y));
 
 const ledger = new Ledger();
 trade.start({ ledger });
@@ -448,7 +461,8 @@ function playerTickets() {
 }
 const mailbox = createMailbox({
   onTravel: travelTo,
-  onClaim({ money = 0, intellect = 0 }) {
+  onClaim({ money = 0, intellect = 0, pet = null }) {
+    if (pet !== null) return fetchPet(pet);
     if (money > 0) {
       economy.reward(purse, money);
       regen.coin(money, player.position);
@@ -612,6 +626,19 @@ const spiritCave = createSpiritCave({ purse, nameOf, visitor: () => player.posit
 regions.add(spiritCave.region);
 const spiritGate = createSpiritGate({ onEnter: (onward) => passGate(CAVE_ARRIVAL, onward ? walkToMyTree : null) });
 regions.add(spiritGate.region);
+const trainCaves = ZONES.map((zone) => createTrainCave({
+  zone,
+  here: () => zoneAt(player.position) === zone,
+  shown: () => zoneAt(player.position) === zone && !trainBattle.onField,
+  visitor: () => player.position,
+  pet: () => pets.view(PLAYER),
+  bossReady: () => bossLeft(PLAYER, context.minutes),
+  eye: () => camera.position,
+  onLeave: ({ gate }) => passGate(gate.exit),
+  onMeet: meetTrainMob,
+}));
+for (const { region } of trainCaves) regions.add(region);
+for (const zone of ZONES) regions.add(createTrainGate({ zone, onEnter: enterZone }));
 for (const region of farm.extraRegions) regions.add(region);
 for (const region of village.regions({
     estate,
@@ -655,7 +682,7 @@ regions.stream(savedPlace?.x ?? SPAWN.x, savedPlace?.z ?? SPAWN.z);
 
 await loadingStep(0.72, 'Mở lối đi');
 player.nav = new NavGrid(world, (p) => player.collides(p), NAV_BOUNDS, {
-  surfaceAt: (x, z) => (x > WORLD.x1 ? caveNavFloor(x, z) ?? islandNavFloor(x, z) : crossingFloor(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? navSurface(x, z)),
+  surfaceAt: (x, z) => (x > WORLD.x1 ? trainNavFloor(x, z) ?? caveNavFloor(x, z) ?? islandNavFloor(x, z) : crossingFloor(x, z) ?? boatPier.floorAt(x, z) ?? stairHeight(x, z) ?? plazaFloor(x, z) ?? navSurface(x, z)),
   blocked: (p) => player.blocks(p),
 });
 regions.onLoad = (region) => {
@@ -924,7 +951,7 @@ function clearSpotNear(x, z) {
 }
 const resumeAt = savedPlace && !boatPier.open && inBerth(savedPlace.x, savedPlace.z) ? ashoreSpot(0) : savedPlace;
 const savedSpot = resumeAt ? clearSpotNear(resumeAt.x, resumeAt.z) : null;
-if (savedSpot) {
+if (savedSpot && !stranded(savedSpot.x, savedSpot.y)) {
   player.place(new THREE.Vector3(savedSpot.x, savedSpot.y, savedSpot.z), savedPlace.yaw);
   if (Number.isFinite(savedPlace.facing)) player.facing = savedPlace.facing;
   if (savedPlace.resting) player.restoreRest();
@@ -992,8 +1019,10 @@ function visitMyTree() {
   if (inCave(player.position)) walkToMyTree();
   else startTrip(() => goDo(spiritGate.region, spiritGate.onwardTarget, 'visit', true));
 }
+const caveExit = () => spaceOf(player.position)?.gate.exit ?? null;
 function outOfCave(go) {
-  if (inCave(player.position)) passGate(CAVE_GATE.exit, go);
+  const exit = caveExit();
+  if (exit) passGate(exit, go);
   else go();
 }
 function spiritBloomed(text) {
@@ -1014,7 +1043,7 @@ purse.onChange(({ item, amount }) => {
   mailbox.notify({ icon: ITEMS[SPIRIT_SEED].icon, lines: [`Bạn nhặt được ${amount} ${ITEMS[SPIRIT_SEED].name.toLowerCase()}!`], place: SPIRIT_NAME, point: CAVE_GATE.stand, visit: SPIRIT_VISIT, keep: true, days: RECORD_DAYS });
 });
 function startTrip(go) {
-  if (inCave(player.position)) {
+  if (caveExit()) {
     outOfCave(() => startTrip(go));
     return;
   }
@@ -1165,7 +1194,7 @@ try {
 const openGround = createOpenGround({
   bounds: { x0: WORLD.x0, x1: WORLD.x1, z0: NAV_BOUNDS.z0, z1: NAV_BOUNDS.z1 },
   heightAt: (x, z) => player.nav.heightAt(x, z),
-  allowed: (x, y, z) => !inStudyRoom({ x, y, z }),
+  allowed: (x, y, z) => !inStudyRoom({ x, y, z }) && !inPetHouse({ x, z }),
 });
 const fireflyField = createFireflyField({ ground: openGround });
 town.fireflies = fireflyField;
@@ -1249,7 +1278,7 @@ const worksView = createTownWorksView(
     ['chief', village.places.chief, village.places.chief.look],
     ['bank', district.bankDoor, null],
     ['hall', district.hallStand, district.hallLook],
-    ['petCenter', petCenter.stand, petCenter.at],
+    ['petCenter', petCenter.porch, petCenter.door],
   ]
     .filter(([, at]) => at)
     .map(([id, at, look]) => ({ id, at, look: look ?? { x: at.x, z: at.z + 1 } })),
@@ -1590,19 +1619,30 @@ function petPortrait({ species, coat, form = 'cub' }) {
   return petPortraits.get(key);
 }
 const petCardUI = createPetCardDialog({ purse, sounds: uiSounds, onStudy: () => travelTo(HALL_PLACES.get(CARD_DECK).point) });
-const petBusy = () => petBattle.active || petRaid.fighting(PLAYER);
-const petPanel = createPetPanel({ busy: petBusy, purse, portrait: petPortrait, sounds: uiSounds, onCards: () => petCardUI.open() });
+const ALTAR_NEAR = 4;
+const petAltarSpot = {
+  near: () => inPetHouse(player.position) && Math.hypot(player.position.x - petCenter.spots.altar.at.x, player.position.z - petCenter.spots.altar.at.z) < ALTAR_NEAR && townWorks.open('petCenter'),
+  go: () => startTrip(() => {
+    const { stand, at } = petCenter.spots.altar;
+    leaveLine();
+    goDo(petCorners.altar, { stand, x: at.x, z: at.z }, 'petCenter', true);
+  }),
+};
+const petBusy = () => petBattle.active || trainBattle.active || petRaid.fighting(PLAYER);
+const petPanel = createPetPanel({ busy: petBusy, purse, portrait: petPortrait, sounds: uiSounds, onCards: () => petCardUI.open(), altar: petAltarSpot });
 const petCenterUI = createPetCenterDialog({ purse, portrait: petPortrait, sounds: uiSounds, onReveal: (pet) => petCenter.say('⭐'.repeat(pet.stars), 2.4) });
 purse.onChange(({ item, amount }) => {
   if (ITEMS[item]?.kind !== 'wildPet' || !(amount > 0)) return;
   mailbox.removeTag(PET_CALL);
   mailbox.notify({ icon: ITEMS[item].icon, lines: [`Bạn có ${ITEMS[item].name.toLowerCase()}.`], place: PET_CENTER_NAME, point: petCenter.stand, keep: true, tag: PET_CALL });
 });
+function petCenterBroken() {
+  if (townWorks.open('petCenter')) return false;
+  sayPlayer('Trung tâm đang hư, chờ sửa xong đã.', 2.4);
+  return true;
+}
 function openPetCenter() {
-  if (!townWorks.open('petCenter')) {
-    sayPlayer('Trung tâm đang hư, chờ sửa xong đã.', 2.4);
-    return;
-  }
+  if (petCenterBroken()) return;
   if (!isOpenAt(PET.center, context.minutes)) {
     sayPlayer(`Trung tâm mở ${hoursText(PET.center)} nhé!`, 2.4);
     return;
@@ -1618,6 +1658,72 @@ const petCenterDesk = {
     return null;
   },
 };
+const petCorner = (page) => ({
+  act() {
+    if (!petCenterBroken() && !petPanel.open(page)) sayPlayer('Dắt theo một bé đã nhé!', 2.4);
+    return null;
+  },
+});
+function careOption(pet) {
+  if (pet.inCare) return { name: `${pet.name} · còn ${Math.ceil(pet.restLeft)} phút`, icon: '💊', info: true };
+  const plan = pets.carePlan(PLAYER, pet.no);
+  const health = `${pet.name} ${Math.floor(pet.health * 100)}%`;
+  if (!plan) return { name: `${health} · tự khỏe sau ${Math.ceil((1 - pet.health) * PET.health.minutes)} phút`, icon: '💤', info: true };
+  return { id: pet.no, fee: plan.fee, name: `${health} · ${coins(plan.fee)} · ${Math.ceil(plan.to - gameNow())} phút`, icon: '💊' };
+}
+function openPetCare() {
+  if (petBusy()) {
+    sayPlayer('Thú cưng đang đánh mà!', 2);
+    return;
+  }
+  const weary = pets.list(PLAYER).filter((pet) => pet.inCare || 1 - pet.health >= PET.health.least);
+  if (!weary.length) {
+    sayPlayer('Các bé đều khỏe!', 2);
+    return;
+  }
+  picker.open({ title: 'Lồng chăm sóc', options: weary.map(careOption), x: window.innerWidth / 2, y: window.innerHeight / 2, menu: true }, ({ id, fee }) => {
+    if (purse.money < fee) {
+      sayPlayer('Không đủ tiền rồi!', 2);
+      return;
+    }
+    if (pets.care(purse, id)) uiSounds.pop();
+  });
+}
+const petCareSpot = {
+  act() {
+    if (!petCenterBroken()) openPetCare();
+    return null;
+  },
+};
+const petReadyTag = (no) => `petReady:${no}`;
+function fetchPet(no) {
+  if (petBusy()) {
+    sayPlayer('Thú cưng đang đánh mà!', 2);
+    return false;
+  }
+  const pet = pets.one(PLAYER, no);
+  if (!pet || pet.restLeft > 0) return true;
+  pets.lead(PLAYER, no);
+  uiSounds.correct();
+  sayPlayer(`${pet.name}, về đây nào!`, 2.2);
+  return true;
+}
+function watchRestingPets() {
+  const lead = pets.view(PLAYER);
+  if (lead?.restLeft > 0 && !petBusy() && !petRaid.live(context.minutes) && !petCompany.bodyOf(PLAYER)) pets.lead(PLAYER, null);
+  for (const { no, name, lead: here } of pets.takeRested(PLAYER)) {
+    if (here) continue;
+    mailbox.removeTag(petReadyTag(no));
+    mailbox.notify({ icon: '🐾', lines: [`${name} khỏe lại rồi, đón bé về nhé!`], keep: true, days: RECORD_DAYS, tag: petReadyTag(no), attach: { pet: no } });
+  }
+}
+pets.onChange((id, kind) => {
+  if (id !== PLAYER || (kind !== 'lead' && kind !== 'sell')) return;
+  const mine = pets.list(PLAYER);
+  const current = mine.find((pet) => pet.lead);
+  mailbox.removeWhere(({ tag, claimed, attach }) => !claimed && attach?.pet !== undefined && tag === petReadyTag(attach.pet) && (attach.pet === current?.no || !mine.some((pet) => pet.no === attach.pet)));
+});
+const petCorners = { altar: petCorner('evolve'), kitchen: petCorner('care'), care: petCareSpot };
 const levelWith = (base) => (x, z) => {
   const floor = navHeight(x, z);
   return floor !== null && Math.abs(floor - base()) < 1.6;
@@ -1625,9 +1731,52 @@ const levelWith = (base) => (x, z) => {
 const petFx = createPetFx(scene, {
   floorAt: navHeight,
   shake(amount) {
-    if (petBattle.active || raidStage.near()) petShake = Math.max(petShake, Math.min(1.2, amount));
+    if (petBattle.active || trainBattle.active || raidStage.near()) petShake = Math.max(petShake, Math.min(1.2, amount));
   },
 });
+const BATTLE_PITCH = 0.3;
+let heldLook = null;
+const battleLook = {
+  hold() {
+    heldLook = { yaw: player.yaw, pitch: player.pitch };
+    player.pitch = BATTLE_PITCH;
+  },
+  turned: () => (heldLook ? { yaw: player.yaw - heldLook.yaw, pitch: player.pitch - BATTLE_PITCH } : { yaw: 0, pitch: 0 }),
+  restore() {
+    if (heldLook) Object.assign(player, heldLook);
+    heldLook = null;
+  },
+};
+function enterZone({ name, levels: [low, high], arrival }) {
+  passGate(arrival, () => {
+    const pet = pets.view(PLAYER);
+    if (pet && low - pet.lv >= PET.train.riskyGap) sayPlayer(`${name} toàn quái Lv ${low}–${high}, cẩn thận!`, 2.8);
+  });
+}
+const trainBattle = createTrainBattle({ scene, self: PLAYER, purse, field: createTrainFields(), look: battleLook, fx: petFx, hud: createTrainHud({ portrait: petPortrait }), sounds: uiSounds, onEnd: trainOver });
+function meetTrainMob(mob, cave) {
+  if (trainBattle.active || player.posture !== 'free' || player.lying || purse.sleeping || arenaTrip.here || popupOpen()) return;
+  const pet = pets.view(PLAYER);
+  const blocker = !pet ? 'Phải dắt theo một thú cưng mới đánh được.' : pet.inCare ? `${pet.name} đang ở lồng chăm sóc.` : pet.restLeft > 0 ? `${pet.name} đang mệt, nghỉ thêm ${Math.ceil(pet.restLeft)} phút nữa.` : petRaid.fighting(PLAYER) ? 'Thú cưng đang đánh boss.' : null;
+  cave.calm(mob, blocker ? 5 : undefined);
+  player.clearPath();
+  if (blocker) {
+    sayPlayer(blocker, 2.4);
+    return;
+  }
+  stopWork();
+  document.body.classList.add('training');
+  trainBattle.start({ foes: mob.body.foes, zone: mob.zone, boss: !!mob.boss, mob, cave });
+}
+function trainOver({ outcome, encounter: { mob, cave, zone }, name }) {
+  document.body.classList.remove('training');
+  if (outcome === 'win') cave.beaten(mob);
+  else cave.calm(mob, PET.train.calm * 2);
+  if (outcome !== 'lose') return;
+  const { arrival } = ZONES[zone];
+  player.place(new THREE.Vector3(arrival.x, TRAIN_Y, arrival.z), 0);
+  sayPlayer(`${name} kiệt sức rồi, về thôi!`, 2.6);
+}
 const petBattle = createPetBattle({
   self: PLAYER,
   purse,
@@ -1816,7 +1965,7 @@ function updateRaid(dt, t) {
   raidStage.update(dt, t, camera, { live, now, night: Math.max(0, shownNight) });
   town.raidAlarm = live ? raidSiteOf(live.place) : null;
   const inRaid = !!live && petRaid.fighting(PLAYER) && raidStage.near() && !petBattle.active;
-  clearScreen(inRaid || petBattle.active);
+  clearScreen(inRaid || petBattle.active || trainBattle.active);
   raidQuiz.update(dt, inRaid);
   const fallen = !!live && raidStage.near() && petRaid.fighter(PLAYER)?.hp === 0;
   raidHud.show(!!live && raidStage.near() && !petBattle.active && raidJoinable(), fallen ? pets.bench(PLAYER) : []);
@@ -1830,6 +1979,14 @@ function endSpar(id) {
   petCompany.station(id, null);
   wildPets.calm(spar.wild);
 }
+town.petBeat = (id) => {
+  const body = petCompany.bodyOf(id);
+  if (!body) return;
+  const angle = Math.random() * Math.PI * 2;
+  const ahead = { x: Math.sin(angle), z: Math.cos(angle) };
+  petCompany.act(id, 'lunge', ahead, 1);
+  petFx.struck({ x: body.x + ahead.x, y: body.y + 0.5, z: body.z + ahead.z, floor: body.floor }, SPAR.color, 0.7);
+};
 town.petSpar = (id, wild, on) => {
   endSpar(id);
   if (!on) return;
@@ -1870,18 +2027,39 @@ function updateSpars(dt, t) {
 }
 const wildPetSpot = { act: (id, target) => catchWildPet(target.wild) };
 let petSeenAt = 0;
+const petCallBar = createPetCallBar({
+  portrait: petPortrait,
+  onOpen: ({ no }) => petPanel.open(null, no),
+  onCall({ no, name }) {
+    if (petBusy() || !pets.lead(PLAYER, no)) return;
+    uiSounds.pop();
+    sayPlayer(`${name}, đi nào!`, 2);
+    updateCallBar();
+  },
+});
+function updateCallBar() {
+  watchRestingPets();
+  const hidden = !hasEntered() || petBusy() || popupOpen() || !!(petRaid.live(context.minutes) && petRaid.fighter(PLAYER));
+  const resting = hidden ? [] : pets.resting(PLAYER);
+  const lead = pets.view(PLAYER);
+  const alone = resting.length > 0 && !(lead && !(lead.restLeft > 0));
+  petCallBar.show(resting, alone ? pets.bench(PLAYER) : []);
+}
 function updatePets(dt, t) {
   petCompany.update(dt, t, camera);
   followWildTrip();
   petBattle.update(dt);
+  trainBattle.update(dt, t);
   updateSpars(dt, t);
   updateRaid(dt, t);
   if (worldMap.isOpen) updateWildMarks(t);
   wildPets.update(dt, { x: player.position.x, z: player.position.z, speed: Math.hypot(player.velocity.x, player.velocity.z) }, camera, petCompany.bodies());
-  petCenter.update(t, camera, Math.max(0, shownNight), context.minutes);
+  petCenter.update(dt, t, camera, Math.max(0, shownNight), context.minutes);
+  player.hiddenLayers[petCenter.visited ? 'add' : 'delete'](HOUSE_LAYER);
   if (t < petSeenAt) return;
   petSeenAt = t + 1;
   petPanel.refresh();
+  updateCallBar();
 }
 let lampSeat = null;
 
@@ -2436,9 +2614,17 @@ function sceneClick(clientX, clientY, run) {
     else goDo(raidDesk, { stand: raidStandOf(petRaid.live(context.minutes)?.place ?? 'middle'), x: raidStage.site.x, z: raidStage.site.z }, 'raid', true);
     return true;
   }
-  if (petCenter.owns(hit.object)) {
+  const petSpot = petCenter.targetOf(hit);
+  if (petSpot?.kind === 'lodger') {
+    const lodger = petCenter.lodgerOf(petSpot.key);
+    if (lodger?.owner === PLAYER) petPanel.open(null, lodger.no);
+    else petCenter.cheer(petSpot.key);
+    return true;
+  }
+  if (petSpot) {
     leaveLine();
-    goDo(petCenterDesk, { stand: petCenter.stand, x: petCenter.at.x, z: petCenter.at.z }, 'petCenter');
+    const corner = petCenter.spots[petSpot.kind] ?? petCenter;
+    goDo(petCorners[petSpot.kind] ?? petCenterDesk, { stand: corner.stand, x: corner.at.x, z: corner.at.z }, 'petCenter');
     return true;
   }
   const queueing = playerLine;
@@ -2622,7 +2808,7 @@ function sceneClick(clientX, clientY, run) {
 }
 
 player.onClick = (clientX, clientY, run) => {
-  if (petBattle.active || shootFirework(clientX, clientY)) return;
+  if (petBattle.active || trainBattle.active || shootFirework(clientX, clientY)) return;
   if (sceneClick(clientX, clientY, run)) uiSounds.click();
 };
 
@@ -2688,7 +2874,8 @@ for (const [name, at, stand] of [
   ['Sân lô tô', lotoCourt.center, lotoCourt.stand],
   [BOAR_PLACE, BOAR_FIELD, BOAR_STAND],
   [SPIRIT_NAME, CAVE_GATE, CAVE_GATE.stand],
-  [PET_CENTER_NAME, petCenter.at, petCenter.stand],
+  [PET_CENTER_NAME, petCenter.label, petCenter.porch],
+  ...ZONES.map(({ gate, levels: [low, high] }) => [`${TRAIN_NAME} Lv ${low}–${high}`, gate, gate.stand]),
 ]) {
   const label = worldMap.add(name, at, stand ?? at);
   if (name === HOME_NAME) homeLabel = label;
@@ -3630,7 +3817,7 @@ function playerAtEvent() {
   return inTicketEvent(ticketsOf(PLAYER, now, { arena, lanterns, loto, fireworks, boarHunt }), now);
 }
 
-const playerBusy = () => petBattle.active || updateOffered() || regions.active?.id === 'school' || fishing.active || study.focused || !!player.seat?.study || !!effectTask || !!playerLine || kanjiQuiz.open || popupOpen();
+const playerBusy = () => petBattle.active || trainBattle.active || updateOffered() || regions.active?.id === 'school' || fishing.active || study.focused || !!player.seat?.study || !!effectTask || !!playerLine || kanjiQuiz.open || popupOpen();
 
 let livesNotedIn = TRAITS.checkSeconds;
 let viewsSeenAt = null;
@@ -3880,10 +4067,13 @@ if (!mapRestored) {
     renderer,
     scene,
     bounds: MAP_BOUNDS,
-    hide: [villagerRoot, petCompany.root, wildPets.root, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, boatPier.boat, arenaIsland.region.handle?.group, spiritCave.region.handle?.group].filter(Boolean),
+    hide: [villagerRoot, petCompany.root, wildPets.root, avatar.group, seatedAvatar.group, player.shadow.mesh, clouds.group, boatPier.boat, arenaIsland.region.handle?.group, spiritCave.region.handle?.group, ...trainCaves.map(({ region }) => region.handle?.group)].filter(Boolean),
     reveal: () => [boarField.root, boarDesk.root, petCenter.root, ...regions.regions.map((region) => region.handle?.group).filter(Boolean)],
     light: (view, at) => sky.update(minutes, view, at, SHADOW_SPAN),
-    look: (day) => applyNight(day ? 0 : Math.max(0, shownNight)),
+    look: (day) => {
+      applyNight(day ? 0 : Math.max(0, shownNight));
+      if (day) petCenter.showWhole();
+    },
   });
 }
 
@@ -3923,15 +4113,16 @@ function applyNight(k) {
   lightPool.apply();
 }
 function stepFrame(time) {
-  const busy = !!player.path || Math.hypot(player.velocity.x, player.velocity.z) > 0.2 || player.lying || !!effectTask || fishing.active || fireworksShow.visible || petBattle.active || (!!context && playerHunting());
+  const busy = !!player.path || Math.hypot(player.velocity.x, player.velocity.z) > 0.2 || player.lying || !!effectTask || fishing.active || fireworksShow.visible || petBattle.active || trainBattle.active || (!!context && playerHunting());
   if (busy) lastInput = performance.now();
   const idle = performance.now() - lastInput > IDLE_AFTER;
   const watching = scenePopupOpen();
   const popup = !watching && popupOpen();
   if (popup && !busy && performance.now() - lastScroll < SCROLL_PAUSE) return lastScroll + SCROLL_PAUSE - performance.now();
   const reading = study.visible;
-  const resting = reading || idle;
-  const still = resting && ((idle && !document.hasFocus()) || (!town.anyMoving() && !mountain.moving() && !petCompany.moving() && !wildPets.moving() && !raidStage.moving()));
+  const inHang = trainCaves.some((cave) => cave.moving());
+  const resting = reading || (idle && !(inHang && document.hasFocus() && performance.now() - lastInput < CAVE_IDLE_AFTER));
+  const still = resting && ((idle && !document.hasFocus()) || (!town.anyMoving() && !mountain.moving() && !petCompany.moving() && !inHang && !petCenter.moving() && !wildPets.moving() && !raidStage.moving()));
   const frameRate = purse.sleeping
     ? SLEEP_FRAME_RATE
     : study.focused
@@ -4036,9 +4227,10 @@ function stepFrame(time) {
   river.update(dt, context.minutes);
   boatPier.update(t, camera, context.minutes);
   clouds.update(dt, night);
-  player.held = kanjiQuiz.open || certView.open || arenaTrip.fighting || arenaTrip.emerging || petBattle.active;
+  player.held = kanjiQuiz.open || certView.open || arenaTrip.fighting || arenaTrip.emerging || petBattle.active || trainBattle.active;
   watchBoss(t);
   player.update(dt);
+  trainBattle.frame(dt, t, camera);
   shakeCamera(dt);
   arenaDuel.frame(camera);
   placeBubble();
@@ -4047,7 +4239,7 @@ function stepFrame(time) {
   regen.update(dt, t, player.position, player.restAmount, player.resting, context.minutes);
   for (const effect of Object.values(effects)) effect.update(dt);
   fishing.update();
-  mountain.update(dt, { camera, night, rest: context.night, canHit: !petBattle.active && player.posture === 'free' && !player.lying && !kanjiQuiz.open && !certView.open && !purse.sleeping });
+  mountain.update(dt, { camera, night, rest: context.night, canHit: !petBattle.active && !trainBattle.active && player.posture === 'free' && !player.lying && !kanjiQuiz.open && !certView.open && !purse.sleeping });
   angler.update(dt);
   regions.update(t, dt, player.position);
   updateSoundscape(player.position);

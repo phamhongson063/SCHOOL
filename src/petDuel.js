@@ -5,7 +5,7 @@ import { skillsOf, wildSkills } from './petSkills.js';
 
 const RULES = PET.battle;
 
-const sideOf = (stats, skills) => ({ hp: stats.hp, max: stats.hp, attack: stats.attack, accuracy: stats.accuracy, skills, qi: 0, shield: 0, weak: 0, dodge: 0, burn: 0, stun: 0 });
+const sideOf = (stats, skills, health = 1) => ({ hp: Math.max(1, Math.round(stats.hp * health)), max: stats.hp, attack: stats.attack, accuracy: stats.accuracy, skills, qi: 0, shield: 0, weak: 0, dodge: 0, burn: 0, stun: 0 });
 
 export const petStats = ({ stars, hearts, form, lv }) => ({
   hp: Math.round(RULES.hp + stars * RULES.hpPerStar + hearts * RULES.hpPerHeart + (lv - 1) * RULES.hpPerLevel + RULES.formHp[form]),
@@ -22,11 +22,15 @@ export function catchOdds(charm, share, species) {
 }
 
 export class PetDuel {
-  constructor({ pet, species, rand = Math.random }) {
+  constructor({ pet, species, foe = null, rand = Math.random }) {
     this.species = species;
     this.rand = rand;
-    this.me = sideOf(petStats(pet), skillsOf(pet));
-    this.foe = sideOf(wildStats(species), wildSkills(species));
+    this.me = sideOf(petStats(pet), skillsOf(pet), pet.health);
+    this.foe = foe ? sideOf(foe.stats, foe.skills) : sideOf(wildStats(species), wildSkills(species));
+  }
+
+  sideFor(stats, skills, health) {
+    return sideOf(stats, skills, health);
   }
 
   other(side) {
@@ -56,14 +60,14 @@ export class PetDuel {
     return skill.power * this[side].attack * (this[side].weak > 0 ? RULES.weakCut : 1) * (this[this.other(side)].shield > 0 ? RULES.shieldCut : 1) * RULES.spread[1];
   }
 
-  use(side, skill, { spare = false } = {}) {
+  use(side, skill, { spare = false, lift = 1, sure = false } = {}) {
     const user = this[side];
     const foe = this.other(side);
     const target = this[foe];
     const events = [];
     if (skill.qi) user.qi -= skill.qi;
     else user.qi = Math.min(RULES.qiMax, user.qi + 1);
-    if (this.rand() >= user.accuracy) return [{ type: 'miss', side: foe }];
+    if (!sure && this.rand() >= user.accuracy) return [{ type: 'miss', side: foe }];
     const weakened = user.weak > 0;
     if (weakened) user.weak -= 1;
     if (target.dodge > 0) {
@@ -71,7 +75,7 @@ export class PetDuel {
       events.push({ type: 'dodge', side: foe });
     } else {
       const [low, high] = RULES.spread;
-      const guard = target.shield > 0 ? RULES.shieldCut : 1;
+      const guard = (target.shield > 0 ? RULES.shieldCut : 1) * (1 - (target.guard ?? 0)) * lift;
       if (target.shield > 0) target.shield -= 1;
       events.push({ type: 'damage', side: foe, amount: this.hurt(foe, skill.power * user.attack * (weakened ? RULES.weakCut : 1) * guard * (low + this.rand() * (high - low)), spare) });
       this.afflict(foe, skill, events);
@@ -136,25 +140,26 @@ export function runDuel({ pet, species, charms, rand = Math.random }) {
   const duel = new PetDuel({ pet, species, rand });
   const bag = [...charms];
   const used = [];
+  const end = (outcome) => ({ outcome, used, left: duel.share('me') });
   for (let turn = 0; turn < LONGEST; turn++) {
     const mine = duel.beginTurn('me');
-    if (duel.me.hp <= 0) return { outcome: 'faint', used };
+    if (duel.me.hp <= 0) return end('faint');
     if (!mine.stunned) {
       if (duel.catchable && bag.length) {
         const charm = bag.shift();
         used.push(charm);
-        if (duel.tryCatch(charm)) return { outcome: 'caught', used };
-      } else if (duel.catchable) return { outcome: 'escape', used };
+        if (duel.tryCatch(charm)) return end('caught');
+      } else if (duel.catchable) return end('escape');
       else {
         duel.use('me', duel.pickSkill('me', bag.length > 0), { spare: bag.length > 0 });
-        if (duel.foe.hp <= 0) return { outcome: 'escape', used };
+        if (duel.foe.hp <= 0) return end('escape');
       }
     }
     const theirs = duel.beginTurn('foe');
-    if (duel.foe.hp <= 0) return { outcome: 'escape', used };
+    if (duel.foe.hp <= 0) return end('escape');
     if (theirs.stunned) continue;
     duel.use('foe', duel.pickSkill('foe'));
-    if (duel.me.hp <= 0) return { outcome: 'faint', used };
+    if (duel.me.hp <= 0) return end('faint');
   }
-  return { outcome: 'escape', used };
+  return end('escape');
 }

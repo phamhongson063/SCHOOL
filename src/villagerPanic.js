@@ -4,7 +4,7 @@ import { between } from './random.js';
 import { pick } from './villagerData.js';
 
 const TASK = 'panic';
-const INTERRUPTIBLE = new Set([null, undefined, 'leisure', 'farm', 'peddle', 'patrol', 'roam', 'home', 'rest', 'donate', 'shop', 'fishshop', 'chief', 'petCenter', 'firefly']);
+const INTERRUPTIBLE = new Set([null, undefined, 'leisure', 'farm', 'peddle', 'patrol', 'roam', 'home', 'rest', 'donate', 'shop', 'fishshop', 'chief', 'petCenter', 'petTrain', 'firefly']);
 const RANGE = 27;
 const SAFE = { near: 28, far: 37 };
 const CORDON = { near: 18, far: 21 };

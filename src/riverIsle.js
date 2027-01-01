@@ -3,6 +3,7 @@ import { Batch, freeze, holdStill, shade, shapes } from './toon.js';
 import { makeRandom } from './random.js';
 import { earthMaterial, groundDecal, GROUND_LAYER, roundedRectGeometry, roundTree } from './scenery.js';
 import { ROAD } from './road.js';
+import { TRAIN_GATES } from './trainPlaces.js';
 import { CROSSING, ISLE, deckHeight, isleNorth, northBank, onIsle } from './riverShape.js';
 import { idleKeeper, keeperNPC, showKeeper } from './village.js';
 import { SHOPKEEPERS } from './economy.js';
@@ -229,6 +230,8 @@ function createHost() {
   };
 }
 
+const clearOfGates = (x, z) => TRAIN_GATES.every((gate) => Math.hypot(x - gate.x, z - gate.z) > gate.clear);
+
 function pickTrees(rand) {
   const trees = [];
   const clearOfLanding = (x, z) => Math.abs(x - CROSSING.x) > LANDING.half + 3 || z > CASTLE_STAND.z;
@@ -240,7 +243,7 @@ function pickTrees(rand) {
     if (trees.some((tree) => Math.hypot(tree.x - x, tree.z - z) < TREES.gap)) continue;
     trees.push({ x, z, h: 4 + Math.floor(rand() * 2) });
   }
-  return trees;
+  return trees.filter((tree) => clearOfGates(tree.x + 0.5, tree.z + 0.5));
 }
 
 function hostStall(b) {
@@ -271,7 +274,7 @@ function bushes(b, rand, trees) {
     const x = ISLE.x0 + rand() * (ISLE.x1 - ISLE.x0);
     const z = ISLE.z - ISLE.halfZ + rand() * ISLE.halfZ * 2;
     if (!onIsle(x, z, 2.5) || Math.abs(x - CROSSING.x) < LANDING.half + 1.5 || !clearOfCastle(x, z, CASTLE.clear - 2)) continue;
-    if (trees.some((tree) => Math.hypot(tree.x + 0.5 - x, tree.z + 0.5 - z) < 1.6)) continue;
+    if (trees.some((tree) => Math.hypot(tree.x + 0.5 - x, tree.z + 0.5 - z) < 1.6) || !clearOfGates(x, z)) continue;
     const r = 0.35 + rand() * 0.35;
     for (let k = 0; k < 3; k++) {
       const a = rand() * Math.PI * 2;

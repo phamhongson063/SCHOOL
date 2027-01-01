@@ -379,6 +379,9 @@ function poolKeys(actor) {
   });
 }
 
+const certifiedKeys = (actor) => memo(actor, 'certified', () => DECK_IDS.flatMap((deck) => Object.keys(deckState(actor, deck).certified)));
+const pickFrom = (keys) => (keys.length ? keys[Math.floor(Math.random() * keys.length)] : null);
+
 const lostTotal = (actor) =>
   memo(actor, 'lost', () => {
     let count = 0;
@@ -921,10 +924,8 @@ export const certify = {
   poolSize(actor) {
     return poolKeys(actor).length;
   },
-  poolPick(actor) {
-    const keys = poolKeys(actor);
-    return keys.length ? keys[Math.floor(Math.random() * keys.length)] : null;
-  },
+  poolPick: (actor) => pickFrom(poolKeys(actor)),
+  certifiedAll: (actor) => certifiedKeys(actor),
   familiarity(actor, key) {
     const deck = deckOf(key);
     if (!deck) return 'new';

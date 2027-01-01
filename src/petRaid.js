@@ -91,7 +91,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     const pet = pets.view(id, now);
     if (!pet || pet.restLeft > 0) return null;
     const { hp, attack, accuracy } = petStats(pet);
-    return { hp, max: hp, attack: attack * skillLift(pet), accuracy, since: now };
+    return { hp: Math.max(1, Math.round(hp * pet.health)), max: hp, attack: attack * skillLift(pet), accuracy, since: now };
   }
 
   function substitute(id, now) {
@@ -105,7 +105,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
   function callBench(at) {
     for (const [id, fighter] of Object.entries(state.fighters)) {
       if (fighter.hp > 0 || fighter.left || answersLive(id)) continue;
-      const next = pickWeighted(pets.bench(id, at).map((pet) => ({ pet, weight: leadWeight(pet) })));
+      const next = pickWeighted(pets.bench(id, at).map((pet) => ({ pet, weight: leadWeight(pet) * (0.2 + pet.health) })));
       if (next && pets.lead(id, next.pet.no, at)) substitute(id, at);
     }
   }
@@ -148,7 +148,12 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     mobsBite(team, at);
   }
 
+  function keepWounds(id, { hp, max, left }, at) {
+    if (hp > 0 && !left) pets.hurt(id, hp / max, at);
+  }
+
   function settle(raid, won, at) {
+    for (const [id, fighter] of Object.entries(state.fighters)) keepWounds(id, fighter, at);
     state.over = won ? 'won' : 'lost';
     state.mobs = [];
     const [mild, harsh] = RULES.lostSeverity;
@@ -166,7 +171,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
       const [few, many] = RULES.cards;
       const cards = won ? petQuota.take(id, 'card', Math.round(few + (many - few) * clamp(dealt / most, 0, 1)), dayOf(at)) : 0;
       if (cards) purseOf(id).add(PET_CARD, cards);
-      const { gain } = pets.prize(purseOf(id), stones, won ? RULES.exp : 0, at);
+      const { gain } = pets.prize(purseOf(id), stones, won ? RULES.exp : 0, 'boss', at);
       return { id, rank: rank + 1, damage: dealt, stones, cards, gain };
     });
     store.save();
@@ -216,7 +221,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
       if (!pet || !this.live(now)) return 0;
       const { base, perMight, perCrew, most, farMinutes } = RULES.resolve;
       const { hp, attack } = petStats(pet);
-      const might = (attack * skillLift(pet) * hp) / PET.battle.hp;
+      const might = (attack * skillLift(pet) * hp * pet.health) / PET.battle.hp;
       const heart = base + perMight * (might - 1) + perCrew * this.crewOn(dayOf(now)) + (state.moods[id] ?? 0);
       return clamp(heart, 0, most) * clamp(energy * 2, 0, 1) * clamp(1 - minutes / farMinutes, 0.15, 1) * fresh;
     },
@@ -230,6 +235,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     join(id, now = gameNow()) {
       const old = live(now) && state.day === dayOf(now) ? state.fighters[id] : null;
       if (old?.left && old.hp > 0) {
+        old.hp = Math.max(1, Math.round(old.max * (pets.view(id, now)?.health ?? 1)));
         old.left = false;
         old.since = now;
         store.save();
@@ -261,6 +267,7 @@ export function createPetRaid({ purseOf, onLost = null, onEvent = null, answersL
     leave(id) {
       const fighter = state.fighters[id];
       if (!fighter || fighter.left) return;
+      keepWounds(id, fighter, gameNow());
       fighter.left = true;
       store.save();
     },

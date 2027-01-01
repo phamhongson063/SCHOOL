@@ -2,7 +2,8 @@ import { SPIRIT } from './config.js';
 import { certify } from './certify.js';
 import { between, hashText, makeRandom } from './random.js';
 import { spiritGarden } from './spiritGarden.js';
-import { ARRIVAL, GATE, PLOTS, PORTAL, inCave, plotStand } from './spiritPlaces.js';
+import { spaceOf } from './spaces.js';
+import { GATE, PLOTS, plotStand } from './spiritPlaces.js';
 import { SPIRIT_SEED, canPayCare, careCost, careOdds, careWorth, isRipe, prizeWorth, wantsCare } from './spiritRules.js';
 import { traits } from './traits.js';
 
@@ -12,9 +13,10 @@ const TASK_ICON = { plant: '🌱', care: '✨', harvest: '🌟' };
 
 export class SpiritBehavior {
   crossGate(point, options) {
-    const leaving = inCave(this.position);
-    const door = leaving ? PORTAL.stand : GATE.stand;
-    const exit = leaving ? GATE.exit : ARRIVAL;
+    const inside = spaceOf(this.position);
+    const ahead = spaceOf(point);
+    const door = inside ? inside.exitStand : ahead.gate.stand;
+    const exit = inside ? inside.gate.exit : ahead.arrival;
     this.travel(door, {
       ...options,
       then: () => {
@@ -27,7 +29,7 @@ export class SpiritBehavior {
   leaveCave(then) {
     this.lookAt = null;
     this.task = null;
-    this.travel(GATE.exit, { then });
+    this.travel(spaceOf(this.position).gate.exit, { then });
   }
 
   hopTo(spot) {

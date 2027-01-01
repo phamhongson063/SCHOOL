@@ -5,18 +5,32 @@ import { charmId } from './inventory.js';
 import { pickWeighted } from './lifeRules.js';
 import { petCards } from './petCards.js';
 import { pets } from './petHome.js';
-import { adoptOdds, eats, feedOdds, foodWeight, leadWeight, sellOdds } from './petRules.js';
+import { PET_ICON, adoptOdds, altarOdds, boardOdds, careOdds, eats, feedOdds, foodWeight, leadWeight, sellOdds } from './petRules.js';
 import { runDuel } from './petDuel.js';
+import { answerTrain, learnedShare, trainDeck } from './raidQuiz.js';
 import { petWilds } from './petWilds.js';
+import { dayOf } from './clock.js';
+import { TRAIN_Y, ZONES, trainNavFloor } from './trainPlaces.js';
+import { autoDuel, bossFoes, gatherFoes, pickMode, pickZone, trainOdds } from './trainRules.js';
+import { bossLeft, trainSpoils } from './trainSpoils.js';
 import { between, hashText, makeRandom } from './random.js';
 import { priceOf } from './trade.js';
 import { townWorks } from './townWorks.js';
 import { traits } from './traits.js';
 
 const STROKE_KEY = 'pet:stroke';
+const BOARD_KEY = 'pet:board';
+const ALTAR_SECONDS = 2;
+const CARE_KEY = 'pet:care';
+const TRAIN_KEY = 'pet:train';
+const TRAIN_TASK = 'petTrain';
+const TRAIN_ICON = { win: '💪', lose: '💤', flee: '💨' };
+const TRAIN_BEATS = 6;
+const TRAIN_MINUTES = (PET.train.fights * PET.train.fightSeconds) / 60;
 const CATCH_TASK = 'petCatch';
 const CENTER_TASK = 'petCenter';
 const APPRAISE_SECONDS = 4;
+const CARE_SECONDS = 2.5;
 const TRIP_RETRY = 300;
 const SPAR_SECONDS = 5;
 const CHARM_BUDGET = 12;
@@ -44,7 +58,7 @@ export class PetBehavior {
 
   petPlan(ctx, now = ctx.minutes) {
     const pet = pets.view(this.id, now);
-    if (!pet || pet.restLeft > 0 || pet.hungry || ctx.night) return null;
+    if (!pet || pet.restLeft > 0 || pet.hungry || ctx.night || luck('fit', this.id, hourOf(now)) >= pet.health) return null;
     if (this.purse.energy < PET.wild.energy + ENERGY.workMin || !petWilds.free(now).length) return null;
     const hunting = pets.catchesLeft(this.id, now) > 0 && pets.charms(this.purse).length > 0 && pets.unopened(this.purse) < PET.wild.carried;
     const training = luck('spar', this.id, hourOf(now)) < PET.wild.sparOdds;
@@ -64,10 +78,13 @@ export class PetBehavior {
     if (!species || !pet || pet.restLeft > 0 || !this.purse.spendEnergy(PET.wild.energy)) return null;
     traits.train(this.id, 'hunt', PET.wild.energy, this.town.context?.day);
     const charms = pets.catchesLeft(this.id, now) > 0 && pets.unopened(this.purse) < PET.wild.carried ? pets.charms(this.purse) : [];
-    const { outcome, used } = runDuel({ pet, species, charms });
+    const { outcome, used, left } = runDuel({ pet, species, charms });
     for (const charm of used) this.purse.take(charmId(charm), 1);
     if (outcome === 'faint') pets.tire(this.id, now);
-    else pets.win(this.purse, species, now);
+    else {
+      pets.hurt(this.id, left, now);
+      pets.win(this.purse, species, now);
+    }
     if (outcome === 'caught' && petWilds.take(slot, now)) pets.capture(this.purse, species, now);
     return outcome;
   }
@@ -101,12 +118,161 @@ export class PetBehavior {
     });
   }
 
+  trainPlan(ctx, now = ctx.minutes) {
+    const pet = pets.view(this.id, now);
+    if (!pet || pet.restLeft > 0 || pet.inCare || pet.hungry || ctx.night) return null;
+    const left = pets.expLeft(this.id, 'cave', now);
+    const mood = trainOdds({ health: pet.health, left, fresh: traits.fresh(this.id, TRAIN_KEY, now) });
+    return luck('train', this.id, hourOf(now)) < mood ? { gain: PET.train.joy, minutes: TRAIN_MINUTES, zone: pickZone(pet, luck('zone', this.id, hourOf(now))) } : null;
+  }
+
+  trainOption(ctx) {
+    const plan = this.trainPlan(ctx);
+    if (!plan) return null;
+    const minutes = this.walkMinutes(ZONES[plan.zone].gate.stand) + plan.minutes;
+    return { kind: 'petTrain', questless: true, minutes, rate: plan.gain / minutes, go: () => this.goTrain(plan.zone) };
+  }
+
+  trainOnce(zone, now) {
+    const pet = pets.view(this.id, now);
+    if (!pet || pet.restLeft > 0 || pet.health < PET.train.keepHealth || !(pets.expLeft(this.id, 'cave', now) > 0)) return null;
+    const boss = !!ZONES[zone].lair && pet.lv >= PET.train.boss.lv - PET.train.riskyGap && pet.health > 0.9 && bossLeft(this.id, now);
+    const foes = boss ? bossFoes() : gatherFoes(zone);
+    const modeKey = (mode) => `${TRAIN_KEY}:${mode}`;
+    const { id: mode, power } = pickMode(pet, foes, { learned: learnedShare(this.id), freshOf: (option) => traits.fresh(this.id, modeKey(option), now) });
+    traits.tire(this.id, modeKey(mode), now);
+    const deck = trainDeck(this.id, mode);
+    const { outcome, left } = autoDuel({ pet, foes, zone, power, answer: () => answerTrain(this.id, deck, dayOf(now)) });
+    if (outcome === 'lose') pets.tire(this.id, now);
+    else pets.setHealth(this.id, left, now);
+    if (outcome === 'win') trainSpoils(this.purse, { foes, zone, boss }, now);
+    return outcome;
+  }
+
+  trainAway(zone, now) {
+    traits.tire(this.id, TRAIN_KEY, now);
+    const span = PET.train.fightSeconds / 60;
+    for (let i = 0; i < PET.train.fights; i++) {
+      const outcome = this.trainOnce(zone, now + i * span);
+      if (outcome !== 'win') return (i + 1) * span;
+    }
+    return TRAIN_MINUTES;
+  }
+
+  trainSpot(zone) {
+    const { homes } = ZONES[zone];
+    for (let i = 0; i < 12; i++) {
+      const home = homes[Math.floor(Math.random() * homes.length)];
+      const spot = { x: home.x + between(-2.2, 2.2), z: home.z + between(-2.2, 2.2) };
+      if (trainNavFloor(spot.x, spot.z) === TRAIN_Y) return new THREE.Vector3(spot.x, TRAIN_Y, spot.z);
+    }
+    return new THREE.Vector3(homes[0].x, TRAIN_Y, homes[0].z);
+  }
+
+  goTrain(zone) {
+    this.task = TRAIN_TASK;
+    const leave = () => {
+      this.task = null;
+      this.wait(between(0.5, 1.5));
+    };
+    let fights = 0;
+    const beat = (left) => {
+      if (left > 0) {
+        this.town.petBeat?.(this.id);
+        this.wait(PET.train.fightSeconds / TRAIN_BEATS, () => beat(left - 1));
+        return;
+      }
+      const outcome = this.trainOnce(zone, this.town.context.minutes);
+      if (outcome) this.say(TRAIN_ICON[outcome], 1.8);
+      fights += 1;
+      if (outcome !== 'win' || fights >= PET.train.fights) leave();
+      else this.wait(between(1.5, 3), () => beat(TRAIN_BEATS));
+    };
+    this.travel(this.trainSpot(zone), {
+      then: () => {
+        traits.tire(this.id, TRAIN_KEY, this.town.context.minutes);
+        beat(TRAIN_BEATS);
+      },
+      fail: leave,
+    });
+  }
+
   wantsPetCenter(ctx) {
     if (!isOpenAt(PET.center, ctx.minutes) || !townWorks.open('petCenter')) return false;
     const spare = this.purse.money - VILLAGER.leaseReserve;
     if (pets.unopened(this.purse) > 0) return spare >= PET.fee;
     if (pets.wantsStarter(this.purse)) return this.adoptMood('adopt', ctx.minutes);
+    if (this.boardable(ctx.minutes).length) return true;
     return !!pets.view(this.id, ctx.minutes) && !pets.charms(this.purse).length && spare >= PET.charms.paper.price && this.adoptMood('charm', ctx.minutes);
+  }
+
+  boardable(now) {
+    if (pets.count(this.id) < 2 || this.purse.money - VILLAGER.leaseReserve < PET.board.fee) return [];
+    const mood = { wealth: this.wealth(), comfort: MIND.comfortMoney, thrift: this.thrift, fresh: traits.fresh(this.id, BOARD_KEY, now) };
+    return pets.list(this.id, now).filter((pet) => !pet.lead && pet.canBoard && luck(`board:${pet.no}`, this.id, hourOf(now)) < boardOdds({ ...mood, lv: pet.lv }));
+  }
+
+  boardPets(now) {
+    for (const { no } of this.boardable(now)) if (this.purse.money - VILLAGER.leaseReserve >= PET.board.fee && pets.board(this.purse, no, now)) traits.tire(this.id, BOARD_KEY, now);
+  }
+
+  wantsAltar(ctx, walk = null) {
+    const pet = pets.view(this.id, ctx.minutes);
+    if (!pet?.next || pet.inCare || !townWorks.open('petCenter') || !pets.evolveNeeds(this.purse, ctx.minutes)?.ready) return false;
+    return luck('evolve', this.id, hourOf(ctx.minutes)) < altarOdds(walk ?? this.walkMinutes(this.town.petCenter.spots.altar.stand));
+  }
+
+  goPetAltar() {
+    const { stand, at } = this.town.petCenter.spots.altar;
+    this.visitPetSpot(new THREE.Vector3(stand.x + between(-0.9, 0.9), 0, stand.z + between(0, 0.7)), at, ALTAR_SECONDS, () => {
+      if (pets.evolve(this.purse, this.town.context.minutes)) this.say(PET_ICON.evolve, 1.8);
+    });
+  }
+
+  wantsPetCare(ctx, walk = null) {
+    const pet = pets.view(this.id, ctx.minutes);
+    if (!pet || pet.inCare || !townWorks.open('petCenter')) return false;
+    const minutes = walk ?? this.walkMinutes(this.town.petCenter.spots.care.stand);
+    const plan = pets.carePlan(this.id, pet.no, ctx.minutes + minutes);
+    if (!plan || this.purse.money - VILLAGER.leaseReserve < plan.fee) return false;
+    const raid = this.town.petRaid?.expected(ctx.minutes);
+    const urgent = !!raid && plan.to < raid.end && ctx.minutes + (1 - pet.health) * PET.health.minutes > raid.start;
+    const odds = careOdds({ saves: plan.saves, fee: plan.fee, wealth: this.wealth(), comfort: MIND.comfortMoney, thrift: this.thrift, walk: minutes, urgent, fresh: traits.fresh(this.id, CARE_KEY, ctx.minutes) });
+    return luck('care', this.id, hourOf(ctx.minutes)) < odds;
+  }
+
+  usePetCare(now) {
+    const pet = pets.view(this.id, now);
+    const plan = pet && pets.care(this.purse, pet.no, now);
+    if (plan) traits.tire(this.id, CARE_KEY, now);
+    return plan;
+  }
+
+  visitPetSpot(stand, at, seconds, use) {
+    this.petTripAt = this.now + TRIP_RETRY;
+    this.task = CENTER_TASK;
+    const leave = () => {
+      this.lookAt = null;
+      this.task = null;
+      this.wait(between(0.8, 2));
+    };
+    this.travel(stand, {
+      then: () => {
+        this.lookAt = at;
+        this.wait(seconds, () => {
+          use();
+          leave();
+        });
+      },
+      fail: leave,
+    });
+  }
+
+  goPetCare() {
+    const { stand, at } = this.town.petCenter.spots.care;
+    this.visitPetSpot(new THREE.Vector3(stand.x + between(0, 0.5), 0, stand.z + between(-1.9, 1.9)), at, CARE_SECONDS, () => {
+      if (this.usePetCare(this.town.context.minutes)) this.say('💊', 1.8);
+    });
   }
 
   buyCharms() {
@@ -121,6 +287,7 @@ export class PetBehavior {
     if (pets.wantsStarter(this.purse)) return pets.claimStarter(this.purse, PET.starters[Math.floor(Math.random() * PET.starters.length)], now);
     const pet = pets.unopened(this.purse) > 0 ? this.appraisePets(now) : null;
     this.buyCharms();
+    this.boardPets(now);
     return pet;
   }
 
@@ -201,7 +368,6 @@ export class PetBehavior {
     this.petHour = hour;
     const pet = pets.view(this.id, ctx.minutes);
     if (!pet) return null;
-    if (pet.next && luck('evolve', this.id, hour) < PET.evolve.villagerOdds && pets.evolve(this.purse, ctx.minutes)) return 'evolve';
     if (this.tendCards()) return 'card';
     if (this.feedsPet(pet, ctx.minutes, hour)) return 'feed';
     return this.strokesPet(pet, ctx.minutes, hour) ? 'stroke' : null;

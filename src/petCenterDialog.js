@@ -51,6 +51,14 @@ export function createPetCenterDialog({ purse, portrait, sounds = null, onReveal
     }, !pet.starter && !pets.salesLeft(purse.id));
   }
 
+  function boardButton(pet) {
+    if (pet.boarding) return el('span', 'pet-growing', `🌱 ${pet.boardGrown}/${PET.board.exp}`);
+    return button('pet-act', `Gửi nuôi ${coins(PET.board.fee)}`, () => {
+      if (pets.board(purse, pet.no)) sounds?.pop();
+      render();
+    }, !pet.canBoard || purse.money < PET.board.fee);
+  }
+
   function nameInput(pet) {
     const node = el('input', 'pet-name notranslate');
     node.type = 'text';
@@ -166,6 +174,7 @@ export function createPetCenterDialog({ purse, portrait, sounds = null, onReveal
               sounds?.pop();
               render();
             }),
+            ...(pet.lead ? [] : [boardButton(pet)]),
             sellButton(pet),
           ],
           true,

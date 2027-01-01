@@ -11,6 +11,7 @@ import { sessionKey } from './blessingRules.js';
 import { answerSpeed, paperSeconds, simulateInternal } from './villagerSchool.js';
 import { DECK_IDS, READING_IDS, RELEARN } from './studyDecks.js';
 import { NPC } from './npcIds.js';
+import { pets } from './petHome.js';
 import { petWilds } from './petWilds.js';
 import { traits } from './traits.js';
 import { quests } from './quests.js';
@@ -398,6 +399,8 @@ export function createAwaySim({ town, contextAt }) {
     member.openBoost(ctx);
     member.carePet(ctx);
     if (member.feelsGenerous(ctx.minutes)) member.donate(ctx.minutes);
+    if (member.wantsPetCare(ctx, AWAY.walk)) member.usePetCare(ctx.minutes + AWAY.walk);
+    if (member.wantsAltar(ctx, AWAY.walk)) pets.evolve(member.purse, ctx.minutes);
     if (member.wantsPetCenter(ctx)) member.visitPetCenter(ctx.minutes);
     banking(member, ctx);
     if (member.wantsBoat(ctx)) market.boatTrade(member);
@@ -724,6 +727,8 @@ export function createAwaySim({ town, contextAt }) {
     if (raid) options.push({ kind: 'petRaid', questless: true, as: 'idle', minutes: AWAY.walk + raid.left, rate: raid.gain / (AWAY.walk + raid.left), run: () => joinRaid(member, clock, raid.left) });
     const wild = member.petPlan(ctx, clock);
     if (wild) options.push({ kind: 'pet', questless: true, as: 'walk', minutes: AWAY.walk + HUNT, rate: wild.gain / (AWAY.walk + HUNT), run: () => catchPet(member, clock) });
+    const drill = member.trainPlan(ctx, clock);
+    if (drill) options.push({ kind: 'petTrain', questless: true, as: 'walk', minutes: AWAY.walk + drill.minutes, rate: drill.gain / (AWAY.walk + drill.minutes), run: () => AWAY.walk + member.trainAway(drill.zone, clock + AWAY.walk) });
     const internal = internalDeck(member, clock);
     if (internal) options.push({ kind: 'study', quest: 'internal', as: 'study', minutes: INTERNAL_TRIP, rate: member.internalGain(internal, need) / INTERNAL_TRIP, run: () => takeInternal(member, internal, clock) });
     const training = trainingPlan(member, clock);

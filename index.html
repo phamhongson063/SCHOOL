@@ -291,7 +291,6 @@
           <button id="studyFurigana" class="lesson-hint lesson-furigana" type="button" aria-pressed="true">F</button>
           <button id="studyTranslate" class="lesson-hint lesson-translate" type="button" aria-pressed="false">T</button>
         </div>
-        <button id="studyClose" class="sched-x sched-min" type="button" aria-label="Thu nhỏ" title="Thu nhỏ">−</button>
         <div id="studyTimer" class="study-timer" hidden><span></span></div>
       </header>
       <div id="studyStart" class="study-start">
@@ -335,6 +334,7 @@
         </div>
       </div>
     </div>
+    <button id="studyClose" class="sched-x sched-min" type="button" aria-label="Thu nhỏ" title="Thu nhỏ">−</button>
   </section>
   <div id="studySpeak" class="study-speak" hidden>
     <button id="studyMic" class="study-mic" type="button" aria-label="Nói">🎤</button>
@@ -513,10 +513,6 @@
       <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
     </svg>
   </button>
-  <span id="battery" class="battery" popover="manual" role="img" hidden>
-    <span class="battery-level"></span>
-    <span class="battery-fill"><span class="battery-level"></span></span>
-  </span>
   <div id="coords" class="coords" aria-hidden="true"><b>X</b><span id="coordsX"></span><b>Y</b><span id="coordsY"></span></div>
   <div id="actionBar" role="toolbar" aria-label="Hành động">
     <button id="restBtn" class="slot-btn" type="button" title="Nằm nghỉ" aria-label="Nằm nghỉ" aria-pressed="false">
@@ -555,11 +551,33 @@
   </dialog>
   <div id="raidFlash" class="raid-flash" aria-hidden="true"></div>
   <button id="petRaidJoin" class="pet-raid-join" type="button" hidden>⚔️ Tham chiến</button>
+  <div id="petCall" class="pet-call notranslate" aria-label="Gọi thú" hidden></div>
   <div id="petRaidBench" class="pet-bench notranslate" aria-label="Đổi thú" hidden></div>
   <section id="petRaidQuiz" class="raid-quiz notranslate" translate="no" aria-label="Câu hỏi" hidden>
     <span id="petRaidQuizWord" class="raid-ask-word"></span>
     <div id="petRaidQuizOptions"></div>
   </section>
+  <section id="trainBattle" class="train-battle notranslate" translate="no" aria-label="Đấu trong hang" hidden>
+    <div class="train-foes"></div>
+    <p class="train-line" aria-live="polite"></p>
+    <div class="train-quiz" hidden>
+      <span class="raid-ask-word"></span>
+      <span class="train-timer" aria-hidden="true"><span></span></span>
+      <div class="train-options"></div>
+    </div>
+    <div class="train-foot">
+      <div class="train-menu"></div>
+    </div>
+    <div class="train-card me">
+      <img class="train-face" alt="" draggable="false" />
+      <span class="train-name"></span>
+      <span class="train-track"><span class="train-lag"></span><span class="train-fill"></span></span>
+      <span class="train-row"><span class="train-qi" role="img" aria-label="Khí"><i></i><i></i><i></i></span><span class="train-marks"></span><span class="train-hp"></span></span>
+    </div>
+    <div class="train-bursts" aria-hidden="true"></div>
+    <div class="train-result" role="status"></div>
+  </section>
+  <div id="trainVeil" class="train-veil" aria-hidden="true"></div>
   <section id="petBattle" class="pet-battle" aria-label="Đấu thú" hidden>
     <div class="pet-fighters">
       <div class="pet-fighter me">
@@ -1261,20 +1279,22 @@
     </div>
   </dialog>
   <dialog id="lotoDialog" class="loto-sheet" aria-label="Lô tô chữ">
-    <header class="quiz-head loto-head">
-      <span class="quiz-icon" aria-hidden="true">🎴</span>
-      <span id="lotoLevel" class="quiz-level"></span>
-      <span class="sched-fill"></span>
-      <span id="lotoPot" class="quiz-clock"></span>
-      <button id="lotoFold" class="sched-x sched-min" type="button" aria-label="Thu nhỏ vé" title="Thu nhỏ"></button>
-      <button id="lotoClose" class="sched-x" type="button" aria-label="Đóng"></button>
-    </header>
-    <span class="pay-track loto-track"><span id="lotoBar" class="pay-bar"></span></span>
-    <div class="loto-call">
-      <span id="lotoClue" class="loto-clue"></span>
+    <div class="loto-body">
+      <header class="quiz-head loto-head">
+        <span class="quiz-icon" aria-hidden="true">🎴</span>
+        <span id="lotoLevel" class="quiz-level"></span>
+        <span class="sched-fill"></span>
+        <span id="lotoPot" class="quiz-clock"></span>
+      </header>
+      <span class="pay-track loto-track"><span id="lotoBar" class="pay-bar"></span></span>
+      <div class="loto-call">
+        <span id="lotoClue" class="loto-clue"></span>
+      </div>
+      <div id="lotoGrid" class="loto-grid" lang="ja"></div>
+      <p id="lotoResult" class="loto-result"></p>
     </div>
-    <div id="lotoGrid" class="loto-grid" lang="ja"></div>
-    <p id="lotoResult" class="loto-result"></p>
+    <button id="lotoFold" class="sched-x sched-min" type="button" aria-label="Thu nhỏ vé" title="Thu nhỏ"></button>
+    <button id="lotoClose" class="sched-x" type="button" aria-label="Đóng"></button>
   </dialog>
   <button id="lotoChip" class="loto-chip" type="button" aria-label="Mở vé lô tô" hidden>
     <span aria-hidden="true">🎴</span>

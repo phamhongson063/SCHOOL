@@ -193,7 +193,8 @@ export function createPetBattle({ self, purse, company, wilds, fx, hud, portrait
 
   function finish() {
     if (!session) return;
-    const { wild } = session;
+    const { wild, duel } = session;
+    if (duel.me.hp > 0) pets.hurt(self, duel.share('me'));
     showHealth(false);
     session = null;
     company.station(self, null);

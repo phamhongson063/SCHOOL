@@ -225,6 +225,7 @@ export function createPetFx(scene, { shake = null, floorAt = () => null } = {}) 
       return STYLES[style](sim.scaled(size), anchored(from), anchored(to), color);
     },
     throwCharm,
+    shake: (amount) => shake?.(amount),
     setNight(k) {
       night = k;
     },

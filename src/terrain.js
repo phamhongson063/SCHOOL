@@ -5,7 +5,9 @@ import { earthMaterial, groundColorAt, groundMaterial, groundTone, patchField, s
 import { keepCanvas } from './canvasRestore.js';
 import { BOAR_ENTRANCE, BOAR_FIELD } from './boarRules.js';
 import { GATE } from './spiritPlaces.js';
+import { HILL_GATES } from './trainPlaces.js';
 
+const GATES = [GATE, ...HILL_GATES];
 export const MOUNTAIN = { x0: -224, z0: -146, x1: 84, z1: 22 };
 const STEP = 1;
 const MESH_STEP = 2;
@@ -255,8 +257,7 @@ function shapeCourt(grid) {
   court = { floor };
 }
 
-function shapeGate(grid) {
-  const { pad } = GATE;
+function shapeGate(grid, { pad }) {
   const floor = sampleGrid(grid, pad.x, pad.z) - pad.sink;
   forCellsNear(pad.x, pad.z, pad.radius + pad.blend, (n, x, z) => {
     const beyond = Math.hypot(x - pad.x, z - pad.z) - pad.radius;
@@ -318,7 +319,7 @@ function buildHeights() {
   }
   shapeSummit(grid);
   shapeCourt(grid);
-  shapeGate(grid);
+  for (const gate of GATES) shapeGate(grid, gate);
   return grid;
 }
 
@@ -490,8 +491,8 @@ function buildLayout() {
     if (list) list.push({ x, z, r });
     else blockers.set(key, [{ x, z, r }]);
   };
-  const gatePath = trailPoints(GATE.path);
-  const nearGate = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) < GATE.clear || nearTrail([gatePath], x, z, TRAIL_CLEAR);
+  const gatePaths = GATES.map(({ path }) => trailPoints(path));
+  const nearGate = (x, z) => GATES.some((gate) => Math.hypot(x - gate.x, z - gate.z) < gate.clear) || nearTrail(gatePaths, x, z, TRAIL_CLEAR);
   const clearOf = (x, z) =>
     !nearTrail(trails, x, z, TRAIL_CLEAR) &&
     !nearTrail(lanes, x, z, STUDY_LANE.width / 2 + TRAIL_CLEAR) &&
@@ -545,7 +546,7 @@ function buildLayout() {
     rocks.push({ x: px, z: pz, y: h, size, turn, squash });
     if (size * squash * ROCK_RISE > ROCK_STEP_OVER) block(px, pz, size * 0.85);
   }
-  return { trails: [...trails, gatePath], lanes, trees, rocks, blockers };
+  return { trails: [...trails, ...gatePaths], lanes, trees, rocks, blockers };
 }
 
 function ensureLayout() {

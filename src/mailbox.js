@@ -67,11 +67,12 @@ function mailRow(mail) {
     const gifts = [];
     if (mail.attach.money) gifts.push(coins(mail.attach.money));
     if (mail.attach.intellect) gifts.push(`${mail.attach.intellect} 💡`);
+    const verb = mail.attach.pet ? ['Đón về', 'Đã đón'] : ['Nhận', 'Đã nhận'];
     const claim = document.createElement('button');
     claim.type = 'button';
     claim.className = 'mail-claim';
     claim.disabled = !!mail.claimed;
-    setRich(claim, mail.claimed ? `Đã nhận ${gifts.join(' · ')}` : `Nhận ${gifts.join(' · ')}`);
+    setRich(claim, `${verb[mail.claimed ? 1 : 0]} ${gifts.join(' · ')}`.trim());
     main.append(claim);
   }
   row.append(side, main);
@@ -289,8 +290,8 @@ export function createMailbox({ onTravel, onClaim = null }) {
     const mail = mails.get(id);
     markRead(id);
     if (mail?.attach && !mail.claimed && event.target.closest('.mail-claim')) {
+      if (onClaim?.(mail.attach) === false) return;
       mail.claimed = true;
-      onClaim?.(mail.attach);
       if (mail.keep) save();
       refresh();
       return;

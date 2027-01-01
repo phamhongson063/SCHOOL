@@ -5,7 +5,7 @@ import { characterGradient, toonMaterial } from './toon.js';
 const shapes = new Map();
 const OUTLINE = 0.014;
 
-function rimMaterial() {
+export function rimMaterial() {
   const material = new THREE.MeshBasicMaterial({ color: 0x2b1c12, side: THREE.BackSide });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normalize(normal) * ${OUTLINE};`);
@@ -13,7 +13,7 @@ function rimMaterial() {
   return material;
 }
 
-function merged(parts) {
+export function merged(parts) {
   const geometry = new THREE.BufferGeometry();
   const tint = new THREE.Color();
   const colors = parts.flatMap((part) => part.color);

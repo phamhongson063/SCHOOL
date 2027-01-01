@@ -1,3 +1,4 @@
+import { clamp } from './math.js';
 import { PET } from './config.js';
 import { dayOf, gameNow } from './clock.js';
 import { createStore, readEntries, readSaved } from './persist.js';
@@ -10,7 +11,7 @@ import { petQuota } from './petQuota.js';
 import { studyTime } from './studyTime.js';
 import { traits } from './traits.js';
 import { rankOf, skillsOf } from './petSkills.js';
-import { PET_FORMS, cleanPath, expNeeded, feedPet, heartsOf, isHungry, leanPet, levelOf, newPet, nextForm, petName, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet } from './petRules.js';
+import { PET_FORMS, boardPet, canBoard, carePlan, cleanPath, expNeeded, expRoom, feedPet, growBoarder, healthOf, heartsOf, inCare, isBoarding, isHungry, leanPet, levelOf, newPet, nextForm, petName, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet, woundPet } from './petRules.js';
 
 const KEY = worldKey('pets');
 const SPECIES = Object.keys(PET.species);
@@ -31,9 +32,16 @@ function cleanPet(raw) {
   if (PET_FORMS.includes(raw.form)) pet.form = raw.form;
   pet.path = cleanPath(raw.path);
   if (Number.isFinite(raw.restUntil)) pet.restUntil = raw.restUntil;
+  pet.restFrom = Number.isFinite(raw.restFrom) ? raw.restFrom : pet.restUntil - PET.battle.restMinutes;
+  pet.pickup = raw.pickup === true || (raw.pickup === undefined && pet.restUntil > gameNow());
+  const { board } = raw;
+  if (board && [board.left, board.bought, board.day, board.grown].every(Number.isInteger) && Number.isFinite(board.at) && within(board.left, PET.board.exp) && within(board.grown, PET.board.exp)) pet.board = { left: board.left, at: board.at, bought: board.bought, day: board.day, grown: board.grown };
+  if (within(raw.health?.share, 1) && Number.isFinite(raw.health.at)) pet.health = { share: raw.health.share, at: raw.health.at };
+  const { care } = raw;
+  if (Number.isFinite(care?.from) && care.to > care.from && care.to - care.from <= PET.care.minutes && Number.isInteger(care.pod) && care.pod >= 0 && care.pod < PET.care.pods) pet.care = { from: care.from, to: care.to, pod: care.pod };
   if (Number.isInteger(raw.lv) && raw.lv >= 1 && raw.lv <= PET.exp.most) pet.lv = raw.lv;
   if (within(raw.exp, expNeeded(pet.lv))) pet.exp = raw.exp;
-  pet.gained = { day: dayMark(raw.gained?.day), exp: within(raw.gained?.exp, PET.exp.perDay) ? raw.gained.exp : 0 };
+  pet.gained = { day: dayMark(raw.gained?.day), exp: within(raw.gained?.exp, PET.exp.perDay) ? raw.gained.exp : 0, by: Object.fromEntries(Object.entries(PET.exp.caps).flatMap(([source, cap]) => (within(raw.gained?.by?.[source], cap) ? [[source, raw.gained.by[source]]] : []))) };
   pet.starter = raw.starter === true;
   pet.skills = Object.fromEntries(Object.entries(raw.skills ?? {}).filter(([, rank]) => Number.isInteger(rank) && rank > 0 && rank <= PET.skill.most));
   return pet;
@@ -57,12 +65,25 @@ const givenStore = createStore(GIVEN_KEY, () => [...given]);
 const listOf = (id) => homes[id]?.pets ?? [];
 const petOf = (id, no) => listOf(id).find((pet) => pet.no === no) ?? null;
 const guestOf = (id) => homes[id]?.guest ?? null;
+function podEnds(now) {
+  const ends = Array(PET.care.pods).fill(now);
+  for (const { pets: list } of Object.values(homes)) for (const pet of list) if (inCare(pet, now)) ends[pet.care.pod] = Math.max(ends[pet.care.pod], pet.care.to);
+  return ends;
+}
 const unopened = (purse) => SPECIES.reduce((sum, species) => sum + purse.count(wildPetId(species)), 0);
 
 function leadOf(id, now) {
   const pet = petOf(id, homes[id]?.lead);
   if (pet) settlePet(pet, now);
   return pet;
+}
+
+function growBoarders(id, now) {
+  const home = homes[id];
+  if (!home) return;
+  let gained = 0;
+  for (const pet of home.pets) if (pet.no !== home.lead && isBoarding(pet)) gained += growBoarder(pet, now);
+  if (gained > 0) queueMicrotask(() => changed(id, 'grow'));
 }
 
 function changed(id, kind) {
@@ -81,7 +102,7 @@ const viewOf = (pet, now) => ({
   level: levelOf(pet.bond),
   hearts: heartsOf(pet.bond),
   hungry: isHungry(pet),
-  takesFood: takesFood(pet),
+  takesFood: takesFood(pet, now),
   strokesLeft: strokesLeft(pet, dayOf(now)),
   price: salePrice(pet),
   form: pet.form,
@@ -93,6 +114,14 @@ const viewOf = (pet, now) => ({
   fierce: pet.path.fierce,
   spirit: pet.path.spirit,
   restLeft: Math.max(0, pet.restUntil - now),
+  restShare: pet.restUntil > now ? clamp((now - pet.restFrom) / Math.max(1, pet.restUntil - pet.restFrom), 0, 1) : 1,
+  boarding: isBoarding(pet),
+  boardGrown: isBoarding(pet) ? PET.board.exp - pet.board.left : 0,
+  canBoard: canBoard(pet, dayOf(now)),
+  health: healthOf(pet, now),
+  inCare: inCare(pet, now),
+  pod: inCare(pet, now) ? pet.care.pod : null,
+  careWait: inCare(pet, now) ? Math.max(0, pet.care.from - now) : 0,
 });
 
 function settleIn(home, pet, now) {
@@ -121,14 +150,26 @@ function dismiss(id, no) {
   if (!home.pets.length && !home.guest) delete homes[id];
 }
 
+function layToRest(pet, from, to) {
+  Object.assign(pet, { restFrom: from, restUntil: to, pickup: true });
+}
+
 export const pets = {
   count: (id) => listOf(id).length,
   view(id, now = gameNow()) {
     const pet = leadOf(id, now);
     return pet && viewOf(pet, now);
   },
+  one(id, no, now = gameNow()) {
+    return pets.list(id, now).find((pet) => pet.no === no) ?? null;
+  },
+  expLeft(id, source, now = gameNow()) {
+    const pet = leadOf(id, now);
+    return pet ? expRoom(pet, dayOf(now), source) : 0;
+  },
   list(id, now = gameNow()) {
     leadOf(id, now);
+    growBoarders(id, now);
     return listOf(id).map((pet) => ({ ...viewOf(pet, now), lead: pet.no === homes[id].lead }));
   },
   unopened,
@@ -156,8 +197,51 @@ export const pets = {
   tire(id, now = gameNow()) {
     const pet = leadOf(id, now);
     if (!pet) return;
-    pet.restUntil = now + PET.battle.restMinutes;
+    layToRest(pet, now, now + PET.battle.restMinutes);
+    woundPet(pet, 0, now);
     changed(id, 'tire');
+  },
+  setHealth(id, share, now = gameNow()) {
+    const pet = leadOf(id, now);
+    if (!pet || !(share > 0)) return;
+    woundPet(pet, share, now);
+    changed(id, 'hurt');
+  },
+  hurt(id, share, now = gameNow()) {
+    const pet = leadOf(id, now);
+    if (!pet || share >= healthOf(pet, now)) return;
+    woundPet(pet, share, now);
+    changed(id, 'hurt');
+  },
+  carePlan(id, no, now = gameNow()) {
+    const pet = petOf(id, no);
+    return pet && carePlan(pet, now, podEnds(now));
+  },
+  care(purse, no, now = gameNow()) {
+    const plan = pets.carePlan(purse.id, no, now);
+    if (!plan || !purse.spend(plan.fee)) return null;
+    economy.collect(plan.fee, purse.id, 'pet');
+    const pet = petOf(purse.id, no);
+    pet.care = { from: plan.from, to: plan.to, pod: plan.pod };
+    layToRest(pet, now, plan.to);
+    changed(purse.id, 'care');
+    return plan;
+  },
+  board(purse, no, now = gameNow()) {
+    const pet = petOf(purse.id, no);
+    if (!pet || homes[purse.id].lead === no || !canBoard(pet, dayOf(now)) || !purse.spend(PET.board.fee)) return false;
+    economy.collect(PET.board.fee, purse.id, 'pet');
+    boardPet(pet, now);
+    changed(purse.id, 'board');
+    return true;
+  },
+  resting: (id, now = gameNow()) => pets.list(id, now).filter((pet) => pet.restLeft > 0),
+  takeRested(id, now = gameNow()) {
+    const rested = listOf(id).filter((pet) => pet.pickup && pet.restUntil <= now);
+    if (!rested.length) return [];
+    for (const pet of rested) pet.pickup = false;
+    changed(id, 'rested');
+    return rested.map(({ no, name }) => ({ no, name, lead: homes[id].lead === no }));
   },
   appraise(purse, now = gameNow(), species = SPECIES.find((id) => purse.count(wildPetId(id)) > 0)) {
     if (!species || !(purse.count(wildPetId(species)) > 0) || guestOf(purse.id) || !purse.spend(PET.fee)) return null;
@@ -197,7 +281,9 @@ export const pets = {
   lead(id, no, now = gameNow()) {
     const home = homes[id];
     if (!home || home.lead === no || (no !== null && !petOf(id, no))) return false;
-    leadOf(id, now);
+    const left = leadOf(id, now);
+    growBoarders(id, now);
+    if (left && isBoarding(left)) left.board.at = now;
     home.lead = no;
     const next = petOf(id, no);
     if (next) next.at = now;
@@ -212,15 +298,15 @@ export const pets = {
     changed(id, 'name');
     return true;
   },
-  feed(purse, item, now = gameNow()) {
-    const pet = leadOf(purse.id, now);
-    if (!pet || !takesFood(pet) || !(PET.foods[item] > 0) || !purse.take(item, 1)) return 0;
-    const eaten = feedPet(pet, item);
+  feed(purse, item, now = gameNow(), no = null) {
+    const pet = no === null ? leadOf(purse.id, now) : petOf(purse.id, no);
+    if (!pet || !takesFood(pet, now) || !(PET.foods[item] > 0) || !purse.take(item, 1)) return 0;
+    const eaten = feedPet(pet, item, now);
     changed(purse.id, 'feed');
     return eaten;
   },
-  stroke(id, now = gameNow()) {
-    const pet = leadOf(id, now);
+  stroke(id, now = gameNow(), no = null) {
+    const pet = no === null ? leadOf(id, now) : petOf(id, no);
     if (!pet || !strokePet(pet, dayOf(now))) return false;
     changed(id, 'stroke');
     return true;
@@ -252,14 +338,14 @@ export const pets = {
       stones[stone] = granted;
       purse.add(stoneId(stone), granted);
     }
-    const grown = pet ? trainPet(pet, PET.exp.win, dayOf(now)) : { gain: 0, levels: 0 };
+    const grown = pet ? trainPet(pet, PET.exp.win, dayOf(now), 'wild') : { gain: 0, levels: 0 };
     changed(purse.id, grown.levels > 0 ? 'level' : 'exp');
     return { stones, ...grown };
   },
-  prize(purse, stones, exp, now = gameNow()) {
+  prize(purse, stones, exp, source, now = gameNow()) {
     for (const [stone, count] of Object.entries(stones)) purse.add(stoneId(stone), count);
     const pet = leadOf(purse.id, now);
-    const grown = pet ? trainPet(pet, exp, dayOf(now)) : { gain: 0, levels: 0 };
+    const grown = pet ? trainPet(pet, exp, dayOf(now), source) : { gain: 0, levels: 0 };
     changed(purse.id, grown.levels > 0 ? 'level' : 'exp');
     return grown;
   },
@@ -278,17 +364,17 @@ export const pets = {
   },
 };
 
-function teach(id, amount) {
+function teach(id, amount, source) {
   const now = gameNow();
   const pet = leadOf(id, now);
   if (!pet) return;
-  const { gain, levels } = trainPet(pet, amount, dayOf(now));
+  const { gain, levels } = trainPet(pet, amount, dayOf(now), source);
   if (gain > 0) changed(id, levels > 0 ? 'level' : 'exp');
 }
 
-certify.onPass((id, deck, kind) => teach(id, PET.exp[kind] ?? 0));
-onTrained((id, minutes) => teach(id, minutes * PET.exp.perMinute));
-studyTime.onAdd((id, minutes) => teach(id, minutes * PET.exp.perMinute));
+certify.onPass((id, deck, kind) => teach(id, PET.exp[kind] ?? 0, 'exam'));
+onTrained((id, minutes) => teach(id, minutes * PET.exp.perMinute, 'study'));
+studyTime.onAdd((id, minutes) => teach(id, minutes * PET.exp.perMinute, 'study'));
 studyTime.onAdd((id, minutes) => {
   const now = gameNow();
   const pet = leadOf(id, now);

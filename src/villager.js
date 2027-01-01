@@ -38,7 +38,7 @@ import { RaidBehavior } from './villagerRaid.js';
 import { DonateBehavior } from './villagerDonate.js';
 import { PanicBehavior } from './villagerPanic.js';
 import { PET_ICON } from './petRules.js';
-import { inCave } from './spiritPlaces.js';
+import { spaceOf } from './spaces.js';
 import { economy } from './economy.js';
 
 const LOTO_SWAY = { speed: 1.8, roll: 0.07, tiltSpeed: 0.8, tilt: 0.16, turnSpeed: 0.45, turn: 0.3, ease: 3 };
@@ -241,7 +241,7 @@ export class Villager {
   }
 
   think() {
-    if (inCave(this.position)) return this.leaveCave(() => this.think());
+    if (spaceOf(this.position)) return this.leaveCave(() => this.think());
     const ctx = this.town.context;
     this.lookAt = null;
     this.task = null;
@@ -270,7 +270,11 @@ export class Villager {
     if (money) return this.goMoney(money);
     if (this.wantsArena()) return this.goArena();
     if (!ctx.night && this.wantsDonate(ctx)) return this.goDonate();
-    if (this.now >= (this.petTripAt ?? 0) && this.town.petCenter && this.wantsPetCenter(ctx)) return this.goPetCenter();
+    if (this.now >= (this.petTripAt ?? 0) && this.town.petCenter) {
+      if (this.wantsPetCare(ctx)) return this.goPetCare();
+      if (this.wantsAltar(ctx)) return this.goPetAltar();
+      if (this.wantsPetCenter(ctx)) return this.goPetCenter();
+    }
     if (this.wantsLanternSignup(ctx)) return this.goLanternDesk();
     if (this.wantsBoat(ctx)) return this.goBoat();
     if (ctx.shopOpen && this.town.market.wantsTrade(this)) return this.goShop();
@@ -290,7 +294,7 @@ export class Villager {
   }
 
   travel(point, options = {}) {
-    if (inCave(this.position) !== inCave(point)) {
+    if (spaceOf(this.position) !== spaceOf(point)) {
       this.crossGate(point, options);
       return;
     }
@@ -415,7 +419,7 @@ export class Villager {
   }
 
   goHome() {
-    if (inCave(this.position)) return this.leaveCave(() => this.goHome());
+    if (spaceOf(this.position)) return this.leaveCave(() => this.goHome());
     this.cancel();
     this.task = 'home';
     if (!this.town.estate.houseOf(this.id)) {

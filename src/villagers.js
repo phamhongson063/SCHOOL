@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { between } from './random.js';
 import { ENERGY, VILLAGER } from './config.js';
+import { stranded } from './spaces.js';
 import { patrolXs } from './patrol.js';
 import { INN_STAND } from './inn.js';
 import { ServiceQueue } from './queue.js';
@@ -516,7 +517,7 @@ export class Town {
     if (![x, z].every(Number.isFinite)) return false;
     if (ctx.night && member.wantsSleep(ctx)) return false;
     const height = this.nav.heightAt(x, z);
-    if (height === null) return false;
+    if (height === null || stranded(x, height)) return false;
     member.position.set(x, height, z);
     if (Number.isFinite(facing)) member.facing = facing;
     member.setVisible(true);

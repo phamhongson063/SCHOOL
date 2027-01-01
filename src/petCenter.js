@@ -1,140 +1,155 @@
 import * as THREE from 'three';
-import { createShophouse } from './architecture.js';
 import { createAttention } from './attention.js';
 import { claimHold, createSlotClaims, lineSlots } from './blessingSpots.js';
 import { isOpenAt } from './clock.js';
 import { PET } from './config.js';
+import { createLanternGlow } from './lanternGlow.js';
 import { pooledLight } from './lightPool.js';
-import { GILT, LACQUER_BRIGHT, TIMBER, TIMBER_DARK } from './palette.js';
-import { createPetModel, hasPetModel } from './petModel.js';
-import { STAND } from './petPose.js';
-import { GROUND_LAYER, groundDecal, roundedRectGeometry } from './scenery.js';
-import { Batch, freeze, shapes } from './toon.js';
+import { createPetAltar } from './petAltar.js';
+import { pets } from './petHome.js';
+import { createPetHouseLife } from './petHouseLife.js';
+import { ALTAR, CARE_PODS, CARE_STAND, DOORWAY, HOUSE_OBSTACLES, KEEPER_SPOT, KITCHEN, PET_HOUSE, PORCH, boxOf, hiddenSides, inPetHouse, toWorld } from './petHousePlan.js';
+import { createPetHouseRooms } from './petHouseRooms.js';
+import { createPetHouseTech } from './petHouseTech.js';
+import { createPetHouseShell } from './petHouseShell.js';
+import { freeze } from './toon.js';
 import { townWorks } from './townWorks.js';
-import { idleKeeper, keeperNPC, lotFrame, paving, plaqueBoard, showKeeper } from './village.js';
+import { idleKeeper, keeperNPC, showKeeper } from './village.js';
 
-export const PET_CENTER_NAME = 'Thú cưng';
+export const PET_CENTER_NAME = 'Nhà thú cưng';
 
-const LOT = { x: 54.6, front: 8, width: 7, depth: 7.6, seed: 463 };
 const KEEPER_LOOK = { shirt: 0x5f9a78, pants: 0x2f2a26, skin: 0xf0c09a, style: 'bun', hairColor: 0x3a2418, iris: 0x4a2a18, apron: 0xf4efe2 };
 const KEEPER_MODEL = 'girl-jade';
-const KEEPER = { x: -1.9, z: 1.35 };
-const DESK = { ahead: 0.55, width: 1.5, depth: 0.5, height: 0.78 };
-const REACH = 2;
 const QUEUE = [
-  { reach: REACH, offsets: [-0.9, 0, 0.9] },
-  { reach: REACH + 1, offsets: [-1.2, 0, 1.2] },
+  { reach: KEEPER_SPOT.reach, offsets: [-0.7, 0, 0.9] },
+  { reach: KEEPER_SPOT.reach + 1, offsets: [-0.6, 0.2, -1.1] },
 ];
-const CUSHION = { x: 1.9, z: 1.1, radius: 0.46 };
-const PAW_SIGN = { x: 3.1, z: 1.5, height: 2.3 };
-const VIEW_DISTANCE = 90;
-const KEEPER_DISTANCE = 60;
-const LAMP = { color: 0xffd9a0, intensity: 15, distance: 9, height: 2.6 };
-const CREAM = 0xfaf1dc;
-const LEAF = 0x6ea56a;
+const PEEK_DISTANCE = 26;
+const SIGHT_DISTANCE = 150;
+const ALTAR_REACH = 5;
+const LIGHTS = [
+  { at: { x: 0, z: -5.2 }, y: 3.7, color: 0xffdfae, intensity: 26, distance: 15 },
+  { at: { x: 0, z: -12 }, y: 3.2, color: 0xe6d2ff, intensity: 18, distance: 13 },
+];
 const LINES = ['Đem bé nào tới vậy?', 'Để mình xem bé này nhé.', 'Bé nào cũng dễ thương hết!'];
+const INSIDE = { x: PET_HOUSE.half - 0.7, back: 0.7 - PET_HOUSE.depth, front: -0.6 };
+const LOW = 0.3;
+const NOTHING = new Set();
 
-const frame = lotFrame('south', LOT.x, LOT.front);
+const placeOf = (local) => {
+  const { x, z } = toWorld(local);
+  return new THREE.Vector3(x, 0, z);
+};
 
-function pawBoard(b, { x, z, height }) {
-  b.add(shapes.cylinder(0.05, 0.06, height, 8), TIMBER_DARK, { p: [x, height / 2, z] });
-  b.add(shapes.cylinder(0.46, 0.46, 0.07, 24), TIMBER_DARK, { p: [x, height, z + 0.02], r: [Math.PI / 2, 0, 0] });
-  b.add(shapes.cylinder(0.41, 0.41, 0.09, 24), CREAM, { p: [x, height, z + 0.02], r: [Math.PI / 2, 0, 0] });
-  b.add(shapes.sphere(1, 16, 10), LEAF, { p: [x, height - 0.1, z + 0.06], s: [0.17, 0.14, 0.035] });
-  for (const [dx, dy, size] of [[-0.2, 0.05, 0.066], [-0.075, 0.17, 0.074], [0.075, 0.17, 0.074], [0.2, 0.05, 0.066]]) b.add(shapes.sphere(1, 12, 8), LEAF, { p: [x + dx, height + dy, z + 0.06], s: [size, size * 1.25, 0.035] });
-}
+const within = (root, object) => {
+  for (let node = object; node; node = node.parent) if (node === root) return true;
+  return false;
+};
 
-function furniture() {
-  const b = new Batch();
-  const { width, depth, height, ahead } = DESK;
-  b.group([KEEPER.x, 0, KEEPER.z + ahead], [0, 0, 0], () => {
-    b.add(shapes.rounded(width, 0.06, depth, 0.025), TIMBER, { p: [0, height - 0.03, 0] });
-    b.add(shapes.box(width - 0.06, height - 0.1, 0.03), LEAF, { p: [0, (height - 0.1) / 2 + 0.03, depth / 2 - 0.03] });
-    b.add(shapes.box(width - 0.06, 0.03, 0.035), GILT, { p: [0, height - 0.09, depth / 2 - 0.025] });
-    for (const side of [-1, 1]) b.add(shapes.box(0.07, height - 0.06, depth - 0.06), TIMBER_DARK, { p: [side * (width / 2 - 0.06), (height - 0.06) / 2, 0] });
-    b.add(shapes.cylinder(0.12, 0.09, 0.08, 16), LACQUER_BRIGHT, { p: [-0.48, height + 0.04, 0] });
-    for (const [x, z] of [[-0.51, 0.02], [-0.45, -0.03], [-0.47, 0.04]]) b.add(shapes.sphere(0.035, 8, 6), 0xb98a52, { p: [x, height + 0.085, z] });
-    b.add(shapes.rounded(0.3, 0.025, 0.22, 0.01), CREAM, { p: [0.42, height + 0.015, 0.02], r: [0, 0.15, 0] });
-    b.add(shapes.cylinder(0.01, 0.01, 0.2, 6), TIMBER_DARK, { p: [0.45, height + 0.04, 0.03], r: [Math.PI / 2, 0, 0.7] });
-  });
-  b.add(shapes.torus(CUSHION.radius - 0.07, 0.1, 28), 0xd98a7a, { p: [CUSHION.x, 0.1, CUSHION.z], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.9] });
-  b.add(shapes.cylinder(CUSHION.radius - 0.08, CUSHION.radius - 0.08, 0.08, 24), 0xf3d9c0, { p: [CUSHION.x, 0.06, CUSHION.z] });
-  pawBoard(b, PAW_SIGN);
-  const mesh = b.mesh();
-  mesh.castShadow = true;
-  return mesh;
-}
-
-export function createPetCenter(scene) {
-  const house = createShophouse({ seed: LOT.seed, width: LOT.width, depth: LOT.depth, stories: 1 });
-  const building = new THREE.Group();
-  const sign = plaqueBoard([PET_CENTER_NAME.toUpperCase()], { bg: 0x2f5a44, fg: '#fff0c8', border: 0xfaf1dc });
-  sign.mesh.scale.setScalar(1.35);
-  sign.mesh.position.set(house.plaque.x, house.plaque.y, house.plaque.z + 0.06);
-  building.add(house.group, sign.mesh, furniture());
-  building.position.set(LOT.x, 0, LOT.front);
-  building.rotation.y = frame.turn;
-
+export function createPetCenter(scene, { owners = () => [], whereIs = () => null, visitor = () => null, crowd = () => [], walkable = () => true } = {}) {
+  const shell = createPetHouseShell(PET_CENTER_NAME);
+  const rooms = createPetHouseRooms();
+  const life = createPetHouseLife({ owners, petsOf: (id) => pets.list(id) });
+  const altar = createPetAltar();
+  const tech = createPetHouseTech();
   const root = new THREE.Group();
-  const half = LOT.width / 2;
-  const floor = groundDecal(roundedRectGeometry(LOT.x - half - 0.3, LOT.front - 4, LOT.x + half + 0.3, LOT.front + 0.3, 0.4), paving(), GROUND_LAYER.mark + 1, 0.03);
-  root.add(floor, building);
+  root.position.set(PET_HOUSE.x, 0, PET_HOUSE.front);
+  const inside = new THREE.Group();
+  const lampGlow = createLanternGlow(shell.lamps.map((position) => ({ position, tint: 0xffc070 })));
+  inside.add(rooms.group, tech.group, altar.group, life.root);
+  root.add(shell.group, lampGlow.object, inside);
   scene.add(root);
-  freeze(floor);
-  freeze(building);
+  root.updateMatrixWorld(true);
+  freeze(shell.group);
+  freeze(rooms.group);
+  freeze(tech.still);
 
-  const world = ({ x, z }) => {
-    const at = frame.toWorld({ x, z });
-    return new THREE.Vector3(at.x, 0, at.z);
-  };
-  const facing = frame.facing(0);
-  const at = world(KEEPER);
-  const stand = world({ x: KEEPER.x, z: KEEPER.z + REACH });
+  const at = placeOf(KEEPER_SPOT);
+  const { facing } = KEEPER_SPOT;
+  const stand = placeOf({ x: KEEPER_SPOT.x + KEEPER_SPOT.reach, z: KEEPER_SPOT.z });
+  const door = placeOf(DOORWAY);
   const npc = keeperNPC(KEEPER_LOOK, KEEPER_MODEL);
   const keeper = npc.walker.group;
-  keeper.position.copy(at);
+  keeper.position.set(KEEPER_SPOT.x, 0.02, KEEPER_SPOT.z);
   keeper.rotation.y = facing;
-  const lamp = pooledLight(LAMP.color, 0, LAMP.distance, 2);
-  lamp.position.copy(world({ x: 0, z: 2 })).setY(LAMP.height);
-  root.add(keeper, lamp);
-
-  let napper = null;
-  if (hasPetModel('fox')) {
-    napper = createPetModel('fox', 'honey');
-    napper.group.position.copy(world(CUSHION)).setY(0.1);
-    napper.group.rotation.y = facing + 0.7;
-    napper.group.scale.setScalar(0.85);
-    root.add(napper.group);
-  }
+  inside.add(keeper);
+  const lights = LIGHTS.map(({ at: spot, y, color, intensity, distance }) => {
+    const light = pooledLight(color, 0, distance, 2);
+    light.position.set(spot.x, y, spot.z);
+    inside.add(light);
+    return { light, intensity };
+  });
 
   const attention = createAttention(keeper);
   const claims = createSlotClaims(lineSlots(at, facing, QUEUE));
+  const altarAt = placeOf(ALTAR);
   let clock = 0;
-  let nearby = true;
   let present = true;
+  let indoors = false;
+  let visited = false;
 
-  const block = (x, z, hx, hz, maxY) => frame.box({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz, minY: 0, maxY });
+  function conceal(sides) {
+    shell.parts.conceal(sides);
+    rooms.parts.conceal(sides);
+    tech.screen.visible = !sides.has('left');
+  }
+
+  pets.onChange((id, kind) => {
+    if (kind !== 'evolve') return;
+    const body = whereIs(id);
+    if (body && Math.hypot(body.x - altarAt.x, body.z - altarAt.z) < ALTAR_REACH) altar.flare(clock);
+  });
+
+  const nearby = () =>
+    crowd()
+      .filter((body) => inPetHouse(body))
+      .map(({ x, z, radius }) => ({ x: x - PET_HOUSE.x, z: z - PET_HOUSE.front, radius }));
+
+  function spotAt({ x, y, z }) {
+    const lx = x - PET_HOUSE.x;
+    const lz = z - PET_HOUSE.front;
+    if (Math.abs(lx) > INSIDE.x || lz < INSIDE.back || lz > INSIDE.front) return lz > 0 && y < LOW ? null : 'desk';
+    if (Math.hypot(lx - ALTAR.x, lz - ALTAR.z) < ALTAR.radius + 0.25 && y > 0.05) return 'altar';
+    if (lx < CARE_PODS[0].x + 0.95 && lz > CARE_PODS.at(-1).z - 0.6 && y > 0.06 && y < 1.8) return 'care';
+    if (lx < -6.2 && lz > -8.9 && lz < -6.2 && y > LOW) return 'desk';
+    if (lx > 4.2 && lz > -7.9 && lz < -3.1 && y > 0.06 && y < 2.8) return 'kitchen';
+    return null;
+  }
 
   return {
     root,
     at,
     stand,
-    obstacles: [
-      ...house.obstacles.map(frame.box),
-      block(KEEPER.x, KEEPER.z + 0.25, DESK.width / 2, 0.6, 1.8),
-      block(CUSHION.x, CUSHION.z, CUSHION.radius, CUSHION.radius, 0.7),
-      block(PAW_SIGN.x, PAW_SIGN.z, 0.15, 0.15, 2.8),
-    ],
+    door,
+    porch: placeOf(PORCH),
+    label: placeOf({ x: 0, z: -PET_HOUSE.depth / 2 }),
+    spots: {
+      altar: { at: altarAt, stand: placeOf(ALTAR.stand) },
+      care: { at: placeOf({ x: CARE_PODS[0].x, z: CARE_STAND.z }), stand: placeOf(CARE_STAND) },
+      kitchen: { at: placeOf(KITCHEN), stand: placeOf(KITCHEN.stand) },
+    },
+    obstacles: HOUSE_OBSTACLES.map(boxOf),
     attend: attention.attend,
     release: attention.release,
     get clickables() {
-      if (!nearby) return [];
-      return [building, ...(present ? [keeper] : []), ...(napper ? [napper.group] : [])];
+      return root.visible ? [...shell.parts.shown(), ...(inside.visible ? [...rooms.parts.shown(), tech.still, ...(present ? [keeper] : []), ...life.groups()] : [])] : [];
     },
-    owns(object) {
-      for (let node = object; node; node = node.parent) if (node === building || node === keeper || (napper && node === napper.group)) return true;
-      return false;
+    targetOf({ object, point }) {
+      const key = inside.visible ? life.keyAt(object) : null;
+      if (key !== null) return { kind: 'lodger', key };
+      if (within(keeper, object)) return { kind: 'desk' };
+      if (!within(shell.group, object) && !within(rooms.group, object) && !within(tech.still, object)) return null;
+      const kind = spotAt(point);
+      return kind && { kind };
     },
+    get visited() {
+      return visited;
+    },
+    showWhole: () => conceal(NOTHING),
+    lodgerOf: (key) => life.petOf(key),
+    lodgerGroups: () => life.groups(),
+    cheer: (key) => life.cheer(key, clock),
+    moving: () => indoors && (life.moving || altar.flaring),
     spotFor(id, from, speed) {
       const slot = claims.claim(id, clock, claimHold(from, at, speed));
       return new THREE.Vector3(slot.x, 0, slot.z);
@@ -146,21 +161,32 @@ export function createPetCenter(scene) {
     greet() {
       npc.bubble.show(LINES[Math.floor(Math.random() * LINES.length)], 2, clock);
     },
-    update(t, camera, night, minutes) {
+    update(dt, t, camera, night, minutes) {
       clock = t;
-      const distance = camera.position.distanceTo(at);
-      nearby = distance < VIEW_DISTANCE;
+      const eye = camera.position;
+      const reach = Math.hypot(eye.x - door.x, eye.z - door.z);
       present = isOpenAt(PET.center, minutes) && townWorks.open('petCenter');
-      root.visible = nearby;
-      const shown = distance < KEEPER_DISTANCE && present;
-      showKeeper(npc, shown);
-      if (!nearby) return;
-      lamp.intensity = night * LAMP.intensity;
+      root.visible = reach < SIGHT_DISTANCE;
+      const guest = visitor();
+      visited = !!guest && inPetHouse(guest);
+      indoors = visited || inPetHouse(eye);
+      const sides = visited ? hiddenSides(eye) : NOTHING;
+      conceal(sides);
+      inside.visible = root.visible && (indoors || (eye.z > door.z - 1 && reach < PEEK_DISTANCE));
+      showKeeper(npc, inside.visible && present);
+      shell.setNight(night);
+      lampGlow.update(t, sides.has('front') ? 0 : night);
+      if (!inside.visible) {
+        life.rest();
+        return;
+      }
+      rooms.setNight(night);
+      for (const { light, intensity } of lights) light.intensity = night * intensity;
+      altar.update(dt, t);
+      tech.update(t, { tended: CARE_PODS.map((_, i) => life.occupied(`heal:${i}`)) });
+      life.update(dt, t, { minutes, night: night > 0.5, people: nearby(), walkable: (x, z) => walkable(PET_HOUSE.x + x, PET_HOUSE.front + z) });
       attention.update(t);
-      if (shown) idleKeeper(npc, t);
-      if (!napper) return;
-      napper.group.visible = distance < KEEPER_DISTANCE;
-      if (napper.group.visible) napper.setPose({ ...STAND, t, phase: 0, sleep: 1 });
+      if (present) idleKeeper(npc, t);
     },
   };
 }
