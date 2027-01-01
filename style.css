@@ -2608,7 +2608,7 @@ dialog.paper.bracket {
 
 .sched-list .sched-go {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7em;
+  grid-template-columns: minmax(0, 1fr) 6em;
   align-items: center;
   gap: 5px 10px;
   width: 100%;
@@ -2621,16 +2621,30 @@ dialog.paper.bracket {
   text-align: left;
 }
 
+.deck-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
 .deck-name {
   font-weight: 600;
 }
 
 .deck-state,
-.deck-count {
-  justify-self: end;
+.deck-count,
+.deck-due {
   color: var(--tan);
   font-size: 12px;
   white-space: nowrap;
+}
+
+.deck-state,
+.deck-count {
+  justify-self: end;
 }
 
 .deck-state {

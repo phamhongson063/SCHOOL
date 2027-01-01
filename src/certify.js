@@ -3,7 +3,7 @@ import { DECKS, DECK_IDS, RELEARN, VAULT_DECK_IDS, deckOf, unitOf } from './stud
 import { createPairStore, without, readSaved } from './persist.js';
 import { selfKey, worldKey } from './saveKeys.js';
 import { PLAYER } from './inventory.js';
-import { dayOf, gameNow } from './clock.js';
+import { dayOf, gameNow, minuteOfDay } from './clock.js';
 import { makeRandom, shuffle } from './random.js';
 
 const WORLD_KEY = worldKey('certify');
@@ -261,6 +261,24 @@ const examsToday = (state) => (state.examDay === state.day ? state.exams : 0);
 
 const examClosed = (state) => state.examDay === state.day && (state.examPassed || state.exams >= CERTIFY.examTries);
 
+function unlearnedKeys(actor, state, deck) {
+  const ahead = [...state.batch, ...state.queue, ...orderOf(actor, deck).slice(state.cursor)];
+  return [...new Set(ahead)].filter((key) => state.certified[key] === undefined && state.lost[key] === undefined);
+}
+
+function batchesLeft(actor, state, deck) {
+  let batches = 0;
+  let batch = [];
+  for (const key of unlearnedKeys(actor, state, deck)) {
+    if (!batches || !batchTakes(deck, batch, key)) {
+      batches += 1;
+      batch = [];
+    }
+    batch.push(key);
+  }
+  return batches;
+}
+
 function lose(state, key, day) {
   delete state.certified[key];
   delete state.weak[key];
@@ -517,6 +535,14 @@ export const certify = {
     const certified = knownDeck(actor, deck)?.certified ?? {};
     const cards = (DECKS[deck]?.cards ?? []).filter((card) => groups.includes(card.group));
     return cards.length > 0 && cards.every((card) => certified[card.key] !== undefined);
+  },
+  finishDay(actor, deck) {
+    const state = deckState(actor, deck);
+    const batches = memo(actor, `batches:${deck}`, () => batchesLeft(actor, state, deck));
+    if (!batches) return null;
+    const outOfTries = this.needsInternal(actor, deck) && !this.internalTriesLeft(actor, deck);
+    const doneToday = examClosed(state) || outOfTries || minuteOfDay(gameNow()) >= CERTIFY.close;
+    return state.day + batches - (doneToday ? 0 : 1);
   },
   certifiedTotal(actor) {
     return DECK_IDS.reduce((sum, deck) => sum + Object.keys(knownDeck(actor, deck)?.certified ?? {}).length, 0);

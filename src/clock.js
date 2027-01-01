@@ -48,6 +48,14 @@ export function dateText(minutes) {
   return `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)}`;
 }
 
+const yearOf = (minutes) => new Date(Math.floor(minutes) * 60000).getUTCFullYear();
+
+export function dueText(day, now) {
+  const due = day * DAY_MINUTES;
+  const year = yearOf(due);
+  return year === yearOf(now) ? dateText(due) : `${dateText(due)}/${pad(year % 100)}`;
+}
+
 export const hoursText = (hours) => `${clockText(hours.open)}–${clockText(hours.close)}`;
 
 function spanText(minutes, [day, hour, minute], gap) {

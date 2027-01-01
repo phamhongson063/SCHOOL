@@ -1,5 +1,5 @@
 import { CERTIFY } from './config.js';
-import { clockText, dateText, hoursText } from './clock.js';
+import { clockText, dateText, dueText, hoursText } from './clock.js';
 import { closable } from './dialog.js';
 import { DECKS, DECK_IDS } from './studyDecks.js';
 import { certify } from './certify.js';
@@ -26,7 +26,15 @@ function span(className, text = '') {
   return node;
 }
 
-function deckCard(deck) {
+function deckHead(deck, now) {
+  const head = span('deck-head');
+  head.append(span('deck-name', DECKS[deck].label));
+  const day = certify.finishDay(PLAYER, deck);
+  if (day !== null) head.append(span('deck-due', dueText(day, now)));
+  return head;
+}
+
+function deckCard(deck, now) {
   const status = deckStatus(deck);
   const count = certify.certifiedCount(PLAYER, deck);
   const size = certify.deckSize(deck);
@@ -36,7 +44,7 @@ function deckCard(deck) {
   card.type = 'button';
   card.className = 'sched-go';
   card.append(
-    span('deck-name', DECKS[deck].label),
+    deckHead(deck, now),
     span(status.todo ? 'deck-state todo' : 'deck-state', status.text),
     bar,
     span('deck-count', `${count}/${size}`),
@@ -73,13 +81,13 @@ export function createScheduleBoard({ context, placeOf = () => null, onTravel = 
     ui.list.replaceChildren(
       ...DECK_IDS.map((deck) => {
         const li = document.createElement('li');
-        const row = deckCard(deck);
+        const row = deckCard(deck, ctx.minutes);
         goesTo(row, placeOf(deck));
         li.append(row);
         return li;
       }),
     );
-    ui.hint.textContent = `Đến trường khảo thí · Giờ thi ${hoursText(EXAM_HOURS)}`;
+    ui.hint.textContent = `Giờ thi ${hoursText(EXAM_HOURS)}`;
     goesTo(ui.hint, placeOf(null));
   }
 
