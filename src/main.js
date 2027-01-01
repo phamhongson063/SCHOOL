@@ -937,6 +937,7 @@ function passGate(spot, then = null) {
       player.clearPath();
       player.place(new THREE.Vector3(spot.x, y, spot.z), spot.facing + Math.PI);
       catchFrom.copy(player.position);
+      refreshSpiritButton();
       then?.();
     }),
   );
@@ -2364,7 +2365,7 @@ const fireworksBtn = document.getElementById('fireworksBtn');
 const spiritButton = createSpiritButton({ onVisit: () => travelTo(CAVE_GATE.stand, SPIRIT_VISIT) });
 function refreshSpiritButton() {
   const tree = spiritGarden.treeOf(PLAYER);
-  spiritButton.show(!!tree || purse.count(SPIRIT_SEED) > 0, tree && needOf(tree, dayOf(gameNow())));
+  spiritButton.show(!!tree && inCave(player.position), tree && needOf(tree, dayOf(gameNow())));
 }
 refreshSpiritButton();
 const hudMotion = createHudMotion([
@@ -3450,7 +3451,7 @@ function stepFrame(time) {
   refreshRest();
   refreshRun();
   if (farm.tick()) {
-    mailbox.sync([...farm.chores(PLAYER, player.position), ...spiritChores(player.position)]);
+    mailbox.sync([...farm.chores(PLAYER, player.position), ...spiritChores()]);
     refreshSpiritButton();
   }
   cullRooms();

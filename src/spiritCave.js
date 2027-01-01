@@ -8,7 +8,7 @@ import { bloomingTrees, createSpiritCircle, createSpiritTrees, stepOf, tallOf, t
 import { createSpiritFauna } from './spiritFauna.js';
 import { createSpiritRitual } from './spiritRitual.js';
 import { spiritGarden } from './spiritGarden.js';
-import { CAVE, CAVE_BOUNDS, GATE, PLOTS, PORTAL, SPIRIT_NAME, inCave, plotStand } from './spiritPlaces.js';
+import { CAVE, CAVE_BOUNDS, GATE, PLOTS, PORTAL, SPIRIT_NAME, plotStand } from './spiritPlaces.js';
 import { SPIRIT_SEED, canPayCare, isRipe, needOf, progressOf, wantsCare } from './spiritRules.js';
 
 const SEED = ITEMS[SPIRIT_SEED];
@@ -19,12 +19,12 @@ export const SPIRIT_VISIT = 'spiritTree';
 const BADGE = { scale: 0.46, lift: 0.4 };
 const TIP = { reach: 2.6, height: 2.7 };
 
-export function spiritChores(position) {
+export function spiritChores() {
   const tree = spiritGarden.treeOf(PLAYER);
   const day = dayOf(gameNow());
   const kind = tree && needOf(tree, day);
   if (!kind) return [];
-  return [{ key: `${kind}:spirit`, kind, bed: 'spirit', crops: ['Cây thần kì'], here: inCave(position), place: SPIRIT_NAME, point: GATE.stand, visit: SPIRIT_VISIT }];
+  return [{ key: `${kind}:spirit`, kind, bed: 'spirit', crops: ['Cây thần kì'], place: SPIRIT_NAME, point: GATE.stand, visit: SPIRIT_VISIT }];
 }
 
 export function createSpiritCave({ purse, nameOf, visitor, shown, onLeave, onCare, onBloom, onHarvest }) {
