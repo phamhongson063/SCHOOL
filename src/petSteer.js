@@ -38,8 +38,8 @@ function routeBy(side, first, at, span, bodies, radius) {
   return null;
 }
 
-export function obstaclesFor(pet, owner, bodies, altitude) {
-  return bodies.filter((body) => body.owner !== pet && !apart(pet, body, altitude) && Math.hypot(body.x - owner.x, body.z - owner.z) > PERSON_RADIUS / 2);
+export function obstaclesFor(pet, owner, bodies, { altitude, leading }) {
+  return bodies.filter((body) => body.owner !== pet && !apart(pet, body, altitude) && (leading || Math.hypot(body.x - owner.x, body.z - owner.z) > PERSON_RADIUS / 2));
 }
 
 export function steerPast(at, heading, { gap, speed, bodies, radius, side, free }) {

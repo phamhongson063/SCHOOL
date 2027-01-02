@@ -289,7 +289,7 @@ export class Town {
     return best;
   }
 
-  steerAround(position, facing, remaining, self, { range = AVOID_RANGE, gain = 0.9, includePlayer = true, blocked = null } = {}) {
+  steerAround(position, facing, remaining, self, { range = AVOID_RANGE, gain = 0.9, includePlayer = true, blocked = null, own = self?.id } = {}) {
     const fx = Math.sin(facing);
     const fz = Math.cos(facing);
     let turn = 0;
@@ -308,7 +308,7 @@ export class Town {
       if (other !== self && other.visible) consider(other.position);
     }
     for (const point of this.beast?.spine() ?? []) consider(point);
-    for (const pet of this.bulkyPets?.() ?? []) if (Math.abs(pet.y - position.y) < 1.6) consider(pet, pet.radius);
+    for (const pet of this.bulkyPets?.() ?? []) if (pet.of !== own && Math.abs(pet.y - position.y) < 1.6) consider(pet, pet.radius);
     if (includePlayer && this.player && this.player.posture === 'free') consider(this.player.position);
     turn = clamp(turn, -1.1, 1.1);
     if (blocked && turn && blocked(facing + turn) && !blocked(facing - turn)) return -turn;
@@ -326,7 +326,7 @@ export class Town {
       const probe = { x: position.x + Math.sin(heading) * AVOID_PROBE, y: position.y, z: position.z + Math.cos(heading) * AVOID_PROBE };
       return this.player.collides(probe);
     };
-    return this.steerAround(position, Math.atan2(dirX, dirZ), remaining, null, { range: PLAYER_AVOID_RANGE, gain: 1.2, includePlayer: false, blocked });
+    return this.steerAround(position, Math.atan2(dirX, dirZ), remaining, null, { range: PLAYER_AVOID_RANGE, gain: 1.2, includePlayer: false, blocked, own: PLAYER });
   }
 
   restingBlockers() {

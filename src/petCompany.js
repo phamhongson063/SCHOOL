@@ -26,6 +26,7 @@ const POP = 0.3;
 const YIELD_PACE = 2.4;
 const YIELD_LEAD = 1.3;
 const BULKY = 0.5;
+const TRAVEL = { height: 1.3, least: 0.65, grow: 95, damp: 11, shrink: 3, step: 0.03 };
 const RECALL = { after: 2.4, shrink: 0.45 };
 const FRAIL = 0.3;
 const BLINK = { every: 3.4, span: 0.13 };
@@ -58,7 +59,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     bubble.sprite.position.set(0, model.height + BUBBLE_ABOVE, 0);
     model.group.add(bubble.sprite);
     root.add(model.group);
-    const view = { id, pet, model, shadow, bubble, follow: new PetFollow({ floorAt, clearAt: roomAt }), state: { ...STAND }, phase: Math.random() * 6, seed: Math.random() * 20, pop: 0, altitude: 0, flies: petFlies(pet.species), radius: petGirth(pet.species, pet.form), form: pet.form, morph: null, post: null, act: null, reaction: null, refreshAt: 0, shown: true, downAt: null };
+    const view = { id, pet, model, shadow, bubble, follow: new PetFollow({ floorAt, clearAt: roomAt }), state: { ...STAND }, phase: Math.random() * 6, seed: Math.random() * 20, pop: 0, altitude: 0, flies: petFlies(pet.species), radius: petGirth(pet.species, pet.form), form: pet.form, morph: null, post: null, act: null, reaction: null, size: null, swell: 0, refreshAt: 0, shown: true, downAt: null };
     view.follow.girth = view.radius;
     views.set(id, view);
     return view;
@@ -201,6 +202,36 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     };
   }
 
+  const bulkOf = (view) => view.radius * (view.size ?? 1);
+
+  function travelSize({ radius, model, post, morph: changing }) {
+    return post || changing || radius <= BULKY ? 1 : Math.min(1, Math.max(TRAVEL.least, TRAVEL.height / model.height));
+  }
+
+  function resize(view, dt) {
+    const goal = travelSize(view);
+    if (view.size === null || Math.abs(goal - view.size) + Math.abs(view.swell) < 1e-3) {
+      view.size = goal;
+      view.swell = 0;
+    } else if (goal < view.size && !view.swell) view.size += (goal - view.size) * (1 - Math.exp(-TRAVEL.shrink * dt));
+    else {
+      for (let left = dt; left > 1e-6; left -= TRAVEL.step) {
+        const span = Math.min(left, TRAVEL.step);
+        view.swell += ((goal - view.size) * TRAVEL.grow - view.swell * TRAVEL.damp) * span;
+        view.size += view.swell * span;
+      }
+    }
+    view.follow.girth = bulkOf(view);
+  }
+
+  function leadWay(view, body, camera) {
+    if (view.id !== self || view.radius <= BULKY) return null;
+    const x = body.x - camera.position.x;
+    const z = body.z - camera.position.z;
+    const away = Math.hypot(x, z);
+    return away > 0.3 ? { x: x / away, z: z / away } : null;
+  }
+
   function animate(view, body, dt, t) {
     const { follow, model, state, reaction } = view;
     view.altitude = easeAltitude(view.altitude, flightGoal(view, body), dt);
@@ -214,7 +245,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     model.setPose({ ...state, sleep: Math.max(state.sleep, sleep), t: age, phase: view.phase, hop: Math.max(joy, hop), blink, fly: flyAmount(view.altitude) });
     view.pop = Math.max(0, view.pop - dt);
     const leaving = view.downAt === null ? 0 : Math.min(1, Math.max(0, (t - view.downAt - RECALL.after + RECALL.shrink) / RECALL.shrink));
-    model.group.scale.setScalar((view.pop > 0 ? 1 - 0.6 * (view.pop / POP) ** 2 : 1) * Math.max(0.02, 1 - leaving ** 2));
+    model.group.scale.setScalar(view.size * (view.pop > 0 ? 1 - 0.6 * (view.pop / POP) ** 2 : 1) * Math.max(0.02, 1 - leaving ** 2));
     model.group.position.set(follow.x + dx, follow.y + lift, follow.z + dz);
     model.group.rotation.set(lean, follow.facing + spin, roll, 'YXZ');
     view.shadow.place(follow.x + dx, follow.y, follow.z + dz, lift);
@@ -222,7 +253,8 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
   }
 
   function makeWay(view, dt) {
-    const { follow, radius, altitude } = view;
+    const { follow, altitude } = view;
+    const radius = bulkOf(view);
     const { x, z } = follow;
     const push = Math.max(YIELD_PACE, follow.speed * YIELD_LEAD);
     const people = follow.chasing ? bodies : bodies.filter((body) => !body.seated);
@@ -231,7 +263,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
       follow.stepAside(moved, dt);
       if (Math.hypot(follow.x - x, follow.z - z) > 1e-4) follow.turn(Math.atan2(follow.x - x, follow.z - z), dt);
     }
-    bodies.push({ owner: follow, x: follow.x, y: follow.y + altitude, z: follow.z, radius });
+    bodies.push({ owner: follow, of: view.id, x: follow.x, y: follow.y + altitude, z: follow.z, radius });
   }
 
   function recalled(view, pet, t) {
@@ -269,16 +301,18 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     }
     refresh(view, t);
     if (view.pet.form !== view.form && !view.morph) startMorph(view, view.pet, t);
-    const gap = GAP.shy + (GAP.close - GAP.shy) * (view.pet.level / TOP_LEVEL) + Math.max(0, view.radius - 0.28);
+    resize(view, dt);
+    const gap = GAP.shy + (GAP.close - GAP.shy) * (view.pet.level / TOP_LEVEL) + Math.max(0, view.follow.girth - 0.28);
+    const way = leadWay(view, body, camera);
     if (view.post) view.follow.station(dt, view.post);
     else {
-      if (view.follow.update(dt, body, gap, obstaclesFor(view.follow, body, bodies, view.altitude))) view.pop = POP;
+      if (view.follow.update(dt, body, gap, obstaclesFor(view.follow, body, bodies, { altitude: view.altitude, leading: !!way }), way)) view.pop = POP;
       makeWay(view, dt);
     }
     view.model.showOutline(distance);
     animate(view, body, dt, t);
     morph(view, t);
-    if (view.morph || view.post || view.downAt !== null || view.follow.speed > 0 || view.altitude > 0 || (view.reaction && t < view.reaction.until)) moving = true;
+    if (view.morph || view.post || view.swell || view.size !== travelSize(view) || view.downAt !== null || view.follow.speed > 0 || view.altitude > 0 || (view.reaction && t < view.reaction.until)) moving = true;
   }
 
   function react(id, kind, t) {

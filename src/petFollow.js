@@ -14,6 +14,7 @@ const SETTLE_AFTER = 0.9;
 const SIT_AFTER = 2.2;
 const SLEEP_AFTER = { idle: 30, settled: 9 };
 const DODGE = { step: 0.6, skip: 0.7, patience: 1, progress: 0.35, squeeze: 1.2 };
+const LEAD = { ahead: 0.9, beside: 0.5, slack: 0.5, drift: 1.6, near: 0.3, pull: 1.6, least: 0.6, most: 4.8, aim: 3, probe: 0.5 };
 const STATION = { near: 0.08, speed: 3.6 };
 const SPOT = { reach: 0.85, near: 0.3, step: 0.6, angles: [Math.PI / 2, -Math.PI / 2, 2.3, -2.3, Math.PI] };
 
@@ -36,6 +37,8 @@ export class PetFollow {
     this.side = 0;
     this.pace = null;
     this.squeezing = 0;
+    this.flank = -1;
+    this.aim = null;
   }
 
   get sitting() {
@@ -112,10 +115,7 @@ export class PetFollow {
       this.side = 0;
       return ahead;
     }
-    const free = (x, z) => {
-      const floor = this.floorAt(x, z);
-      return floor !== null && Math.abs(floor - this.y) <= DODGE.step;
-    };
+    const free = (x, z) => this.open(x, z);
     const way = steerPast(this, ahead, { gap, speed, bodies: this.bodies, radius: this.girth, side: this.side, free });
     this.side = way?.side ?? this.side;
     if (way && !way.side) this.pace = null;
@@ -150,7 +150,61 @@ export class PetFollow {
     this.facing += turnOf(this.facing, angle) * (1 - Math.exp(-TURN * dt));
   }
 
-  update(dt, owner, gap, bodies = []) {
+  open(x, z) {
+    const floor = this.floorAt(x, z);
+    return floor !== null && Math.abs(floor - this.y) <= DODGE.step;
+  }
+
+  openLine(from, to) {
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / LEAD.probe);
+    for (let i = 1; i <= steps; i++) if (!this.open(from.x + ((to.x - from.x) * i) / steps, from.z + ((to.z - from.z) * i) / steps)) return false;
+    return true;
+  }
+
+  leadSpot(owner) {
+    const ahead = LEAD.ahead + this.girth;
+    const beside = LEAD.beside + this.girth;
+    for (const flank of [this.flank, -this.flank]) {
+      const spot = { x: owner.x + this.aim.x * ahead - this.aim.z * flank * beside, z: owner.z + this.aim.z * ahead + this.aim.x * flank * beside };
+      if (!this.openLine(owner, spot)) continue;
+      this.flank = flank;
+      return spot;
+    }
+    return null;
+  }
+
+  takeAim(view, moving, dt) {
+    if (!this.aim) this.aim = { ...view };
+    if (!moving) return;
+    const k = 1 - Math.exp(-LEAD.aim * dt);
+    const x = this.aim.x + (view.x - this.aim.x) * k;
+    const z = this.aim.z + (view.z - this.aim.z) * k;
+    const size = Math.hypot(x, z);
+    this.aim = size > 0.05 ? { x: x / size, z: z / size } : { ...view };
+  }
+
+  lead(dt, owner, view) {
+    const moving = (owner.speed ?? 0) > 0.2;
+    this.takeAim(view, moving, dt);
+    const spot = this.leadSpot(owner);
+    if (!spot || !this.openLine(this, spot)) return false;
+    this.trail = [];
+    const gap = Math.hypot(spot.x - this.x, spot.z - this.z);
+    if (!this.chasing && gap > (moving ? LEAD.slack : LEAD.drift)) this.chasing = true;
+    if (this.chasing && !moving && gap < LEAD.near) this.chasing = false;
+    if (this.chasing) {
+      this.idle = 0;
+      this.spot = null;
+      this.walkTo(spot, clamp((owner.speed ?? 0) + gap * LEAD.pull, LEAD.least, LEAD.most), dt);
+      return true;
+    }
+    this.idle += dt;
+    this.speed = 0;
+    this.turn(Math.atan2(owner.x - this.x, owner.z - this.z), dt * 0.4);
+    return true;
+  }
+
+  update(dt, owner, gap, bodies = [], view = null) {
     this.bodies = bodies;
     const away = Math.hypot(owner.x - this.x, owner.z - this.z);
     if (!this.placed || away > LOST || Math.abs(owner.y - this.y) > LOST_HEIGHT) {
@@ -158,12 +212,20 @@ export class PetFollow {
       return true;
     }
     this.mark(owner);
+    if (view && this.lead(dt, owner, view)) {
+      this.settle(dt, owner);
+      return false;
+    }
     if (!this.chasing && away > gap + SLACK) this.chasing = true;
     if (this.chasing) this.chase(dt, owner, gap, away);
     else this.linger(dt, owner);
+    this.settle(dt, owner);
+    return false;
+  }
+
+  settle(dt, owner) {
     const floor = this.floorAt(this.x, this.z) ?? owner.y;
     this.y += (floor - this.y) * (1 - Math.exp(-14 * dt));
-    return false;
   }
 
   station(dt, post) {
