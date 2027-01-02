@@ -1,5 +1,6 @@
 import { clamp } from './math.js';
 import { turnOf } from './petPose.js';
+import { steerPast } from './petSteer.js';
 
 const STEP = 0.3;
 const TRAIL = 80;
@@ -12,6 +13,7 @@ const TURN = 9;
 const SETTLE_AFTER = 0.9;
 const SIT_AFTER = 2.2;
 const SLEEP_AFTER = { idle: 30, settled: 9 };
+const DODGE = { step: 0.6, skip: 0.7, patience: 1, progress: 0.35, squeeze: 1.2 };
 const STATION = { near: 0.08, speed: 3.6 };
 const SPOT = { reach: 0.85, near: 0.3, step: 0.6, angles: [Math.PI / 2, -Math.PI / 2, 2.3, -2.3, Math.PI] };
 
@@ -30,6 +32,10 @@ export class PetFollow {
     this.spot = null;
     this.placed = false;
     this.girth = 0;
+    this.bodies = [];
+    this.side = 0;
+    this.pace = null;
+    this.squeezing = 0;
   }
 
   get sitting() {
@@ -90,11 +96,40 @@ export class PetFollow {
   }
 
   skipAhead() {
+    const reach = this.side ? REACHED + DODGE.skip + this.girth : REACHED;
     for (let i = this.trail.length - 1; i >= 0; i--) {
-      if (Math.hypot(this.trail[i].x - this.x, this.trail[i].z - this.z) >= REACHED) continue;
+      if (Math.hypot(this.trail[i].x - this.x, this.trail[i].z - this.z) >= reach) continue;
       this.trail.splice(0, i + 1);
-      return;
+      break;
     }
+    while (this.trail.length && this.bodies.some((body) => Math.hypot(body.x - this.trail[0].x, body.z - this.trail[0].z) < this.girth + body.radius)) this.trail.shift();
+  }
+
+  headingTo(dx, dz, gap, speed, dt) {
+    const ahead = { x: dx / gap, z: dz / gap };
+    this.squeezing = Math.max(0, this.squeezing - dt);
+    if (this.squeezing > 0 || !this.bodies.length) {
+      this.side = 0;
+      return ahead;
+    }
+    const free = (x, z) => {
+      const floor = this.floorAt(x, z);
+      return floor !== null && Math.abs(floor - this.y) <= DODGE.step;
+    };
+    const way = steerPast(this, ahead, { gap, speed, bodies: this.bodies, radius: this.girth, side: this.side, free });
+    this.side = way?.side ?? this.side;
+    if (way && !way.side) this.pace = null;
+    else if (this.jammed(speed, dt)) this.squeezing = DODGE.squeeze;
+    return way?.heading ?? null;
+  }
+
+  jammed(speed, dt) {
+    this.pace ??= { x: this.x, z: this.z, left: DODGE.patience };
+    this.pace.left -= dt;
+    if (this.pace.left > 0) return false;
+    const covered = Math.hypot(this.x - this.pace.x, this.z - this.pace.z);
+    this.pace = null;
+    return covered < speed * DODGE.patience * DODGE.progress;
   }
 
   walkTo(point, speed, dt) {
@@ -102,19 +137,21 @@ export class PetFollow {
     const dz = point.z - this.z;
     const gap = Math.hypot(dx, dz);
     const step = Math.min(gap, speed * dt);
-    if (gap > 1e-4) {
-      this.x += (dx / gap) * step;
-      this.z += (dz / gap) * step;
-      this.turn(Math.atan2(dx, dz), dt);
+    const way = gap > 1e-4 ? this.headingTo(dx, dz, gap, speed, dt) : null;
+    if (way) {
+      this.x += way.x * step;
+      this.z += way.z * step;
+      this.turn(Math.atan2(way.x, way.z), dt);
     }
-    this.speed = speed;
+    this.speed = way ? speed : 0;
   }
 
   turn(angle, dt) {
     this.facing += turnOf(this.facing, angle) * (1 - Math.exp(-TURN * dt));
   }
 
-  update(dt, owner, gap) {
+  update(dt, owner, gap, bodies = []) {
+    this.bodies = bodies;
     const away = Math.hypot(owner.x - this.x, owner.z - this.z);
     if (!this.placed || away > LOST || Math.abs(owner.y - this.y) > LOST_HEIGHT) {
       this.place(owner);
@@ -130,6 +167,7 @@ export class PetFollow {
   }
 
   station(dt, post) {
+    this.bodies = [];
     this.placed = true;
     this.chasing = false;
     this.idle = 0;

@@ -6,6 +6,7 @@ import { pets } from './petHome.js';
 import { PetFollow } from './petFollow.js';
 import { STAND, phaseStep } from './petPose.js';
 import { createPetModel, hasPetModel, petFlies, petGirth, petHeight } from './petModel.js';
+import { obstaclesFor } from './petSteer.js';
 import { yieldAside } from './petYield.js';
 import { FLIGHT, easeAltitude, flyAmount, landed } from './petFlight.js';
 import { PET_ICON } from './petRules.js';
@@ -23,6 +24,7 @@ const MORPH = { gather: 1.5, fade: 0.9, color: { grown: 0xfff3c4, fierce: 0xffb2
 const HOP = { height: 0.16, beat: 7.5 };
 const POP = 0.3;
 const YIELD_PACE = 2.4;
+const YIELD_LEAD = 1.3;
 const BULKY = 0.5;
 const RECALL = { after: 2.4, shrink: 0.45 };
 const FRAIL = 0.3;
@@ -222,7 +224,9 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
   function makeWay(view, dt) {
     const { follow, radius, altitude } = view;
     const { x, z } = follow;
-    const moved = yieldAside(follow, bodies, { radius, floorAt, dt, altitude, push: YIELD_PACE, heed: true });
+    const push = Math.max(YIELD_PACE, follow.speed * YIELD_LEAD);
+    const people = follow.chasing ? bodies : bodies.filter((body) => !body.seated);
+    const moved = follow.squeezing > 0 ? 0 : yieldAside(follow, people, { radius, floorAt, dt, altitude, push, heed: true });
     if (moved > 0) {
       follow.stepAside(moved, dt);
       if (Math.hypot(follow.x - x, follow.z - z) > 1e-4) follow.turn(Math.atan2(follow.x - x, follow.z - z), dt);
@@ -268,7 +272,7 @@ export function createPetCompany({ scene, self, selfBody, members, floorAt, clea
     const gap = GAP.shy + (GAP.close - GAP.shy) * (view.pet.level / TOP_LEVEL) + Math.max(0, view.radius - 0.28);
     if (view.post) view.follow.station(dt, view.post);
     else {
-      if (view.follow.update(dt, body, gap)) view.pop = POP;
+      if (view.follow.update(dt, body, gap, obstaclesFor(view.follow, body, bodies, view.altitude))) view.pop = POP;
       makeWay(view, dt);
     }
     view.model.showOutline(distance);

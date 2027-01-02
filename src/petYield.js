@@ -5,8 +5,14 @@ const SAME_FLOOR = 1;
 const STEP_HEIGHT = 0.6;
 
 export const PERSON_RADIUS = 0.3;
+export const PERSON_HEIGHT = 1.75;
 export const petRadius = (height) => 0.06 + height * 0.36;
 const HEED = { ahead: 0.5, seconds: 0.45, most: 1.1 };
+
+export function apart(pet, body, altitude = 0) {
+  const base = pet.y + altitude;
+  return base > body.y + (body.height ?? SAME_FLOOR) || body.y > base + SAME_FLOOR;
+}
 
 function leadOf(pet, body, gap) {
   const speed = Math.hypot(body.vx ?? 0, body.vz ?? 0);
@@ -33,7 +39,7 @@ function wayOut(pet, body, gap) {
 export function yieldAside(pet, bodies, { radius, floorAt, dt, altitude = 0, push = PUSH_SPEED, heed = false }) {
   let moved = 0;
   for (const body of bodies) {
-    if (body.owner === pet || Math.abs(body.y - pet.y - altitude) > SAME_FLOOR) continue;
+    if (body.owner === pet || apart(pet, body, altitude)) continue;
     const gap = Math.hypot(pet.x - body.x, pet.z - body.z);
     const overlap = radius + body.radius + (heed ? leadOf(pet, body, gap) : 0) - gap;
     if (overlap <= 0) continue;

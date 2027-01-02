@@ -212,7 +212,7 @@ import { createPetStoreDialog } from './petStoreDialog.js';
 import { createPetPanel } from './petPanel.js';
 import { createPetShopDialog } from './petShopDialog.js';
 import { STAND } from './petPose.js';
-import { PERSON_RADIUS } from './petYield.js';
+import { PERSON_HEIGHT, PERSON_RADIUS } from './petYield.js';
 import { diamondRoom } from './drillRules.js';
 
 const FRAME_RATE = LOW_POWER ? 30 : 60;
@@ -1608,11 +1608,16 @@ function playerPetBody() {
 const caveMobs = () => trainCaves.flatMap((cave) => cave.bodies());
 function peopleAround() {
   const people = town.all
-    .filter((member) => member.visible && member.near && member.state !== 'seated')
-    .map(({ position: { x, y, z }, facing, velocity }) => ({ x, y, z, vx: Math.sin(facing) * velocity, vz: Math.cos(facing) * velocity, radius: PERSON_RADIUS }));
+    .filter((member) => member.visible && member.near)
+    .map(({ position, facing, velocity, state, seatRef }) => {
+      const seated = state === 'seated';
+      const { x, z } = (seated && seatRef?.spot) || position;
+      const pace = seated ? 0 : velocity;
+      return { seated, x, y: position.y, z, vx: Math.sin(facing) * pace, vz: Math.cos(facing) * pace, radius: PERSON_RADIUS, height: PERSON_HEIGHT };
+    });
   if (player.posture === 'free' && !player.cloaked) {
     const { x, y, z } = player.position;
-    people.push({ x, y, z, vx: player.velocity.x, vz: player.velocity.z, radius: PERSON_RADIUS });
+    people.push({ x, y, z, vx: player.velocity.x, vz: player.velocity.z, radius: PERSON_RADIUS, height: PERSON_HEIGHT });
   }
   people.push(...caveMobs());
   return people;
