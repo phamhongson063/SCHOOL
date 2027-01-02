@@ -96,7 +96,7 @@ export const PET = {
     seekOdds: 0.25,
     work: { fish: { stone: 'water', odds: 0.167 }, farm: { stone: 'earth', odds: 0.067 }, hunt: { stone: 'wood', odds: 0.233 } },
   },
-  sale: { stars: [5, 8, 14, 30, 80], coats: { ember: 1, honey: 1.2, ash: 1.6, snow: 3 } },
+  sale: { stars: [5, 8, 14, 30, 80], coats: { ember: 1, honey: 1.2, ash: 1.6, snow: 3 }, wild: 3, wildOdds: { keen: 0.12, stuck: 0.45, wanted: 0.4, most: 0.7 } },
   raid: {
     bosses: { dragon: { name: 'Rồng thần', icon: '🐉' }, bear: { name: 'Gấu núi', icon: '🐻' } },
     places: {

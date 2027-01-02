@@ -45,7 +45,7 @@ export function treeNode(pet, id) {
   const otherLine = !!node.line && !!lineOf(pet.form) && !lineOf(pet.form).includes(node.line);
   const shut = otherLine || (!!skill && !skill.open) || (!!node.line && !lineOf(pet.form));
   const need = !shut && !reached(pet, node) ? node.from : null;
-  return { ...node, name: skill?.name ?? node.name, icon: skill?.icon ?? node.icon, color: skill?.color, power: skill?.power, points, full: points >= TREE.most, shut, otherLine, unlock: skill?.need ?? '', need, ready: !shut && !need && points < TREE.most && treeLeft(pet) > 0 };
+  return { ...node, name: skill?.name ?? node.name, icon: skill?.icon ?? node.icon, color: skill?.color, power: skill?.power, effect: skill?.effect ?? null, points, full: points >= TREE.most, shut, otherLine, unlock: skill?.need ?? '', need, ready: !shut && !need && points < TREE.most && treeLeft(pet) > 0 };
 }
 
 export const treeChoices = (pet) => TREE_NODES.map(({ id }) => treeNode(pet, id)).filter(({ ready }) => ready);

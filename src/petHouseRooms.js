@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { cornerOf, createParts, sideOf } from './petHouseParts.js';
 import { ALTAR, BEDS, BOWLS, CHASE, CUSHIONS, FOUNTAIN, PERCH, PET_HOUSE, PLANTERS, POOL, SACKS, SINK, SWING, TOWER, TOYS } from './petHousePlan.js';
 import { pawPrint } from './petHouseShell.js';
+import { buildPetShop } from './petShopStand.js';
 import { makeRandom } from './random.js';
 import { roundedRectShape } from './scenery.js';
 import { canvasTexture, indexedGeometry, shade, shapes, toonMaterial } from './toon.js';
@@ -413,6 +414,7 @@ export function createPetHouseRooms() {
   playroom(b);
   altar(b, glow);
   planters(b);
+  buildPetShop(b, glow);
   mural(bodyOf('back'));
   const floor = new THREE.Mesh(new THREE.ShapeGeometry(roundedRectShape(0.3 - PET_HOUSE.half, 0.3 - PET_HOUSE.depth, PET_HOUSE.half - 0.3, -0.3, 1.5), 8).rotateX(-Math.PI / 2), toonMaterial({ muted: true, map: planks() }));
   floor.position.y = 0.006;

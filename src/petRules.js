@@ -281,6 +281,13 @@ export const leadWeight = ({ hearts, stars, lv }) => 1 + hearts + stars * 0.5 + 
 
 export const salePrice = ({ species, coat, stars, starter }) => (starter ? 0 : Math.round(PET.sale.stars[stars - 1] * PET.sale.coats[coat] * PET.species[species].price));
 
+export const wildPrice = (species) => Math.round(PET.sale.wild * PET.species[species].price);
+
+export function wildSaleOdds({ need, canAppraise, wanted, fresh }) {
+  const { keen, stuck, wanted: hold, most } = PET.sale.wildOdds;
+  return clamp((canAppraise ? keen : stuck) * need * (wanted ? hold : 1), 0, most) * fresh;
+}
+
 export const sellOdds = ({ stars, hearts, need }) => clamp((3 - stars) * 0.25 * need - hearts * 0.2, 0, 0.8);
 
 export const catchesAt = ({ lv }) => lv >= PET.wild.levels[0] && lv <= PET.wild.levels[1];

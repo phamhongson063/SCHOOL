@@ -5,6 +5,7 @@ import { createScenery } from './scenery.js';
 import { createPlayer, createSeatedPlayer, createWalker } from './characters.js';
 import { loadCharacterModels, hasModel, createModel, setCharacterShadows } from './characterModels.js';
 import { createRooms, inStudyRoom } from './rooms.js';
+import { createSealedRoomCulling } from './sealedRoom.js';
 import { uploadPrivate } from './vaultUpload.js';
 import { backupNow, restoreBackup, upload as syncCloud } from './cloud.js';
 import { Seats } from './seats.js';
@@ -175,7 +176,7 @@ import { elementOf } from './petAffinity.js';
 import { createPetCompany } from './petCompany.js';
 import { createPetModel, hasPetModel, loadPetModels, modelReady as petModelReady } from './petModel.js';
 import { PET_CENTER_NAME, createPetCenter } from './petCenter.js';
-import { HOUSE_LAYER, aboveCeiling, buildPetHouse, inPetHouse } from './petHousePlan.js';
+import { HOUSE_LAYER, aboveCeiling, buildPetHouse, inPetHouse, openSideOf } from './petHousePlan.js';
 import { createPetCenterDialog } from './petCenterDialog.js';
 import { createWildPets } from './wildPets.js';
 import { petWilds } from './petWilds.js';
@@ -209,6 +210,7 @@ import { createPetComputer } from './petComputer.js';
 import { createPetExpDialog } from './petExpDialog.js';
 import { createPetStoreDialog } from './petStoreDialog.js';
 import { createPetPanel } from './petPanel.js';
+import { createPetShopDialog } from './petShopDialog.js';
 import { STAND } from './petPose.js';
 import { PERSON_RADIUS } from './petYield.js';
 import { diamondRoom } from './drillRules.js';
@@ -1718,6 +1720,17 @@ const petCenterDesk = {
     return null;
   },
 };
+const petShopUI = createPetShopDialog({ purse, sounds: uiSounds });
+const petShopDesk = {
+  act() {
+    if (petCenterBroken()) return null;
+    const { shop } = petCenter.spots;
+    attendPlayer(shop, () => petShopUI.isOpen);
+    shop.greet();
+    petShopUI.open();
+    return null;
+  },
+};
 const petCorner = (page) => ({
   act() {
     if (!petCenterBroken() && !petPanel.open(page)) sayPlayer('Dắt theo một bé đã nhé!', 2.4);
@@ -1797,7 +1810,7 @@ pets.onChange((id, kind) => {
   mailbox.removeWhere(({ tag, claimed, attach }) => !claimed && attach?.pet !== undefined && tag === petReadyTag(attach.pet) && (attach.pet === current?.no || !mine.some((pet) => pet.no === attach.pet)));
 });
 const petComputer = createPetComputer({ purse, portrait: petPortrait, sounds: uiSounds, altar: petAltarSpot, busy: petBusy });
-const petExpDialog = createPetExpDialog({ purse, portrait: petPortrait, onEmpty: () => sayPlayer('Bạn chưa có thú cưng nào.', 2.2) });
+const petExpDialog = createPetExpDialog({ purse, portrait: petPortrait, onEmpty: () => sayPlayer('Bạn chưa có thú cưng nào.', 2.2), onPet: (no) => petPanel.open(null, no) });
 const petStoreUI = createPetStoreDialog({ purse, portrait: petPortrait, sounds: uiSounds });
 const petStoreSpot = {
   act() {
@@ -1811,7 +1824,7 @@ const petRecordAt = (page) => ({
     return null;
   },
 });
-const petCorners = { store: petStoreSpot, computer: petRecordAt(), altar: petRecordAt('evolve'), kitchen: petCorner('care'), care: petCareSpot };
+const petCorners = { shop: petShopDesk, store: petStoreSpot, computer: petRecordAt(), altar: petRecordAt('evolve'), kitchen: petCorner('care'), care: petCareSpot };
 const levelWith = (base) => (x, z) => {
   const floor = navHeight(x, z);
   return floor !== null && Math.abs(floor - base()) < 1.6;
@@ -3247,6 +3260,7 @@ document.addEventListener('scroll', () => (lastScroll = performance.now()), { ca
 tuning.trackOutlines();
 
 const rooms = createRooms();
+const sealedRoom = createSealedRoomCulling({ renderer, scene, camera, rooms, keep: [petCenter.root], openSide: openSideOf });
 town.view = rooms;
 const regionBox = (region) =>
   (region.cullBox ??= new THREE.Box3(new THREE.Vector3(region.bounds.x0, -2, region.bounds.z0), new THREE.Vector3(region.bounds.x1, 30, region.bounds.z1)));
@@ -4391,6 +4405,7 @@ function stepFrame(time) {
   marker.update(t);
   lightPool.update(dt, camera);
   if (!covered) {
+    sealedRoom.apply(t, petCenter.visited);
     renderer.render(scene, camera);
     settleFrozen();
   }

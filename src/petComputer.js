@@ -15,7 +15,7 @@ import { TREE_NODES, perkShare, treeNode, treeSpent } from './petTree.js';
 const { exp: EXP } = PET;
 const TABS = [
   { key: 'evolve', icon: '✨', name: 'Tiến hóa' },
-  { key: 'miles', icon: '⬆️', name: 'Các cấp' },
+  { key: 'miles', icon: '🏅', name: 'Các cấp' },
   { key: 'tree', icon: '🌳', name: 'Kỹ năng' },
   { key: 'star', icon: '⭐', name: 'Nâng sao' },
   { key: 'bond', icon: '💗', name: 'Độ thân' },
@@ -24,6 +24,8 @@ const EVOLVE_LEVELS = new Set(Object.values(FORM_NEEDS).map(({ lv }) => lv));
 const FORM_NAME = { cub: 'Nhỏ', grown: 'Lớn', fierce: 'Hầm hố', spirit: 'Linh thú', warlord: 'Chiến thần', celestial: 'Thần thú', overlord: 'Ma vương', divine: 'Thánh thú' };
 const KIN = { fierce: '🔥 Hầm hố', spirit: '✨ Linh thú' };
 const PERK_TEXT = { hp: 'Máu', attack: 'Sức đánh', armor: 'Giảm đòn' };
+const EFFECT_TEXT = { burn: '🔥 Bỏng', weak: '💢 Suy yếu', stun: '💫 Choáng', dodge: '🌀 Né đòn', shield: '🛡️ Che chắn', heal: '💚 Hồi máu' };
+const HOLD = { wait: 400, every: 110 };
 const percent = (share) => `${plain(share * 100)}%`;
 
 export function createPetComputer({ purse, portrait, sounds = null, altar, busy = () => false }) {
@@ -40,6 +42,45 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
   let sure = false;
   let starred = null;
   let mates = null;
+
+  const card = el('div', 'pt-card');
+  const cardIcon = el('span', 'pt-card-icon');
+  const cardFacts = el('div', 'pt-facts');
+  const cardTrack = el('div', 'pt-track');
+  const raise = el('button', 'pt-raise');
+  raise.type = 'button';
+  card.append(cardIcon, cardFacts, raise, cardTrack);
+  let holdTimer = 0;
+  let held = false;
+
+  function raisePicked() {
+    const pet = shownPet(pets.list(purse.id));
+    if (!dialog.open || !pet || !pets.raiseNode(purse.id, pet.no, picked)) return false;
+    sounds?.pop();
+    refresh();
+    return true;
+  }
+
+  function repeatRaise() {
+    held = true;
+    if (raisePicked()) holdTimer = setTimeout(repeatRaise, HOLD.every);
+  }
+
+  const stopHold = () => clearTimeout(holdTimer);
+  raise.addEventListener('pointerdown', (event) => {
+    stopHold();
+    held = false;
+    if (event.button === 0) holdTimer = setTimeout(repeatRaise, HOLD.wait);
+  });
+  raise.addEventListener('click', () => {
+    if (!held) raisePicked();
+    held = false;
+  });
+  raise.addEventListener('contextmenu', (event) => event.preventDefault());
+  for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, stopHold);
+  dialog.addEventListener('close', stopHold);
+
+  const shownPet = (mine) => mine.find(({ no }) => no === chosen) ?? mine.find(({ lead }) => lead) ?? mine[0];
 
   screen.addEventListener('click', (event) => {
     if (tipped && !event.target.closest('.pc-node')) showTip(null);
@@ -80,12 +121,21 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
     node.type = 'button';
     node.setAttribute('aria-pressed', String(pet.no === current.no));
     const facts = el('span', 'pc-pet-facts');
-    const need = expNeeded(pet.lv);
+    const maxed = pet.lv >= EXP.most;
+    const need = expNeeded(maxed ? EXP.most - 1 : pet.lv);
     const line = lineOf(pet.form);
     const kin = el('span', 'pc-kin');
-    kin.append(...(pet.element ? [elementChip(pet.element)] : ['🌱 Chưa thức tỉnh']), ...(line ? [KIN[line[0]]] : []));
-    facts.append(el('b', '', pet.name), el('span', '', pet.lv < EXP.most ? `Lv ${pet.lv} · ${plain(pet.exp)}/${need} exp` : `Lv ${pet.lv}`));
-    if (pet.lv < EXP.most) facts.append(meter(pet.expShare, 'thin'));
+    kin.append(pet.element ? elementChip(pet.element) : el('span', 'pc-pet-mark', '🌱'));
+    if (line) kin.append(el('span', 'pc-pet-mark', KIN[line[0]].split(' ')[0]), FORM_NAME[line[0]]);
+    else if (pet.element) kin.append(el('span', 'pc-pet-slim', FORM_NAME[pet.form]));
+    else kin.append('Chưa thức tỉnh');
+    const level = el('span', 'pc-pet-level');
+    level.append(el('span', '', `Lv ${pet.lv}`));
+    if (!maxed) level.append(el('span', 'pc-pet-mark', ' · '), el('span', '', `${plain(pet.exp)}/${need}`), el('span', 'pc-pet-mark', ' exp'));
+    else level.append(el('span', 'pc-pet-slim pc-max', 'MAX'), el('span', 'pc-pet-slim', `${need}/${need}`));
+    const bar = meter(pet.expShare, 'thin');
+    if (maxed) bar.classList.add('pc-pet-slim', 'pc-bar-max');
+    facts.append(el('b', '', pet.name), level, bar);
     facts.append(el('span', 'pc-stars', starText(pet.stars)), kin);
     node.append(picture(pet, 'pc-pet-face'), facts);
     node.addEventListener('click', () => {
@@ -218,7 +268,7 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
   }
 
   function treeButton(pet, { id, kind, icon, points, full, shut, need, ready }) {
-    const node = el('button', `pt-node ${kind}${points ? ' lit' : ''}${full ? ' full' : ''}${shut || need ? ' shut' : ''}${ready ? ' ready' : ''}`);
+    const node = el('button', `pt-node ${kind}${points ? ' lit' : ''}${full ? ' full' : ''}${shut ? ' shut' : need ? ' wait' : ''}${ready ? ' ready' : ''}`);
     node.type = 'button';
     node.setAttribute('aria-pressed', String(picked === id));
     node.append(el('span', 'pt-icon', icon), el('span', 'pt-count', `${points}/${PET.tree.most}`));
@@ -247,20 +297,20 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
 
   function nodeCard(pet) {
     const node = treeNode(pet, picked);
-    const card = el('div', 'pt-card');
-    const facts = el('div', 'pt-facts');
     const gain = (points) => `+${percent(node.kind === 'skill' ? PET.tree.perPoint * points : perkShare(node.stat, points))}`;
-    const now = `${node.kind === 'skill' ? `⚔️ ${node.power}` : PERK_TEXT[node.stat]} ${gain(node.points)}`;
-    const then = node.full ? '' : ` → ${gain(node.points + 1)}`;
-    facts.append(el('b', '', node.name), el('span', 'pc-dim', gateText(node, pet) || now + then));
-    const raise = el('button', 'pt-raise', node.full ? 'Tối đa' : '+1');
-    raise.type = 'button';
+    const traits = el('span', 'pt-traits');
+    traits.append(el('span', '', node.kind === 'skill' ? `Uy lực ${node.power}` : PERK_TEXT[node.stat]));
+    if (node.effect) traits.append(el('span', 'pt-effect', EFFECT_TEXT[node.effect]));
+    cardIcon.textContent = node.icon;
+    cardFacts.replaceChildren(el('b', '', node.name), traits);
+    const pips = el('span', 'pt-pips');
+    pips.append(...Array.from({ length: PET.tree.most }, (_, i) => el('i', i < node.points ? 'on' : '')));
+    const gate = gateText(node, pet);
+    const note = el('span', gate ? 'pt-note gate' : 'pt-note', gate || gain(node.points));
+    if (!gate && !node.full) note.append(' → ', el('b', '', gain(node.points + 1)));
+    cardTrack.replaceChildren(pips, note);
     raise.disabled = !node.ready;
-    raise.addEventListener('click', () => {
-      if (pets.raiseNode(purse.id, pet.no, picked)) sounds?.pop();
-      refresh();
-    });
-    card.append(el('span', 'pt-card-icon', node.icon), facts, raise);
+    raise.replaceChildren(el('b', '', node.full ? 'Tối đa' : '+1'), el('span', '', `còn ${pet.treeLeft}`));
     return card;
   }
 
@@ -340,6 +390,17 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
     return node;
   }
 
+  function starMight(pet) {
+    const { hp, attack, accuracy } = petStats(pet);
+    const row = el('div', 'ps-might');
+    for (const [icon, value, name] of [['❤️', hp, 'Máu'], ['⚔️', Math.round(attack * 100), 'Sức đánh'], ['🎯', `${Math.round(accuracy * 100)}%`, 'Chính xác']]) {
+      const tile = el('div', 'ps-power');
+      tile.append(el('span', 'ps-icon', icon), el('b', '', String(value)), el('span', 'ps-name', name));
+      row.append(tile);
+    }
+    return row;
+  }
+
   function starPage(pet) {
     const stage = el('div', 'ps-stage');
     const verdict = starred?.no === pet.no ? starred : null;
@@ -349,8 +410,9 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
     stage.append(halo);
     const needs = pets.starNeeds(purse, pet.no);
     if (!needs) {
-      stage.append(el('span', 'ps-stars', starText(pet.stars)), el('p', 'pc-done', 'Bé đã đủ 5 sao.'));
-      return [stage];
+      stage.classList.add('peak');
+      stage.append(el('span', 'ps-stars', starText(pet.stars)));
+      return [stage, starMight(pet)];
     }
     const after = { ...pet, stars: pet.stars + 1 };
     const [now, then] = [petStats(pet), petStats(after)];
@@ -402,13 +464,13 @@ export function createPetComputer({ purse, portrait, sounds = null, altar, busy 
 
   function render() {
     const mine = pets.list(purse.id);
-    const pet = mine.find(({ no }) => no === chosen) ?? mine.find(({ lead }) => lead) ?? mine[0];
+    const pet = shownPet(mine);
     for (const { key, node } of tabNodes) node.setAttribute('aria-selected', String(key === tab));
     team.replaceChildren(...mine.map((item) => teamCard(item, pet)));
     screen.replaceChildren(...PAGES[tab](pet));
     const extras = FEET[tab]?.(pet) ?? [];
     foot.hidden = !extras.length;
-    foot.replaceChildren(...extras);
+    if (extras.length !== foot.childElementCount || extras.some((node, i) => foot.children[i] !== node)) foot.replaceChildren(...extras);
     screen.scrollTop = 0;
   }
 

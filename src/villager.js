@@ -275,6 +275,7 @@ export class Villager {
       if (this.wantsPetCare(ctx)) return this.goPetCare();
       if (this.wantsAltar(ctx)) return this.goPetAltar();
       if (this.wantsPetCenter(ctx)) return this.goPetCenter();
+      if (this.wantsPetShop(ctx)) return this.goPetShop();
     }
     if (this.wantsLanternSignup(ctx)) return this.goLanternDesk();
     if (this.wantsBoat(ctx)) return this.goBoat();

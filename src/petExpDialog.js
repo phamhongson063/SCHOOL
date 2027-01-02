@@ -20,14 +20,20 @@ const SOURCES = [
   { key: 'boar', icon: '🐗', name: 'Săn heo rừng', gain: `+${EVENTS.join} · +1 mỗi ${EVENTS.per.boar} lần trúng` },
 ];
 
-export function createPetExpDialog({ purse, portrait, onEmpty }) {
+export function createPetExpDialog({ purse, portrait, onEmpty, onPet }) {
   const dialog = document.getElementById('petExpDialog');
   const screen = document.getElementById('petExpScreen');
   closable(dialog);
 
   function head(pet) {
     const row = el('div', 'px-head');
-    const face = el('span', 'pc-pet-face');
+    const face = el('button', 'pc-pet-face px-face');
+    face.type = 'button';
+    face.setAttribute('aria-label', pet.name);
+    face.addEventListener('click', () => {
+      dialog.close();
+      onPet(pet.no);
+    });
     const art = portrait(pet);
     if (art) {
       const img = el('img');

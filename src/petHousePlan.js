@@ -14,6 +14,8 @@ export const boxOf = ({ x, z, hx, hz = hx, top }) => {
 };
 
 export const KEEPER_SPOT = { x: -9.7, z: -13, facing: 90 * DEG, reach: 2 };
+export const SHOP_SPOT = { x: -5.1, z: -1.25, facing: 180 * DEG, reach: 2 };
+export const SHOP_STAND = { x: -5.1, z: -2.05, hx: 1.15, hz: 0.32 };
 export const ALTAR = { x: 0, z: -11.5, radius: 2.75, tiers: [[2.75, 0.17], [2.25, 0.34], [1.75, 0.51]], stand: { x: 0, z: -7.7 } };
 export const KITCHEN = { x: 8.4, z: -10.6, stand: { x: 5.5, z: -10.6 } };
 export const SINK = { x: 10.55, z: -11.1 };
@@ -91,6 +93,8 @@ export const HOUSE_OBSTACLES = [
   { x: -1.9, z: -0.5, hx: 0.12, hz: 0.5, top: 4 },
   { x: 1.9, z: -0.5, hx: 0.12, hz: 0.5, top: 4 },
   { x: KEEPER_SPOT.x, z: KEEPER_SPOT.z, hx: 0.3, top: 1.7 },
+  { x: SHOP_SPOT.x, z: SHOP_SPOT.z, hx: 0.3, top: 1.7 },
+  { ...SHOP_STAND, hx: SHOP_STAND.hx + 0.05, hz: SHOP_STAND.hz + 0.05, top: 1.3 },
   ...[[2.7, 1.1], [2.3, 1.7], [1.7, 2.3], [1.1, 2.7]].map(([hx, hz]) => ({ x: ALTAR.x, z: ALTAR.z, hx, hz, top: 2 })),
   ...PLANTERS.map(({ x, z, long }) => ({ x, z, hx: long / 2, hz: 0.18, top: 0.9 })),
   { x: TOWER.x - 1.2, z: TOWER.z + 0.27, hx: 0.3, hz: 0.38, top: 1.6 },
@@ -146,6 +150,7 @@ export function petHouseRoom() {
     z0: front - depth + WALL_CELL,
     z1: front - WALL_CELL,
     top: height,
+    sealed: true,
     door: { x0: x - doorHalf, x1: x + doorHalf, top: doorHeight, z: front, out: 1 },
   };
 }
@@ -158,6 +163,23 @@ export function hiddenSides(eye) {
   if (eye.x < x - half + WALL_CELL) hidden.add('left');
   if (eye.x > x + half - WALL_CELL) hidden.add('right');
   return hidden;
+}
+
+const CORNER_DEPTH = 2;
+
+export function openSideOf(eye) {
+  const open = hiddenSides(eye);
+  const across = open.has('left') ? -1 : open.has('right') ? 1 : 0;
+  const along = open.has('front') ? 1 : open.has('back') ? -1 : 0;
+  if (!across && !along) return null;
+  const { half, depth, height } = PET_HOUSE;
+  const nearX = across * (half - CORNER_DEPTH);
+  const nearZ = along > 0 ? -CORNER_DEPTH : CORNER_DEPTH - depth;
+  const farX = -across * half;
+  const farZ = along > 0 ? -depth : 0;
+  const ends = across && along ? [{ x: nearX, z: farZ }, { x: farX, z: nearZ }] : across ? [{ x: nearX, z: 0 }, { x: nearX, z: -depth }] : [{ x: -half, z: nearZ }, { x: half, z: nearZ }];
+  const [a, b] = ends.map(toWorld);
+  return { corners: [[a, 0], [b, 0], [b, height], [a, height]].map(([{ x, z }, y]) => ({ x, y, z })), doorShown: along <= 0 };
 }
 
 export const aboveCeiling = (y) => y > PET_HOUSE.height - CEILING_ROOM;

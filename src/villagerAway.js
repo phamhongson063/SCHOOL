@@ -401,7 +401,10 @@ export function createAwaySim({ town, contextAt }) {
     if (member.feelsGenerous(ctx.minutes)) member.donate(ctx.minutes);
     if (member.wantsPetCare(ctx, AWAY.walk)) member.usePetCare(ctx.minutes + AWAY.walk);
     if (member.wantsAltar(ctx, AWAY.walk)) pets.evolve(member.purse, ctx.minutes);
-    if (member.wantsPetCenter(ctx)) member.visitPetCenter(ctx.minutes);
+    if (member.wantsPetCenter(ctx)) {
+      member.visitPetCenter(ctx.minutes);
+      if (member.canBuyCharms()) member.buyCharms();
+    } else if (member.wantsPetShop(ctx)) member.buyCharms();
     banking(member, ctx);
     if (member.wantsBoat(ctx)) market.boatTrade(member);
     if (ctx.shopOpen && market.wantsTrade(member)) market.trade(member);

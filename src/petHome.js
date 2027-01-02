@@ -14,7 +14,7 @@ import { rankOf, skillsOf } from './petSkills.js';
 import { ELEMENTS, bornElement, rollElement } from './petAffinity.js';
 import { isMate, starNeeds, starOdds } from './petStars.js';
 import { cleanTree, raiseTree, treeLeft, treeSpent } from './petTree.js';
-import { EXP_BANK, PET_FORMS, boardPet, canBoard, canRaise, carePlan, catchesAt, cleanPath, expNeeded, expRoom, feedPet, eventExp, growBoarder, healthOf, heartsOf, inCare, isBoarding, isHungry, leanPet, levelOf, newPet, nextForm, petName, raiseCost, raiseLevel, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet, woundPet } from './petRules.js';
+import { EXP_BANK, PET_FORMS, boardPet, canBoard, canRaise, carePlan, catchesAt, cleanPath, expNeeded, expRoom, feedPet, eventExp, growBoarder, healthOf, heartsOf, inCare, isBoarding, isHungry, leanPet, levelOf, newPet, nextForm, petName, raiseCost, raiseLevel, rollStones, salePrice, settlePet, strokePet, strokesLeft, studyWithPet, takesFood, trainPet, wildPrice, woundPet } from './petRules.js';
 
 const KEY = worldKey('pets');
 const SPECIES = Object.keys(PET.species);
@@ -300,6 +300,15 @@ export const pets = {
     economy.collect(PET.fee, purse.id, 'pet');
     purse.take(wildPetId(species), 1);
     return admit(purse.id, species, now);
+  },
+  sellWild(purse, species, now = gameNow()) {
+    const { id } = purse;
+    if (!(purse.count(wildPetId(species)) > 0) || !pets.salesLeft(id, now)) return null;
+    const price = wildPrice(species);
+    if (!economy.payOut(price, purse, 'pet')) return null;
+    purse.take(wildPetId(species), 1);
+    petQuota.take(id, 'sold', 1, dayOf(now));
+    return price;
   },
   salesLeft: (id, now = gameNow()) => petQuota.left(id, 'sold', dayOf(now)),
   capture(purse, species) {

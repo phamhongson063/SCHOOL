@@ -39,6 +39,7 @@ export function createRooms() {
   const rooms = [...allRooms(), petHouseRoom()].map((room) => ({
     ...room,
     box: new THREE.Box3(new THREE.Vector3(room.x0, -1, room.z0), new THREE.Vector3(room.x1, room.top, room.z1)),
+    doorway: room.door && new THREE.Box3(new THREE.Vector3(room.door.x0, 0, room.door.z), new THREE.Vector3(room.door.x1, room.door.top, room.door.z)),
   }));
   const portal = new THREE.Frustum();
   const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -65,6 +66,12 @@ export function createRooms() {
   return {
     get indoors() {
       return !!current;
+    },
+    sealable: rooms.find((room) => room.sealed),
+    aimAt: aim,
+    throughDoor: (shape) => (shape.isBox3 ? portal.intersectsBox(shape) : portal.intersectsSphere(shape)),
+    get sealed() {
+      return culling && current.sealed ? current : null;
     },
     update(camera) {
       const eye = camera.position;
