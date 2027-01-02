@@ -14,7 +14,8 @@ const SETTLE_AFTER = 0.9;
 const SIT_AFTER = 2.2;
 const SLEEP_AFTER = { idle: 30, settled: 9 };
 const DODGE = { step: 0.6, skip: 0.7, patience: 1, progress: 0.35, squeeze: 1.2 };
-const LEAD = { ahead: 0.9, beside: 0.5, slack: 0.5, drift: 1.6, near: 0.3, pull: 1.6, least: 0.6, most: 4.8, aim: 3, probe: 0.5 };
+const LEAD = { ahead: 0.9, beside: 0.5, slack: 0.5, drift: 1.6, near: 0.3, pull: 1.6, least: 0.6, most: 4.8, aim: 3, probe: 0.5, settle: 0.5 };
+const LEAD_SPOTS = [[1, -1], [1, 1], [1, -0.4], [1, 0.4], [1, 0], [0.6, 0]];
 const STATION = { near: 0.08, speed: 3.6 };
 const SPOT = { reach: 0.85, near: 0.3, step: 0.6, angles: [Math.PI / 2, -Math.PI / 2, 2.3, -2.3, Math.PI] };
 
@@ -37,7 +38,8 @@ export class PetFollow {
     this.side = 0;
     this.pace = null;
     this.squeezing = 0;
-    this.flank = -1;
+    this.pick = 0;
+    this.better = 0;
     this.aim = null;
   }
 
@@ -77,8 +79,12 @@ export class PetFollow {
     Object.assign(this, { x, y, z, facing, speed: 0, trail: [], chasing: false, placed: true });
   }
 
-  place(owner) {
-    const spot = this.spotBeside(owner) ?? owner;
+  place(owner, view = null) {
+    this.y = owner.y;
+    this.aim = view && { ...view };
+    this.pick = 0;
+    const front = view && LEAD_SPOTS.map((_, index) => this.leadSpot(owner, index)).find(Boolean);
+    const spot = front || (this.spotBeside(owner) ?? owner);
     this.x = spot.x;
     this.z = spot.z;
     this.y = this.floorAt(spot.x, spot.z) ?? owner.y;
@@ -161,13 +167,36 @@ export class PetFollow {
     return true;
   }
 
-  leadSpot(owner) {
-    const ahead = LEAD.ahead + this.girth;
-    const beside = LEAD.beside + this.girth;
-    for (const flank of [this.flank, -this.flank]) {
-      const spot = { x: owner.x + this.aim.x * ahead - this.aim.z * flank * beside, z: owner.z + this.aim.z * ahead + this.aim.x * flank * beside };
-      if (!this.openLine(owner, spot)) continue;
-      this.flank = flank;
+  leadSpot(owner, index) {
+    const [far, wide] = LEAD_SPOTS[index];
+    const ahead = (LEAD.ahead + this.girth) * far;
+    const beside = (LEAD.beside + this.girth) * wide;
+    const spot = { x: owner.x + this.aim.x * ahead - this.aim.z * beside, z: owner.z + this.aim.z * ahead + this.aim.x * beside };
+    return this.openLine(owner, spot) ? spot : null;
+  }
+
+  pickLead(owner, dt) {
+    const reachable = (index) => {
+      const spot = this.leadSpot(owner, index);
+      return spot && this.openLine(this, spot) ? spot : null;
+    };
+    const now = reachable(this.pick);
+    for (let index = 0; index < LEAD_SPOTS.length; index++) {
+      if (index === this.pick) break;
+      const spot = reachable(index);
+      if (!spot) continue;
+      this.better += dt;
+      if (now && this.better < LEAD.settle) return now;
+      this.better = 0;
+      this.pick = index;
+      return spot;
+    }
+    this.better = 0;
+    if (now) return now;
+    for (let index = this.pick + 1; index < LEAD_SPOTS.length; index++) {
+      const spot = reachable(index);
+      if (!spot) continue;
+      this.pick = index;
       return spot;
     }
     return null;
@@ -186,8 +215,8 @@ export class PetFollow {
   lead(dt, owner, view) {
     const moving = (owner.speed ?? 0) > 0.2;
     this.takeAim(view, moving, dt);
-    const spot = this.leadSpot(owner);
-    if (!spot || !this.openLine(this, spot)) return false;
+    const spot = this.pickLead(owner, dt);
+    if (!spot) return false;
     this.trail = [];
     const gap = Math.hypot(spot.x - this.x, spot.z - this.z);
     if (!this.chasing && gap > (moving ? LEAD.slack : LEAD.drift)) this.chasing = true;
@@ -208,7 +237,7 @@ export class PetFollow {
     this.bodies = bodies;
     const away = Math.hypot(owner.x - this.x, owner.z - this.z);
     if (!this.placed || away > LOST || Math.abs(owner.y - this.y) > LOST_HEIGHT) {
-      this.place(owner);
+      this.place(owner, view);
       return true;
     }
     this.mark(owner);
