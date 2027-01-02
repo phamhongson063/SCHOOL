@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { splitMesh } from './meshChunks.js';
 import { Batch } from './toon.js';
+
+const CHUNK = 6;
 
 export const SIDES = ['front', 'back', 'left', 'right'];
 export const sideOf = (sign) => (sign < 0 ? 'left' : 'right');
@@ -35,13 +38,14 @@ export function createParts(layers) {
     },
     build() {
       for (const [name, part] of parts) {
-        for (const [layer, batch] of Object.entries(part.batches)) this.attach(name, layers[layer](batch));
+        for (const [layer, batch] of Object.entries(part.batches)) this.attach(name, ...splitMesh(layers[layer](batch), CHUNK));
         part.batches = {};
       }
     },
     conceal(hidden) {
       for (const [name, part] of parts) conceal(part, name.split('-').some((side) => hidden.has(side)));
     },
+    meshesOf: (names) => names.flatMap((name) => of(name).meshes.map(({ mesh }) => mesh)),
     shown: () => [...parts.values()].filter((part) => !part.hidden).flatMap((part) => part.meshes.map(({ mesh }) => mesh)),
   };
 }

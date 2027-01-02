@@ -39,27 +39,31 @@ export function createRooms() {
   const rooms = [...allRooms(), petHouseRoom()].map((room) => ({
     ...room,
     box: new THREE.Box3(new THREE.Vector3(room.x0, -1, room.z0), new THREE.Vector3(room.x1, room.top, room.z1)),
+    shell: new THREE.Box3(new THREE.Vector3(room.x0 - 1, -1, room.z0 - 1), new THREE.Vector3(room.x1 + 1, room.top, room.z1 + 1)),
     doorway: room.door && new THREE.Box3(new THREE.Vector3(room.door.x0, 0, room.door.z), new THREE.Vector3(room.door.x1, room.door.top, room.door.z)),
   }));
   const portal = new THREE.Frustum();
   const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  const beyond = new THREE.Vector3();
+  const middle = new THREE.Vector3();
+  const facing = new THREE.Vector3();
   let current = null;
   let culling = false;
 
-  function aim(room, eye) {
+  function aim(room, eye, inward = false) {
     const { door } = room;
-    const z = door.z;
+    const z = door.face ?? door.z;
+    const near = inward ? z : door.sill ?? z;
+    const ahead = inward ? -door.out : door.out;
     corners[0].set(door.x0, 0, z);
     corners[1].set(door.x1, 0, z);
     corners[2].set(door.x1, door.top, z);
     corners[3].set(door.x0, door.top, z);
-    beyond.set((door.x0 + door.x1) / 2, door.top / 2, z + door.out);
+    middle.set((door.x0 + door.x1) / 2, door.top / 2, z);
     for (let i = 0; i < 4; i++) {
       const plane = portal.planes[i].setFromCoplanarPoints(eye, corners[i], corners[(i + 1) % 4]);
-      if (plane.distanceToPoint(beyond) < 0) plane.negate();
+      if (plane.distanceToPoint(middle) < 0) plane.negate();
     }
-    portal.planes[4].setFromNormalAndCoplanarPoint(beyond.set(0, 0, door.out), corners[0]);
+    portal.planes[4].setFromNormalAndCoplanarPoint(facing.set(0, 0, ahead), corners[0].setZ(near));
     portal.planes[5].copy(PASS);
   }
 

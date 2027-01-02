@@ -17,6 +17,7 @@ const COLS = 6;
 const SIZE = { w: 4.5, h: 2.3, d: 0.72 };
 const CELL = { w: 0.69, h: 0.64, low: 0.33 };
 const BALL = 0.235;
+const SHELF_BOX = new THREE.Box3(new THREE.Vector3(-SIZE.w / 2, 0, -SIZE.d), new THREE.Vector3(SIZE.w / 2, SIZE.h + 0.5, SIZE.d));
 export const STAR_TONES = [0xb8c4c6, 0x7fd08a, 0x6ab4f0, 0xb58af0, 0xffc64a];
 const SPECIES_TONES = { fox: 0xf28a3a, corgi: 0xe8bf7e, owl: 0x8a7ad0, tiger: 0xf0a83a };
 const NOTICE = 1;
@@ -66,7 +67,8 @@ export function createPetCabinet({ stored = () => [] } = {}) {
   const layer = (geometry, material) => {
     const mesh = new THREE.InstancedMesh(geometry, material, most);
     mesh.count = 0;
-    mesh.frustumCulled = false;
+    mesh.boundingBox = SHELF_BOX.clone();
+    mesh.boundingSphere = SHELF_BOX.getBoundingSphere(new THREE.Sphere());
     mesh.raycast = () => {};
     return mesh;
   };

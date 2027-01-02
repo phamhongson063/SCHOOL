@@ -169,6 +169,8 @@ export function createPetCenter(scene, { owners = () => [], visitor = () => null
 
   return {
     root,
+    inside,
+    outer: shell.outer,
     at: keeper.at,
     stand: keeper.stand,
     door,

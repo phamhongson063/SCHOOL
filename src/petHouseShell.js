@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { plasterMaterial } from './architecture.js';
 import { cornerOf, createParts, sideOf } from './petHouseParts.js';
-import { PET_HOUSE } from './petHousePlan.js';
+import { LID_Y, PET_HOUSE } from './petHousePlan.js';
 import { makeRandom } from './random.js';
 import { roundedRectShape, tileRoofMeshes } from './scenery.js';
 import { canvasTexture, indexedGeometry, shade, shapes, toonMaterial } from './toon.js';
@@ -351,8 +351,9 @@ function garden(b, rand) {
   topiary(b, { x: 3.4, z: 2.2, height: 0.9 });
 }
 
+const doorstep = (b) => b.add(shapes.rounded(PET_HOUSE.doorHalf * 2 + 1, 0.1, 1.3, 0.04), STONES[2], { p: [0, 0.02, 0.35] });
+
 function pawTrail(b) {
-  b.add(shapes.rounded(PET_HOUSE.doorHalf * 2 + 1, 0.1, 1.3, 0.04), STONES[2], { p: [0, 0.02, 0.35] });
   const { from, to, stride, side, x } = TRAIL;
   let left = true;
   for (let z = from; z < to; z += stride, left = !left) {
@@ -377,12 +378,13 @@ export function createPetHouseShell(name) {
   const rand = makeRandom(1207);
   walls((part) => parts.batch(part, 'plaster'));
   plinth(bodyOf);
-  roofTrim(bodyOf('top'), glassOf('top'));
+  roofTrim(bodyOf('roof'), glassOf('roof'));
   windows(bodyOf, glassOf, rand);
   doorway(bodyOf('front'));
-  lampPosts(bodyOf('front'), glassOf('front'));
-  garden(bodyOf('front'), rand);
-  vines(bodyOf('front'), rand);
+  lampPosts(bodyOf('front-yard'), glassOf('front-yard'));
+  garden(bodyOf('front-yard'), rand);
+  vines(bodyOf('front-yard'), rand);
+  doorstep(parts.batch('sill', 'path'));
   pawTrail(parts.batch('ground', 'path'));
 
   const [tiles, under] = tileRoofMeshes(ROOF);
@@ -391,18 +393,20 @@ export function createPetHouseShell(name) {
   under.name = 'petRoofUnder';
   const ceiling = new THREE.ShapeGeometry(roundedRectShape(-PET_HOUSE.half + 0.6, -PET_HOUSE.depth + 0.6, PET_HOUSE.half - 0.6, -0.6, ROUND), 8).rotateX(Math.PI / 2);
   const lid = new THREE.Mesh(ceiling, toonMaterial({ muted: true, color: 0xfbf3df }));
-  lid.position.set(0, PET_HOUSE.height - 0.03, -PET_HOUSE.depth);
+  lid.position.set(0, LID_Y, -PET_HOUSE.depth);
 
   const sign = plaqueBoard([name.toUpperCase()], { bg: 0x6a4429, fg: '#fff3d6', border: 0xf8ecd2 });
   sign.mesh.scale.setScalar(1.6);
   sign.mesh.position.set(0, 4.95, 0.02);
 
-  parts.attach('top', tiles, under, lid);
-  parts.attach('front', sign.mesh);
+  parts.attach('roof', tiles, under);
+  parts.attach('top', lid);
+  parts.attach('front-yard', sign.mesh);
   parts.build();
   return {
     parts,
     group: parts.group,
+    outer: () => parts.meshesOf(['roof', 'front-yard', 'ground']),
     lamps: LAMPS.map(({ x, z }) => new THREE.Vector3(x, 2.28, z)),
     setNight(k) {
       glass.emissiveIntensity = 0.12 + k * 0.85;

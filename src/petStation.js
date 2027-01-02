@@ -211,7 +211,7 @@ function liveCanvas({ width, height }) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.generateMipmaps = false;
   texture.minFilter = THREE.LinearFilter;
-  return { ctx: canvas.getContext('2d'), texture };
+  return { ctx: canvas.getContext('2d', { willReadFrequently: true }), texture };
 }
 
 function monitor(b, { x, y, w, h, turn }) {

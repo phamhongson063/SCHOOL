@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { splitMesh } from './meshChunks.js';
 import { Batch, shapes, shade, toonMaterial, canvasTexture, texturedBox, UP } from './toon.js';
 import { makeRandom } from './random.js';
 import { STAIRS, HOUSE, KHUE_VAN_CAC, STELES, ENCLOSURE, POND, VU, STELE_SHEDS, SIDE_GATES, THUONG_DIEN } from './school.js';
@@ -68,6 +69,7 @@ function blotchTexture(base, spots, repeat, seed) {
 const GROUND = {
   size: 1000,
   segments: 200,
+  chunk: 100,
   shade: 0xd0d0d0,
   grass: 0x8cc152,
   lush: 0x77ad47,
@@ -819,8 +821,7 @@ export function createScenery(scene, layout) {
     return mesh;
   };
 
-  const ground = addFlat(groundMesh());
-  ground.rotation.x = -Math.PI / 2;
+  for (const ground of splitMesh(groundMesh(), GROUND.chunk, [0, 1])) addFlat(ground).rotation.x = -Math.PI / 2;
 
   const paving = toonMaterial({ muted: true, map: brickTexture(), depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const pathEnd = STAIRS.top + STAIRS.count * STAIRS.tread;

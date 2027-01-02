@@ -6,6 +6,7 @@ import { createPlayer, createSeatedPlayer, createWalker } from './characters.js'
 import { loadCharacterModels, hasModel, createModel, setCharacterShadows } from './characterModels.js';
 import { createRooms, inStudyRoom } from './rooms.js';
 import { createSealedRoomCulling } from './sealedRoom.js';
+import { uploadBeforeDrawing } from './earlyUploads.js';
 import { uploadPrivate } from './vaultUpload.js';
 import { backupNow, restoreBackup, upload as syncCloud } from './cloud.js';
 import { Seats } from './seats.js';
@@ -176,7 +177,7 @@ import { elementOf } from './petAffinity.js';
 import { createPetCompany } from './petCompany.js';
 import { createPetModel, hasPetModel, loadPetModels, modelReady as petModelReady } from './petModel.js';
 import { PET_CENTER_NAME, createPetCenter } from './petCenter.js';
-import { HOUSE_LAYER, aboveCeiling, buildPetHouse, inPetHouse, openSideOf } from './petHousePlan.js';
+import { HOUSE_LAYER, aboveCeiling, buildPetHouse, inPetHouse, lidOver, openSideOf, solidSideOf } from './petHousePlan.js';
 import { createPetCenterDialog } from './petCenterDialog.js';
 import { createWildPets } from './wildPets.js';
 import { petWilds } from './petWilds.js';
@@ -280,6 +281,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = LOW_POWER ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
+uploadBeforeDrawing(renderer);
 document.getElementById('app').appendChild(renderer.domElement);
 const CONTEXT_WAIT = 4000;
 const CONTEXT_RELOAD_GAP = 60000;
@@ -304,6 +306,7 @@ function reloadLostContext() {
 renderer.domElement.addEventListener('webglcontextlost', armContextReload);
 renderer.domElement.addEventListener('webglcontextrestored', () => {
   clearTimeout(contextTimer);
+  uploadBeforeDrawing(renderer);
   redrawCanvases();
   tuning.invalidateShadows();
 });
@@ -3265,7 +3268,7 @@ document.addEventListener('scroll', () => (lastScroll = performance.now()), { ca
 tuning.trackOutlines();
 
 const rooms = createRooms();
-const sealedRoom = createSealedRoomCulling({ renderer, scene, camera, rooms, keep: [petCenter.root], openSide: openSideOf });
+const sealedRoom = createSealedRoomCulling({ renderer, scene, camera, rooms, house: petCenter, openSide: openSideOf, solidSide: solidSideOf, lid: lidOver });
 town.view = rooms;
 const regionBox = (region) =>
   (region.cullBox ??= new THREE.Box3(new THREE.Vector3(region.bounds.x0, -2, region.bounds.z0), new THREE.Vector3(region.bounds.x1, 30, region.bounds.z1)));

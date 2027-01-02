@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { splitMesh } from './meshChunks.js';
 import { Batch, canvasTexture, freeze, shade, shapes, toonMaterial, vertexMaterial } from './toon.js';
 import { between, makeRandom } from './random.js';
 import { earthMaterial, groundDecal, GROUND_LAYER, roundedRectGeometry } from './scenery.js';
@@ -26,6 +27,7 @@ const REED = [0x7fa443, 0x9ab84a, 0x6a8a3a];
 const PEBBLES = [0x9e9484, 0xb3ab99, 0x857c6c];
 const FLOW_SPEED = 0.05;
 const HYACINTHS = 30;
+const DETAIL_CHUNK = 50;
 
 function ribbon(x0, x1, edgeA, edgeB, step = STEP) {
   const positions = [];
@@ -300,22 +302,23 @@ export function createRiver() {
   for (const item of DOCKS) dock(b, item);
   boat(b, northBank(BOAT_X) + 2.6);
   shoreline(b, makeRandom(8181));
-  const details = b.mesh();
-  group.add(details, dockLanterns());
+  const details = splitMesh(b.mesh(), DETAIL_CHUNK);
+  group.add(...details, dockLanterns());
   const lanternGlow = createLanternGlow(DOCK_LANTERNS.map(([x, tint, end]) => ({ position: new THREE.Vector3(x, 1.25, end - 0.15), tint })));
   group.add(lanternGlow.object);
   let night = 0;
 
-  const floaters = new THREE.InstancedMesh(hyacinthGeometry(), vertexMaterial(), HYACINTHS);
-  floaters.count = 0;
-  floaters.frustumCulled = false;
-  floaters.castShadow = false;
-  floaters.receiveShadow = true;
-  group.add(floaters);
+  const hyacinth = hyacinthGeometry();
+  const floaters = Array.from({ length: HYACINTHS }, () => {
+    const mesh = new THREE.Mesh(hyacinth, vertexMaterial());
+    mesh.visible = false;
+    mesh.receiveShadow = true;
+    return mesh;
+  });
+  group.add(...floaters);
   freeze(group);
 
   const drifting = [];
-  const matrix = new THREE.Matrix4();
   const spin = new THREE.Quaternion();
   const place = new THREE.Vector3();
   const size = new THREE.Vector3();
@@ -514,12 +517,12 @@ export function createRiver() {
         item.turn += item.spin * dt;
         place.set(item.x, 0.03 + Math.sin(clock * 1.3 + item.phase) * 0.02, laneZ(item.x, item.offset));
         spin.setFromAxisAngle(UP, item.turn);
-        floaters.setMatrixAt(alive, matrix.compose(place, spin, size.setScalar(item.scale)));
+        floaters[alive].matrix.compose(place, spin, size.setScalar(item.scale));
+        floaters[alive].matrixWorldNeedsUpdate = true;
         drifting[alive++] = item;
       }
       drifting.length = alive;
-      floaters.count = alive;
-      floaters.instanceMatrix.needsUpdate = true;
+      floaters.forEach((mesh, i) => (mesh.visible = i < alive));
     },
     region(options) {
       return {
@@ -549,7 +552,7 @@ export function createRiver() {
           return options.startFishing(target.spot, target.berth);
         },
         load() {
-          return { group, clickables: [water, ...banks, details], obstacles: [] };
+          return { group, clickables: [water, ...banks, ...details], obstacles: [] };
         },
       };
     },

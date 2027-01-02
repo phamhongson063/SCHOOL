@@ -1,6 +1,7 @@
 export const PET_HOUSE = { x: 169, front: -28, half: 12, depth: 23, height: 7, doorCells: 2, doorHalf: 1.8, doorHeight: 3.6 };
 
 const WALL_CELL = 1;
+const WALL_FACE = { outer: 0.2, inner: 0.8 };
 const DOOR_ROWS = 4;
 const CEILING_ROOM = 0.55;
 export const HOUSE_LAYER = 'petHouse';
@@ -151,7 +152,7 @@ export function petHouseRoom() {
     z1: front - WALL_CELL,
     top: height,
     sealed: true,
-    door: { x0: x - doorHalf, x1: x + doorHalf, top: doorHeight, z: front, out: 1 },
+    door: { x0: x - doorHalf, x1: x + doorHalf, top: doorHeight, z: front, face: front - WALL_FACE.outer, sill: front - WALL_FACE.inner, out: 1 },
   };
 }
 
@@ -165,21 +166,47 @@ export function hiddenSides(eye) {
   return hidden;
 }
 
-const CORNER_DEPTH = 2;
+const OPEN_SIDE = { near: 2, far: 0, low: 0 };
+const SOLID = { near: 0.7, far: 0.7, low: -1 };
+const LID_INSET = 1.1;
+export const LID_Y = PET_HOUSE.height - 0.03;
+const COVER_DISTANCE = 45;
+
+function screenOf(across, along, { near, far, low }) {
+  const { half, depth, height } = PET_HOUSE;
+  const nearX = across * (half - near);
+  const nearZ = along > 0 ? -near : near - depth;
+  const farX = -across * (half - far);
+  const farZ = along > 0 ? far - depth : -far;
+  const side = half - far;
+  const ends = across && along ? [{ x: nearX, z: farZ }, { x: farX, z: nearZ }] : across ? [{ x: nearX, z: -far }, { x: nearX, z: far - depth }] : [{ x: -side, z: nearZ }, { x: side, z: nearZ }];
+  const [a, b] = ends.map(toWorld);
+  return [[a, low], [b, low], [b, height], [a, height]].map(([{ x, z }, y]) => ({ x, y, z }));
+}
 
 export function openSideOf(eye) {
   const open = hiddenSides(eye);
   const across = open.has('left') ? -1 : open.has('right') ? 1 : 0;
   const along = open.has('front') ? 1 : open.has('back') ? -1 : 0;
   if (!across && !along) return null;
+  return { corners: screenOf(across, along, OPEN_SIDE), doorShown: along <= 0 };
+}
+
+export function solidSideOf(eye) {
+  const { x, front, half, depth } = PET_HOUSE;
+  const across = eye.x < x - half ? -1 : eye.x > x + half ? 1 : 0;
+  const along = eye.z > front ? 1 : eye.z < front - depth ? -1 : 0;
+  if (!across && !along) return null;
+  if (Math.hypot(eye.x - x, eye.z - front) > COVER_DISTANCE) return null;
+  return { corners: screenOf(across, along, SOLID), doorShown: along > 0 };
+}
+
+export function lidOver(eye) {
   const { half, depth, height } = PET_HOUSE;
-  const nearX = across * (half - CORNER_DEPTH);
-  const nearZ = along > 0 ? -CORNER_DEPTH : CORNER_DEPTH - depth;
-  const farX = -across * half;
-  const farZ = along > 0 ? -depth : 0;
-  const ends = across && along ? [{ x: nearX, z: farZ }, { x: farX, z: nearZ }] : across ? [{ x: nearX, z: 0 }, { x: nearX, z: -depth }] : [{ x: -half, z: nearZ }, { x: half, z: nearZ }];
-  const [a, b] = ends.map(toWorld);
-  return { corners: [[a, 0], [b, 0], [b, height], [a, height]].map(([{ x, z }, y]) => ({ x, y, z })), doorShown: along <= 0 };
+  if (eye.y > height - CEILING_ROOM) return null;
+  const side = half - LID_INSET;
+  const [a, b] = [toWorld({ x: -side, z: -LID_INSET }), toWorld({ x: side, z: LID_INSET - depth })];
+  return [[a.x, a.z], [b.x, a.z], [b.x, b.z], [a.x, b.z]].map(([x, z]) => ({ x, y: LID_Y, z }));
 }
 
 export const aboveCeiling = (y) => y > PET_HOUSE.height - CEILING_ROOM;
