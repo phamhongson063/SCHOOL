@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { divideInstances } from './divideMesh.js';
 import { Batch, freeze, shapes, toonMaterial } from './toon.js';
 import { makeRandom } from './random.js';
 import { GROUND_LAYER, tileRoofMeshes } from './scenery.js';
@@ -74,6 +75,7 @@ function bambooMeshes(clumps, rand) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
+    divideInstances(mesh);
   }
   return [culms, leaves];
 }

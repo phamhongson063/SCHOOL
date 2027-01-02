@@ -19,7 +19,7 @@ const SHOWN = 0.02;
 const CASTLE_STRING = { keepLift: 0.9, towerLift: 0.6, pole: 0.9, keepSag: 0.5, keepCount: 4, size: 0.14, drop: 0.16 };
 const PLAZA_POST = { spread: 2.6, back: 0.5, height: 3.1, arm: 0.42, hang: 2.75, size: 0.22 };
 const BRIDGE_POLE = { every: 4, top: 2.5, arm: 0.4, hang: 2.1, size: 0.17, sag: 0.35, count: 1, small: 0.1, drop: 0.12 };
-const FLOATS = { count: 12, speed: [0.12, 0.22], margin: 10, fade: 6, bankGap: 2.2, lane: [0.25, 0.75] };
+const FLOATS = { count: 12, speed: [0.12, 0.22], margin: 10, fade: 6, bankGap: 2.2, lane: [0.25, 0.75], spill: 30 };
 const FLIES = { count: 15, edge: 3, gap: 3, height: [0.7, 2.3], roam: [0.5, 1.6] };
 const POOL = { radius: 1.6, strength: 0.22 };
 const GLOW = { windows: 1.15, lanterns: 1.1, floats: 0.55, reflection: 0.6 };
@@ -307,7 +307,7 @@ function createFloats(rand) {
   const mesh = new THREE.InstancedMesh(lotusGeometry(), material, FLOATS.count);
   mesh.castShadow = false;
   mesh.receiveShadow = false;
-  mesh.frustumCulled = false;
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((from + to) / 2, 0, channel((from + to) / 2)[0]), (to - from) / 2 + FLOATS.spill);
   mesh.raycast = () => {};
   const matrix = new THREE.Matrix4();
   const spin = new THREE.Quaternion();

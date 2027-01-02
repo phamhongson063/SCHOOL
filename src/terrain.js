@@ -3,6 +3,7 @@ import { Batch, shapes, toonMaterial, indexedGeometry } from './toon.js';
 import { makeRandom } from './random.js';
 import { earthMaterial, groundColorAt, groundMaterial, groundTone, patchField, smoothstep, tileRoofMeshes, GROUND_LAYER } from './scenery.js';
 import { keepCanvas } from './canvasRestore.js';
+import { divideInstances } from './divideMesh.js';
 import { BOAR_ENTRANCE, BOAR_FIELD } from './boarRules.js';
 import { GATE } from './spiritPlaces.js';
 import { HILL_GATES } from './trainPlaces.js';
@@ -974,6 +975,7 @@ function forestMeshes(trees) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
+    divideInstances(mesh);
   }
   return meshes;
 }
@@ -993,7 +995,7 @@ function rockMesh(rocks) {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
-  return mesh;
+  return divideInstances(mesh);
 }
 
 export function createMountainScenery() {

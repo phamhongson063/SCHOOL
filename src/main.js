@@ -7,6 +7,8 @@ import { loadCharacterModels, hasModel, createModel, setCharacterShadows } from 
 import { createRooms, inStudyRoom } from './rooms.js';
 import { createSealedRoomCulling } from './sealedRoom.js';
 import { uploadBeforeDrawing } from './earlyUploads.js';
+import { createHiddenCulling } from './hiddenCulling.js';
+import { divideLarge } from './divideMesh.js';
 import { uploadPrivate } from './vaultUpload.js';
 import { backupNow, restoreBackup, upload as syncCloud } from './cloud.js';
 import { Seats } from './seats.js';
@@ -3269,6 +3271,7 @@ tuning.trackOutlines();
 
 const rooms = createRooms();
 const sealedRoom = createSealedRoomCulling({ renderer, scene, camera, rooms, house: petCenter, openSide: openSideOf, solidSide: solidSideOf, lid: lidOver });
+const hiddenCulling = createHiddenCulling({ renderer, scene, camera });
 town.view = rooms;
 const regionBox = (region) =>
   (region.cullBox ??= new THREE.Box3(new THREE.Vector3(region.bounds.x0, -2, region.bounds.z0), new THREE.Vector3(region.bounds.x1, 30, region.bounds.z1)));
@@ -4187,6 +4190,8 @@ if (purse.sleeping) showSleep(true);
 
 await itemImages;
 await loadingStep(0.9, 'Thắp đèn lồng');
+scene.updateMatrixWorld();
+divideLarge(scene);
 const mapKey = VERSION === 'dev' ? null : [VERSION, dayOf(context.minutes), ...STUDY_HALLS.map((hall) => hall.deck)].join('-');
 const mapRestored = await restoreMap(worldMap.ground, mapKey);
 const releaseRegions = mapRestored ? null : regions.hold();
@@ -4414,6 +4419,7 @@ function stepFrame(time) {
   lightPool.update(dt, camera);
   if (!covered) {
     sealedRoom.apply(t, petCenter.visited);
+    hiddenCulling.apply(t);
     renderer.render(scene, camera);
     settleFrozen();
   }

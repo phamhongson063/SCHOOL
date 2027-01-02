@@ -102,7 +102,7 @@ export function createSealedRoomCulling({ renderer, scene, camera, rooms, house,
 
   function cull(meshes, seen) {
     for (const mesh of meshes) {
-      if (seen(mesh, sphereOf(mesh))) continue;
+      if (mesh.layers.mask === 0 || seen(mesh, sphereOf(mesh))) continue;
       hidden.push({ mesh, mask: mesh.layers.mask });
       mesh.layers.mask = 0;
     }

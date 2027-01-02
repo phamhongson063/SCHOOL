@@ -1,3 +1,5 @@
+import { divideLarge } from './divideMesh.js';
+
 export const CHUNK_SIZE = 32;
 
 const chunkKey = (cx, cz) => `${cx},${cz}`;
@@ -51,7 +53,11 @@ export class RegionManager {
   load(region) {
     if (region.handle) return;
     region.handle = { ...EMPTY_HANDLE, ...(region.load?.() ?? {}) };
-    if (region.handle.group) this.scene.add(region.handle.group);
+    if (region.handle.group) {
+      this.scene.add(region.handle.group);
+      region.handle.group.updateMatrixWorld(true);
+      divideLarge(region.handle.group);
+    }
     if (region.handle.obstacles.length) this.addObstacles(region.handle.obstacles);
     this.onLoad?.(region);
   }
